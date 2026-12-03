@@ -1,0 +1,84 @@
+name: Build Anilord APKs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build release APKs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Read app version
+        id: version
+        run: echo "version=$(awk '/^version:/ {print $2}' pubspec.yaml | cut -d'+' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "${KEYSTORE_BASE64}" ]; then
+            printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > android/app/upload-keystore.jks
+            printf 'storeFile=upload-keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "${KEYSTORE_PASSWORD}" "${KEY_ALIAS}" "${KEY_PASSWORD}" > android/key.properties
+            echo "Release signing configured from repository secrets."
+          else
+            echo "No keystore secret found; release builds fall back to debug signing."
+          fi
+
+      - name: Build split APKs (arm64-v8a, armeabi-v7a)
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+
+      - name: Build universal APK
+        run: flutter build apk --release
+
+      - name: Rename APKs
+        run: |
+          cd build/app/outputs/flutter-apk
+          mv app-arm64-v8a-release.apk "Anilord-v${{ steps.version.outputs.version }}-arm64-v8a.apk"
+          mv app-armeabi-v7a-release.apk "Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk"
+          mv app-release.apk "Anilord-v${{ steps.version.outputs.version }}-universal.apk"
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: Anilord-APKs
+          if-no-files-found: error
+          path: |
+            build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-arm64-v8a.apk
+            build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk
+            build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-universal.apk
