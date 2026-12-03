@@ -23,4 +23,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTab => 'Settings';
+
+  @override
+  String get errorNetwork =>
+      'Could not reach the network. Check your connection and try again.';
+
+  @override
+  String get errorNotFound => 'This content is not available at the moment.';
+
+  @override
+  String get errorNoServers =>
+      'No servers are available for this episode right now.';
+
+  @override
+  String get errorUnexpected => 'Something went wrong. Try again.';
 }

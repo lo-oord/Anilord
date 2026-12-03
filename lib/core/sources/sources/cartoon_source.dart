@@ -1,0 +1,616 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+
+import 'package:anilord/core/sources/anime_source.dart';
+import 'package:anilord/core/sources/failures/anime_failure.dart';
+import 'package:anilord/core/sources/models/anime_details.dart';
+import 'package:anilord/core/sources/models/anime_filters.dart';
+import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/sources/models/episode.dart';
+import 'package:anilord/core/sources/models/latest_episode.dart';
+import 'package:anilord/core/sources/models/paged_result.dart';
+import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:anilord/core/sources/sources/cartoon_crypto.dart';
+import 'package:anilord/core/sources/support/arabic_text.dart';
+import 'package:anilord/core/sources/support/json_x.dart';
+
+/// The two public cartoon catalogues published by the site.
+enum CartoonCatalogue {
+  /// «سبيستون غو» — the Spacetoon Go library.
+  spaceToonGo(
+    slug: 'sp',
+    label: 'سبيستون غو',
+    prefix: 'csp',
+  ),
+
+  /// «كرتون أيام زمان» — classic cartoons.
+  classic(
+    slug: 'tg',
+    label: 'كرتون أيام زمان',
+    prefix: 'ctg',
+  );
+
+  const CartoonCatalogue({
+    required this.slug,
+    required this.label,
+    required this.prefix,
+  });
+
+  /// Path segment used by the endpoints and by the stored identifier.
+  final String slug;
+
+  /// User-facing catalogue name; only read in debug logs.
+  final String label;
+
+  /// Prefix that marks identifiers owned by this catalogue.
+  final String prefix;
+}
+
+/// One public cartoon catalogue behind the unified contract.
+///
+/// The endpoints answer with an encrypted JSON envelope and serve HLS
+/// streams. Two instances exist, one per public catalogue, so each behaves
+/// as an independent catalogue in the app.
+class CartoonSource implements AnimeSource {
+  CartoonSource(this._dio, {required this.catalogue});
+
+  /// Primary host. The site also answers on its previous domain, used as a
+  /// fallback when the primary host refuses a request.
+  static const String baseUrl = 'https://cartoony.net';
+
+  static const List<String> _bases = <String>[baseUrl, 'https://carateen.tv'];
+  static const int _pageSize = 24;
+
+  final Dio _dio;
+  final CartoonCatalogue catalogue;
+
+  List<Map<String, dynamic>>? _shows;
+  Future<List<Map<String, dynamic>>>? _pending;
+  final Map<String, String> _qualities = <String, String>{};
+
+  /// Host that answered the last request; its referer is required by the
+  /// stream host before it serves playlists or segments.
+  String _lastBase = baseUrl;
+
+  @override
+  String get id => 'cartoon-${catalogue.slug}';
+
+  /// Source name, debug logs only.
+  String get label => catalogue.label;
+
+  @override
+  FilterCapabilities get filterCapabilities =>
+      const FilterCapabilities.none();
+
+  String _encodeId(int showId) => '${catalogue.prefix}:$showId';
+
+  int? _showIdOf(String id) {
+    if (!id.startsWith('${catalogue.prefix}:')) return null;
+    return int.tryParse(id.substring(catalogue.prefix.length + 1));
+  }
+
+  @override
+  Future<PagedResult<LatestEpisode>> getLatestEpisodes(int page) async {
+    if (catalogue != CartoonCatalogue.spaceToonGo || page > 0) {
+      return const PagedResult.empty();
+    }
+    final raw = await _request('/api/sp/recentEpisodes');
+    if (raw is! List) return const PagedResult.empty();
+    final items = <LatestEpisode>[];
+    for (final item in raw.whereType<Map>()) {
+      final map = item.cast<String, dynamic>();
+      final showId = map.integer('tv_series_id');
+      final title = map.str('name');
+      if (showId == null || title == null) continue;
+      final episodeId = map.integer('id')?.toString() ?? '';
+      final animeId = _encodeId(showId);
+      items.add(
+        LatestEpisode(
+          animeRef: AnimeRef(sourceId: id, key: animeId),
+          animeTitle: title,
+          episodeRef: EpisodeRef(
+            sourceId: id,
+            animeKey: animeId,
+            key: episodeId,
+          ),
+          episodeNumber: map.integer('number') ?? 0,
+          coverUrl: map.str('cover_full_path') ?? '',
+        ),
+      );
+    }
+    return PagedResult(items: items, hasNextPage: false);
+  }
+
+  @override
+  Future<PagedResult<AnimeSummary>> getFeatured(int page) async {
+    final shows = await _catalogue();
+    final sorted = [...shows]
+      ..sort(
+        (a, b) => (b.integer('views') ?? 0).compareTo(
+          a.integer('views') ?? 0,
+        ),
+      );
+    return _page(sorted, page);
+  }
+
+  @override
+  Future<PagedResult<AnimeSummary>> search(
+    String query,
+    AnimeFilters filters,
+    int page,
+  ) async {
+    final shows = await _catalogue();
+    final trimmed = query.trim();
+    final tokens = normalizeArabicText(trimmed)
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .toList(growable: false);
+
+    var matched = shows.where((show) {
+      if (tokens.isEmpty) return true;
+      final haystack = normalizeArabicText(
+        '${_titleOf(show)} ${_genresOf(show).join(' ')}',
+      );
+      return tokens.every(haystack.contains);
+    }).toList(growable: false);
+
+    if (filters.isActive) {
+      final summaries = matched
+          .map(_mapShow)
+          .where((summary) => filters.matches(summary, filterCapabilities))
+          .toList(growable: false);
+      return _pageSummaries(_sortSummaries(summaries, filters.sort), page);
+    }
+
+    return _page(_sortShows(matched, filters.sort), page);
+  }
+
+  @override
+  Future<AnimeDetails> getDetails(AnimeRef ref) async {
+    final showId = _showIdOf(ref.key);
+    if (showId == null) throw const NotFoundFailure();
+    final shows = await _catalogue();
+    for (final show in shows) {
+      if (show.integer('id') != showId) continue;
+      final summary = _mapShow(show);
+      final related = <AnimeSummary>[];
+      final key = seriesGroupKey(summary.title);
+      if (key.isNotEmpty) {
+        for (final other in shows) {
+          if (other.integer('id') == showId) continue;
+          final candidate = _mapShow(other);
+          if (seriesGroupKey(candidate.title) != key) continue;
+          related.add(candidate);
+          if (related.length >= 10) break;
+        }
+      }
+      return AnimeDetails(
+        summary: summary,
+        synopsis: cleanHtml(show.str(
+          catalogue == CartoonCatalogue.spaceToonGo
+              ? 'pref'
+              : 'description',
+        )),
+        season: seasonLabelFromTitle(summary.title),
+        totalEpisodes: catalogue == CartoonCatalogue.spaceToonGo
+            ? show.integer('ep_count')
+            : show.integer('episodes_count'),
+        related: related,
+      );
+    }
+    throw const NotFoundFailure();
+  }
+
+  @override
+  Future<List<Episode>> getEpisodes(AnimeRef ref) async {
+    final showId = _showIdOf(ref.key);
+    if (showId == null) return const [];
+    final path = catalogue == CartoonCatalogue.spaceToonGo
+        ? '/api/sp/episodes?id=$showId'
+        : '/api/episodes?id=$showId';
+    final raw = await _request(path);
+    if (raw is! List) return const [];
+
+    final episodes = <Episode>[];
+    for (final item in raw.whereType<Map>()) {
+      final map = item.cast<String, dynamic>();
+      final episodeId = map.str('id');
+      if (episodeId == null) continue;
+      final season = map.str('season');
+      final rawTitle = catalogue == CartoonCatalogue.spaceToonGo
+          ? map.str('pref')
+          : map.str('title');
+      final title = season != null && rawTitle != null
+          ? '$season · $rawTitle'
+          : rawTitle;
+      final thumbnail = catalogue == CartoonCatalogue.spaceToonGo
+          ? map.str('cover_full_path')
+          : _asset(map.str('thumbnail'), 'thumbnails');
+      episodes.add(
+        Episode(
+          ref: EpisodeRef(
+            sourceId: id,
+            animeKey: ref.key,
+            animePath: ref.path,
+            key: episodeId,
+          ),
+          number: catalogue == CartoonCatalogue.spaceToonGo
+              ? (map.integer('number') ?? 0)
+              : (map.integer('order_id') ?? 0),
+          title: title,
+          thumbnailUrl: thumbnail,
+        ),
+      );
+    }
+    episodes.sort((a, b) {
+      final byNumber = a.number.compareTo(b.number);
+      if (byNumber != 0) return byNumber;
+      return a.ref.key.compareTo(b.ref.key);
+    });
+    return episodes;
+  }
+
+  @override
+  Future<List<VideoServer>> getServers(EpisodeRef ref) async {
+    final showId = _showIdOf(ref.animeKey);
+    if (showId == null) throw const NoServersFailure();
+
+    final Object? payload;
+    if (catalogue == CartoonCatalogue.spaceToonGo) {
+      payload = await _request(
+        '/api/sp/episode/link',
+        body: <String, dynamic>{'episodeId': ref.key},
+      );
+    } else {
+      payload = await _request(
+        '/api/episode?episodeId=${Uri.encodeComponent(ref.key)}'
+        '&showId=$showId',
+      );
+    }
+    if (payload is! Map) throw const NoServersFailure();
+    final map = payload.cast<String, dynamic>();
+    final link = map.str('link') ?? map.str('streamUrl');
+    if (link == null || !link.startsWith('http')) {
+      throw const NoServersFailure();
+    }
+
+    final headers = <String, String>{
+      'Referer': '$_lastBase/',
+      'Origin': _lastBase,
+      'Accept': 'application/vnd.apple.mpegurl, application/x-mpegURL, */*',
+    };
+    if (link.contains('.m3u8')) {
+      final variants = await _playlistVariants(link);
+      if (variants.isNotEmpty) {
+        final streams = <VideoStream>[
+          for (final variant in variants)
+            VideoStream(
+              url: variant.url,
+              quality: variant.quality,
+              format: VideoFormat.hls,
+              headers: headers,
+            ),
+        ]..sort((a, b) => b.qualityRank.compareTo(a.qualityRank));
+        return <VideoServer>[
+          for (final stream in streams) VideoServer(streams: <VideoStream>[stream]),
+        ];
+      }
+    }
+
+    return <VideoServer>[
+      VideoServer(
+        streams: <VideoStream>[
+          VideoStream(
+            url: link,
+            quality: _qualityForId(showId),
+            format: VideoFormat.hls,
+            headers: headers,
+          ),
+        ],
+      ),
+    ];
+  }
+
+  /// Reads the quality ladder published by the stream host.
+  Future<List<({String quality, String url})>> _playlistVariants(
+    String playlistUrl,
+  ) async {
+    try {
+      final response = await _dio.get<String>(
+        playlistUrl,
+        options: Options(
+          responseType: ResponseType.plain,
+          headers: <String, String>{
+            'Referer': '$_lastBase/',
+            'Accept': '*/*',
+          },
+        ),
+      );
+      final text = response.data;
+      if (response.statusCode != 200 ||
+          text == null ||
+          !text.contains('#EXT-X-STREAM-INF')) {
+        return const <({String quality, String url})>[];
+      }
+      final base = Uri.tryParse(playlistUrl);
+      if (base == null) return const <({String quality, String url})>[];
+
+      final variants = <({String quality, String url})>[];
+      String? pending;
+      for (final rawLine in text.split('\n')) {
+        final line = rawLine.trim();
+        if (line.isEmpty) continue;
+        if (line.startsWith('#EXT-X-STREAM-INF')) {
+          pending = _qualityLabel(line);
+        } else if (!line.startsWith('#') && pending != null) {
+          variants.add((quality: pending, url: base.resolve(line).toString()));
+          pending = null;
+        }
+      }
+      return variants;
+    } on Object catch (error) {
+      _log('ladder', error);
+      return const <({String quality, String url})>[];
+    }
+  }
+
+  String _qualityLabel(String tag) {
+    final name = RegExp(r'NAME="([^"]+)"').firstMatch(tag)?.group(1);
+    if (name != null && name.trim().isNotEmpty) return name.trim();
+    final height = RegExp(r'RESOLUTION=\d+x(\d+)').firstMatch(tag)?.group(1);
+    if (height != null) return '${height}p';
+    return 'HD';
+  }
+
+  Future<List<Map<String, dynamic>>> _catalogue() {
+    final cached = _shows;
+    if (cached != null) return Future<List<Map<String, dynamic>>>.value(cached);
+    final pending = _pending;
+    if (pending != null) return pending;
+
+    final future = _loadCatalogue();
+    _pending = future;
+    return future
+        .then((shows) {
+          _shows = shows;
+          return shows;
+        })
+        .whenComplete(() => _pending = null);
+  }
+
+  Future<List<Map<String, dynamic>>> _loadCatalogue() async {
+    final path = catalogue == CartoonCatalogue.spaceToonGo
+        ? '/api/sp/tvshows'
+        : '/api/tvshows';
+    final raw = await _request(path);
+    if (raw is! List) {
+      throw const NotFoundFailure();
+    }
+    final shows = raw
+        .whereType<Map>()
+        .map((item) => item.cast<String, dynamic>())
+        .where((item) => _titleOf(item).isNotEmpty)
+        .toList(growable: false);
+    if (shows.isEmpty) {
+      throw const NotFoundFailure();
+    }
+    for (final show in shows) {
+      final showId = show.integer('id');
+      final quality = show.str('quality');
+      if (showId != null && quality != null) {
+        _qualities['$showId'] = quality;
+      }
+    }
+    return shows;
+  }
+
+  String _qualityForId(int showId) => _qualities['$showId'] ?? '—';
+
+  Future<Object?> _request(
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    Object? failure;
+    for (final base in _bases) {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          final response = await _dio.request<String>(
+            '$base$path',
+            data: body,
+            options: Options(
+              method: body == null ? 'GET' : 'POST',
+              responseType: ResponseType.plain,
+              contentType: body == null ? null : Headers.jsonContentType,
+              headers: <String, String>{
+                'Referer': '$base/',
+                'Accept': 'application/json, text/plain, */*',
+              },
+            ),
+          );
+          final text = response.data;
+          if (response.statusCode == 429 && attempt == 0) {
+            // The site throttles bursts of link requests; give it a moment.
+            await Future<void>.delayed(const Duration(milliseconds: 900));
+            continue;
+          }
+          if (response.statusCode != 200 || text == null || text.isEmpty) {
+            failure = const NotFoundFailure();
+            break;
+          }
+          _lastBase = base;
+          return CartoonyCrypto.decode(text);
+        } on DioException catch (error) {
+          failure = error;
+          break;
+        } on FormatException {
+          rethrow;
+        }
+      }
+    }
+    final error = failure;
+    if (error != null) throw error;
+    throw const NetworkFailure();
+  }
+
+  PagedResult<AnimeSummary> _page(
+    List<Map<String, dynamic>> shows,
+    int page,
+  ) {
+    final start = page * _pageSize;
+    if (start >= shows.length) {
+      return PagedResult(
+        items: const <AnimeSummary>[],
+        hasNextPage: false,
+      );
+    }
+    final end = (start + _pageSize).clamp(0, shows.length);
+    return PagedResult(
+      items: [for (final show in shows.sublist(start, end)) _mapShow(show)],
+      hasNextPage: end < shows.length,
+    );
+  }
+
+  PagedResult<AnimeSummary> _pageSummaries(
+    List<AnimeSummary> summaries,
+    int page,
+  ) {
+    final start = page * _pageSize;
+    if (start >= summaries.length) {
+      return PagedResult(
+        items: const <AnimeSummary>[],
+        hasNextPage: false,
+      );
+    }
+    final end = (start + _pageSize).clamp(0, summaries.length);
+    return PagedResult(
+      items: summaries.sublist(start, end),
+      hasNextPage: end < summaries.length,
+    );
+  }
+
+  List<Map<String, dynamic>> _sortShows(
+    List<Map<String, dynamic>> shows,
+    AnimeSort sort,
+  ) {
+    int newest(Map<String, dynamic> a, Map<String, dynamic> b) {
+      final left = DateTime.tryParse(a.str('created_at') ?? '');
+      final right = DateTime.tryParse(b.str('created_at') ?? '');
+      if (left == null || right == null) return 0;
+      return right.compareTo(left);
+    }
+
+    final sorted = List<Map<String, dynamic>>.from(shows);
+    switch (sort) {
+      case AnimeSort.newest:
+        sorted.sort(newest);
+      case AnimeSort.topRated:
+        sorted.sort(
+          (a, b) => (b.integer('views') ?? 0).compareTo(
+            a.integer('views') ?? 0,
+          ),
+        );
+      case AnimeSort.alphabetical:
+        sorted.sort((a, b) => _titleOf(a).compareTo(_titleOf(b)));
+    }
+    return sorted;
+  }
+
+  List<AnimeSummary> _sortSummaries(
+    List<AnimeSummary> summaries,
+    AnimeSort sort,
+  ) {
+    final sorted = List<AnimeSummary>.from(summaries);
+    switch (sort) {
+      case AnimeSort.topRated:
+        sorted.sort(
+          (a, b) => (b.rating ?? 0).compareTo(a.rating ?? 0),
+        );
+      case AnimeSort.alphabetical:
+        sorted.sort((a, b) => a.title.compareTo(b.title));
+      case AnimeSort.newest:
+        break;
+    }
+    return sorted;
+  }
+
+  String _titleOf(Map<String, dynamic> show) =>
+      (catalogue == CartoonCatalogue.spaceToonGo
+          ? show.str('name')
+          : show.str('title')) ??
+      '';
+
+  List<String> _genresOf(Map<String, dynamic> show) {
+    final values = <String>[
+      if (catalogue == CartoonCatalogue.spaceToonGo)
+        show.str('planet_name') ?? '',
+      show.str(
+            catalogue == CartoonCatalogue.spaceToonGo ? 'tags' : 'category',
+          ) ??
+          '',
+    ];
+    return values
+        .expand((value) => value.split(','))
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+  }
+
+  String? _asset(String? name, String folder) {
+    if (name == null || name.isEmpty) return null;
+    if (name.startsWith('http')) return name;
+    return '$baseUrl/assets/img/$folder/$name';
+  }
+
+  AnimeSummary _mapShow(Map<String, dynamic> show) {
+    final showId = show.integer('id');
+    final animeId = showId == null ? '' : _encodeId(showId);
+    final title = _titleOf(show);
+    final isMovie = catalogue == CartoonCatalogue.spaceToonGo
+        ? show.integer('is_movie') == 1
+        : (show.str('category') ?? '').contains('فيلم');
+    final rating = show.dbl('rating');
+    final yearText = show.str('release_year') ?? '';
+    final year = yearText.length >= 4
+        ? int.tryParse(yearText.substring(0, 4))
+        : int.tryParse(yearText);
+    final poster = catalogue == CartoonCatalogue.spaceToonGo
+        ? show.str('cover_full_path')
+        : _asset(show.str('poster_cover'), 'posters');
+    final category = show.str('category');
+    final completion = catalogue == CartoonCatalogue.spaceToonGo
+        ? (show.integer('is_completed') == 1
+              ? AnimeStatus.completed
+              : AnimeStatus.ongoing)
+        : (category != null && category.contains('غير مكتمل')
+              ? AnimeStatus.ongoing
+              : AnimeStatus.completed);
+
+    return AnimeSummary(
+      ref: AnimeRef(
+        sourceId: id,
+        key: animeId,
+        path: animeId,
+      ),
+      title: title,
+      coverUrl: poster ?? '',
+      bannerUrl: (catalogue == CartoonCatalogue.spaceToonGo
+                  ? show.str('trailer_cover_full_path')
+                  : _asset(show.str('poster_banner'), 'posters')) ??
+          poster,
+      genres: _genresOf(show),
+      type: isMovie ? AnimeType.movie : AnimeType.tv,
+      year: year == 0 ? null : year,
+      status: completion,
+      rating:
+          rating == null ? null : (rating * 2).clamp(0, 10).toDouble(),
+    );
+  }
+
+  void _log(String step, Object error) {
+    if (!kDebugMode) return;
+    debugPrint('[${catalogue.label}:$step] ${error.runtimeType}');
+  }
+}

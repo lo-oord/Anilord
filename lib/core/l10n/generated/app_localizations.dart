@@ -127,6 +127,30 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الإعدادات'**
   String get settingsTab;
+
+  /// No description provided for @errorNetwork.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر الاتصال بالشبكة. تحقق من اتصالك وحاول مجددًا.'**
+  String get errorNetwork;
+
+  /// No description provided for @errorNotFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا المحتوى غير متوفر حاليًا.'**
+  String get errorNotFound;
+
+  /// No description provided for @errorNoServers.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا تتوفر سيرفرات لهذه الحلقة حاليًا.'**
+  String get errorNoServers;
+
+  /// No description provided for @errorUnexpected.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدث خطأ غير متوقع. حاول مجددًا.'**
+  String get errorUnexpected;
 }
 
 class _AppLocalizationsDelegate

@@ -1,0 +1,337 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'package:anilord/core/sources/anime_source.dart';
+import 'package:anilord/core/sources/failures/anime_failure.dart';
+import 'package:anilord/core/sources/models/anime_details.dart';
+import 'package:anilord/core/sources/models/anime_filters.dart';
+import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/sources/models/episode.dart';
+import 'package:anilord/core/sources/models/latest_episode.dart';
+import 'package:anilord/core/sources/models/paged_result.dart';
+import 'package:anilord/core/sources/models/video_stream.dart';
+
+/// The single entry point the interface uses for every catalogue.
+///
+/// Calls fan out to the catalogues in parallel. Each call has its own
+/// timeout, its own error handling and one retry, so a failing or slow
+/// catalogue never blocks, delays or empties the results of the others.
+class AnimeRepository {
+  AnimeRepository({
+    required List<AnimeSource> sources,
+    this.timeout = const Duration(seconds: 15),
+  }) : _sources = List<AnimeSource>.unmodifiable(sources);
+
+  final List<AnimeSource> _sources;
+  final Duration timeout;
+
+  static const Duration _cacheTtl = Duration(minutes: 10);
+  static const int _cacheLimit = 200;
+  final Map<String, _CacheEntry> _cache = <String, _CacheEntry>{};
+
+  late final _Feed<LatestEpisode> _latest = _Feed<LatestEpisode>(
+    this,
+    (source, page) => source.getLatestEpisodes(page),
+    latest: true,
+    dateOf: (item) => item.releasedAt,
+  );
+
+  late final _Feed<AnimeSummary> _featured = _Feed<AnimeSummary>(
+    this,
+    (source, page) => source.getFeatured(page),
+  );
+
+  _Feed<AnimeSummary>? _searchFeed;
+  String _searchKey = '';
+
+  /// The catalogues behind this repository.
+  List<AnimeSource> get sources => _sources;
+
+  Future<PagedResult<LatestEpisode>> latestEpisodes() =>
+      _latest.load(next: false);
+
+  Future<PagedResult<LatestEpisode>> nextLatestEpisodes() =>
+      _latest.load(next: true);
+
+  bool get hasMoreLatestEpisodes => _latest.hasMore;
+
+  Future<PagedResult<AnimeSummary>> featured() =>
+      _featured.load(next: false);
+
+  Future<PagedResult<AnimeSummary>> nextFeatured() =>
+      _featured.load(next: true);
+
+  bool get hasMoreFeatured => _featured.hasMore;
+
+  Future<PagedResult<AnimeSummary>> search(
+    String query,
+    AnimeFilters filters,
+  ) {
+    final key = '${query.trim()}|${filters.toJson()}';
+    if (key != _searchKey || _searchFeed == null) {
+      _searchKey = key;
+      _searchFeed = _Feed<AnimeSummary>(
+        this,
+        (source, page) => source.search(query, filters, page),
+      );
+    }
+    return _searchFeed!.load(next: false);
+  }
+
+  Future<PagedResult<AnimeSummary>> nextSearch() {
+    final feed = _searchFeed;
+    if (feed == null) {
+      return Future<PagedResult<AnimeSummary>>.value(
+        const PagedResult.empty(),
+      );
+    }
+    return feed.load(next: true);
+  }
+
+  bool get hasMoreSearch => _searchFeed?.hasMore ?? false;
+
+  /// Reads the details of [ref] from its own catalogue.
+  Future<AnimeDetails> details(AnimeRef ref) async {
+    final source = _sourceOf(ref.sourceId);
+    if (source == null) throw const NotFoundFailure();
+    final key = 'details|${ref.sourceId}|${ref.key}';
+    final cached = _cached<AnimeDetails>(key);
+    if (cached != null) return cached;
+    final details = await _attemptOrThrow(
+      source,
+      () => source.getDetails(ref),
+      'details',
+    );
+    _store(key, details);
+    return details;
+  }
+
+  /// Reads the episodes of [ref] from its own catalogue.
+  Future<List<Episode>> episodes(AnimeRef ref) async {
+    final source = _sourceOf(ref.sourceId);
+    if (source == null) throw const NotFoundFailure();
+    final key = 'episodes|${ref.sourceId}|${ref.key}';
+    final cached = _cached<List<Episode>>(key);
+    if (cached != null) return cached;
+    final episodes = await _attemptOrThrow(
+      source,
+      () => source.getEpisodes(ref),
+      'episodes',
+    );
+    _store(key, episodes);
+    return episodes;
+  }
+
+  /// Reads the mirrors of [ref] from its own catalogue, ordered by
+  /// reliability and quality; the interface numbers them.
+  Future<List<VideoServer>> servers(EpisodeRef ref) async {
+    final source = _sourceOf(ref.sourceId);
+    if (source == null) throw const NotFoundFailure();
+    final servers = await _attemptOrThrow(
+      source,
+      () => source.getServers(ref),
+      'servers',
+    );
+    if (servers.isEmpty) throw const NoServersFailure();
+    return [...servers]..sort(_compareServers);
+  }
+
+  AnimeSource? _sourceOf(String sourceId) {
+    for (final source in _sources) {
+      if (source.id == sourceId) return source;
+    }
+    return null;
+  }
+
+  /// Runs one catalogue call with a timeout and one retry. Returns null so a
+  /// feed can skip the catalogue silently.
+  Future<T?> _attempt<T extends Object>(
+    AnimeSource source,
+    Future<T> Function() call,
+    String step,
+  ) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await call().timeout(timeout);
+      } on Object catch (error) {
+        _log(source, step, error);
+        if (attempt == 0) await _backoff();
+      }
+    }
+    return null;
+  }
+
+  /// Runs one catalogue call with a timeout and one retry, then reports the
+  /// failure as one of the generic, localised types.
+  Future<T> _attemptOrThrow<T extends Object>(
+    AnimeSource source,
+    Future<T> Function() call,
+    String step,
+  ) async {
+    Object? error;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await call().timeout(timeout);
+      } on Object catch (failure) {
+        error = failure;
+        _log(source, step, failure);
+        if (attempt == 0) await _backoff();
+      }
+    }
+    throw animeFailureFrom(error!);
+  }
+
+  Future<void> _backoff() =>
+      Future<void>.delayed(const Duration(milliseconds: 250));
+
+  static int _compareServers(VideoServer a, VideoServer b) {
+    final left = a.best;
+    final right = b.best;
+    if (left == null) return 1;
+    if (right == null) return -1;
+    final byFormat = _formatRank(left.format).compareTo(
+      _formatRank(right.format),
+    );
+    if (byFormat != 0) return byFormat;
+    return right.qualityRank.compareTo(left.qualityRank);
+  }
+
+  static int _formatRank(VideoFormat format) => switch (format) {
+        VideoFormat.hls => 0,
+        VideoFormat.dash => 1,
+        VideoFormat.mp4 => 2,
+        VideoFormat.other => 3,
+      };
+
+  T? _cached<T extends Object>(String key) {
+    final entry = _cache[key];
+    if (entry == null) return null;
+    if (DateTime.now().difference(entry.storedAt) > _cacheTtl) {
+      _cache.remove(key);
+      return null;
+    }
+    final value = entry.value;
+    return value is T ? value : null;
+  }
+
+  void _store(String key, Object value) {
+    final now = DateTime.now();
+    _cache.removeWhere(
+      (entryKey, entry) => now.difference(entry.storedAt) > _cacheTtl,
+    );
+    if (_cache.length >= _cacheLimit) {
+      _cache.remove(_cache.keys.first);
+    }
+    _cache[key] = _CacheEntry(value, now);
+  }
+
+  void _log(AnimeSource source, String step, Object error) {
+    if (!kDebugMode) return;
+    debugPrint(
+      '[source:${source.id}] $step failed with ${error.runtimeType}',
+    );
+  }
+}
+
+class _CacheEntry {
+  const _CacheEntry(this.value, this.storedAt);
+
+  final Object value;
+  final DateTime storedAt;
+}
+
+/// Keeps one independent page cursor per catalogue and merges the results.
+class _Feed<T extends Object> {
+  _Feed(
+    this._repository,
+    this._fetch, {
+    this.latest = false,
+    this.dateOf,
+  });
+
+  final AnimeRepository _repository;
+  final Future<PagedResult<T>> Function(AnimeSource source, int page) _fetch;
+
+  /// Latest feeds order by release date when every item has one.
+  final bool latest;
+  final DateTime? Function(T item)? dateOf;
+
+  final Map<String, int> _cursors = <String, int>{};
+  final Map<String, bool> _hasMore = <String, bool>{};
+  final Map<String, List<T>> _lists = <String, List<T>>{};
+
+  bool _hasMoreAny = false;
+
+  bool get hasMore => _hasMoreAny;
+
+  Future<PagedResult<T>> load({required bool next}) async {
+    await Future.wait(_repository.sources.map((source) async {
+      final sourceId = source.id;
+      if (next && _hasMore[sourceId] == false) return;
+      final page = next ? (_cursors[sourceId] ?? 0) + 1 : 0;
+      final result = await _repository._attempt(
+        source,
+        () => _fetch(source, page),
+        'feed',
+      );
+      if (result == null) {
+        // A catalogue that failed keeps its previous items, and no further
+        // page is requested from it.
+        _hasMore[sourceId] = false;
+        return;
+      }
+      _cursors[sourceId] = page;
+      _hasMore[sourceId] = result.hasNextPage;
+      _lists[sourceId] = <T>[...?_lists[sourceId], ...result.items];
+    }));
+
+    _hasMoreAny = _hasMore.values.any((value) => value);
+    final items = latest && _allDated() ? _sortByDate() : _interleave();
+    return PagedResult<T>(items: items, hasNextPage: _hasMoreAny);
+  }
+
+  bool _allDated() {
+    final dateOf = this.dateOf;
+    if (dateOf == null) return false;
+    final items = <T>[for (final list in _lists.values) ...list];
+    if (items.isEmpty) return false;
+    return items.every((item) => dateOf(item) != null);
+  }
+
+  List<T> _interleave() {
+    final output = <T>[];
+    var index = 0;
+    var added = true;
+    while (added) {
+      added = false;
+      for (final source in _repository.sources) {
+        final list = _lists[source.id];
+        if (list == null || index >= list.length) continue;
+        output.add(list[index]);
+        added = true;
+      }
+      index++;
+    }
+    return output;
+  }
+
+  List<T> _sortByDate() {
+    final dateOf = this.dateOf!;
+    final entries = <({int position, DateTime date, T item})>[];
+    var position = 0;
+    for (final item in _interleave()) {
+      final date = dateOf(item);
+      if (date == null) continue;
+      entries.add((position: position++, date: date, item: item));
+    }
+    entries.sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      if (byDate != 0) return byDate;
+      return a.position.compareTo(b.position);
+    });
+    return <T>[for (final entry in entries) entry.item];
+  }
+}

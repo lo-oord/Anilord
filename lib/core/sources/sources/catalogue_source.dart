@@ -1,0 +1,470 @@
+import 'package:flutter/foundation.dart';
+
+import 'package:anilord/core/sources/anime_source.dart';
+import 'package:anilord/core/sources/extractors/video_extractors.dart';
+import 'package:anilord/core/sources/failures/anime_failure.dart';
+import 'package:anilord/core/sources/models/anime_details.dart';
+import 'package:anilord/core/sources/models/anime_filters.dart';
+import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/sources/models/episode.dart';
+import 'package:anilord/core/sources/models/latest_episode.dart';
+import 'package:anilord/core/sources/models/paged_result.dart';
+import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:anilord/core/sources/support/json_x.dart';
+import 'package:anilord/core/sources/support/search_index.dart';
+
+/// One mirror as published by an episode's document.
+typedef _ServerEntry = ({
+  bool visible,
+  bool openBrowser,
+  String name,
+  String link,
+  String? quality,
+  String? directLink,
+});
+
+/// The catalogue that indexes titles and stores their episodes.
+///
+/// Search and popularity pages come from its public index; episodes and mirror
+/// links come from its document store. Every step mirrors the original
+/// catalogue: the same credentials, the same documents, the same extraction.
+class CatalogueSource implements AnimeSource {
+  CatalogueSource(this._index, this._firestore, this._extraction);
+
+  static const String _id = 'catalogue';
+  static const int _pageSize = 30;
+  static const int _featuredPageSize = 24;
+
+  final SearchIndexClient _index;
+  final FirestoreClient _firestore;
+  final VideoExtraction _extraction;
+
+  @override
+  String get id => _id;
+
+  @override
+  FilterCapabilities get filterCapabilities => const FilterCapabilities(
+        genres: true,
+        sort: true,
+      );
+
+  @override
+  Future<PagedResult<LatestEpisode>> getLatestEpisodes(int page) async {
+    final body = await _index.query(
+      index: 'recent',
+      params: <String, Object?>{
+        'page': page,
+        'hitsPerPage': _pageSize,
+        'attributesToRetrieve': latestAttributes,
+      },
+    );
+    final hits = body.list('hits');
+    final items = <LatestEpisode>[];
+    for (final hit in hits) {
+      if (hit is! Map) continue;
+      items.add(_mapLatest(hit.cast<String, dynamic>()));
+    }
+    return PagedResult(items: items, hasNextPage: hits.length >= _pageSize);
+  }
+
+  @override
+  Future<PagedResult<AnimeSummary>> getFeatured(int page) async {
+    final body = await _index.query(
+      index: 'best_mal_ranked',
+      params: <String, Object?>{
+        'page': page,
+        'hitsPerPage': _featuredPageSize,
+        'attributesToRetrieve': seriesAttributes,
+      },
+    );
+    final hits = body.list('hits');
+    final items = <AnimeSummary>[];
+    for (final hit in hits) {
+      if (hit is! Map) continue;
+      items.add(_mapSummary(hit.cast<String, dynamic>()));
+    }
+    return PagedResult(
+      items: items,
+      hasNextPage: hits.length >= _featuredPageSize,
+    );
+  }
+
+  @override
+  Future<PagedResult<AnimeSummary>> search(
+    String query,
+    AnimeFilters filters,
+    int page,
+  ) async {
+    final index = switch (filters.sort) {
+      AnimeSort.newest => 'series_date_created',
+      AnimeSort.topRated => 'series_fav_count_desc',
+      AnimeSort.alphabetical => 'series_name_asc',
+    };
+    final body = await _index.query(
+      index: index,
+      params: <String, Object?>{
+        'query': query,
+        'page': page,
+        'hitsPerPage': _pageSize,
+        'attributesToRetrieve': seriesAttributes,
+        if (filters.genres.isNotEmpty)
+          'facetFilters': <String>[
+            for (final genre in filters.genres) 'tags:$genre',
+          ],
+      },
+    );
+    final hits = body.list('hits');
+    final items = <AnimeSummary>[];
+    for (final hit in hits) {
+      if (hit is! Map) continue;
+      final summary = _mapSummary(hit.cast<String, dynamic>());
+      if (filters.matches(summary, filterCapabilities)) items.add(summary);
+    }
+    return PagedResult(items: items, hasNextPage: hits.length >= _pageSize);
+  }
+
+  @override
+  Future<AnimeDetails> getDetails(AnimeRef ref) async {
+    final body = await _index.query(
+      index: 'series',
+      params: <String, Object?>{
+        'page': 0,
+        'hitsPerPage': 1,
+        'attributesToRetrieve': seriesAttributes,
+        'facetFilters': <String>[
+          'objectID:${ref.key}',
+          'anime_id:${ref.key}',
+        ],
+      },
+    );
+    var source = body.list('hits').firstOrNull;
+    if (source is! Map) {
+      final fallback = await _index.query(
+        index: 'series',
+        params: <String, Object?>{
+          'query': ref.key,
+          'page': 0,
+          'hitsPerPage': 1,
+          'attributesToRetrieve': seriesAttributes,
+        },
+      );
+      source = fallback.list('hits').firstOrNull;
+    }
+    if (source is! Map) throw const NotFoundFailure();
+    return _mapDetails(source.cast<String, dynamic>());
+  }
+
+  @override
+  Future<List<Episode>> getEpisodes(AnimeRef ref) async {
+    final path = ref.path ?? 'anime_list/${ref.key}';
+    final documents = <Map<String, dynamic>>[];
+
+    try {
+      final summary = await _firestore.get(path, 'episodes_summery/summery');
+      final raw = summary.list('episodes');
+      for (final item in raw) {
+        if (item is Map) documents.add(item.cast<String, dynamic>());
+      }
+    } on Object catch (error) {
+      _log('episode-summary', error);
+    }
+
+    if (documents.isEmpty) {
+      try {
+        documents.addAll(await _firestore.query('$path/episodes'));
+      } on Object catch (error) {
+        _log('episodes', error);
+      }
+    }
+    if (documents.isEmpty) return const [];
+
+    final parsed = await compute(_parseEpisodeDocuments, <String, Object?>{
+      'documents': documents,
+      'sourceId': id,
+      'animeKey': ref.key,
+      'animePath': path,
+    });
+    final episodes = <Episode>[
+      for (final document in parsed)
+        Episode.fromJson(document.cast<String, dynamic>()),
+    ]..sort((a, b) {
+        final byNumber = a.number.compareTo(b.number);
+        if (byNumber != 0) return byNumber;
+        final left = a.releasedAt;
+        final right = b.releasedAt;
+        if (left == null || right == null) return 0;
+        return left.compareTo(right);
+      });
+    return episodes;
+  }
+
+  @override
+  Future<List<VideoServer>> getServers(EpisodeRef ref) async {
+    final path = ref.animePath ?? 'anime_list/${ref.animeKey}';
+    final documents = <Map<String, dynamic>>[];
+
+    try {
+      final summary = await _firestore.get(
+        path,
+        'episodes/${ref.key}/servers2/all_servers',
+      );
+      final raw = summary.list('servers');
+      for (final item in raw) {
+        if (item is Map) documents.add(item.cast<String, dynamic>());
+      }
+    } on Object catch (error) {
+      _log('server-summary', error);
+    }
+
+    if (documents.isEmpty) {
+      try {
+        documents.addAll(
+          await _firestore.query('$path/episodes/${ref.key}/servers'),
+        );
+      } on Object catch (error) {
+        _log('servers', error);
+      }
+    }
+    if (documents.isEmpty) throw const NoServersFailure();
+
+    final entries = <_ServerEntry>[];
+    for (final document in documents) {
+      final entry = (
+        visible: document.boolean('visible') ?? true,
+        openBrowser: document.boolean('open_browser') ?? false,
+        name: document.str('name') ?? '',
+        link: document.str('link') ?? '',
+        quality: document.str('quality'),
+        directLink: document.str('direct_link'),
+      );
+      if (!entry.visible) continue;
+      if (entry.openBrowser) continue;
+      if (entry.link.isEmpty && (entry.directLink?.isEmpty ?? true)) continue;
+      entries.add(entry);
+    }
+    entries.sort((a, b) {
+      final byFlavor = _flavorRank(a).compareTo(_flavorRank(b));
+      if (byFlavor != 0) return byFlavor;
+      return _qualityRank(b.quality).compareTo(_qualityRank(a.quality));
+    });
+
+    final servers = <VideoServer>[];
+    for (final entry in entries) {
+      final flavor = _classify(entry);
+      final streams = await _resolve(flavor, entry);
+      if (streams.isEmpty) continue;
+      servers.add(VideoServer(streams: streams));
+    }
+    if (servers.isEmpty) throw const NoServersFailure();
+    return servers;
+  }
+
+  AnimeSummary _mapSummary(Map<String, dynamic> hit) {
+    final details = hit.obj('details');
+    final poster = hit.obj('poster');
+    final itemId = hit.str('anime_id') ?? hit.str('objectID') ?? hit.str('name');
+    if (itemId == null) throw const NotFoundFailure();
+    final cover = hit.str('cover_uri') ??
+        hit.str('poster_uri') ??
+        poster.str('large') ??
+        poster.str('medium') ??
+        hit.str('aniList_poster') ??
+        hit.str('poster_url_aniList') ??
+        '';
+
+    return AnimeSummary(
+      ref: AnimeRef(
+        sourceId: id,
+        key: itemId,
+        path: _canonicalPath(hit.str('doc_ref'), itemId),
+      ),
+      title: hit.str('name') ??
+          hit.str('english_title') ??
+          details.str('english_title') ??
+          itemId,
+      alternativeTitle:
+          hit.str('english_title') ?? hit.obj('alternative_titles').str('en'),
+      coverUrl: cover,
+      bannerUrl: cover.isEmpty ? null : cover,
+      genres: hit.list('tags').asStringList(),
+      rating: _saneRating(hit.dbl('rating')),
+      status: AnimeStatus.fromRaw(
+        details.str('state') ?? hit.str('status'),
+      ),
+      type: AnimeType.fromRaw(details.str('type') ?? hit.str('type')),
+      year: details.integer('year') ?? hit.integer('year'),
+    );
+  }
+
+  AnimeDetails _mapDetails(Map<String, dynamic> hit) {
+    final summary = _mapSummary(hit);
+    final details = hit.obj('details');
+    final synopsis = cleanHtml(details.str('description') ?? summary.title);
+    final episodes = details.integer('episodes') ?? hit.integer('episodes');
+    final minutes = details.integer('duration') ?? hit.integer('duration');
+    final studio = details.list('studio').asStringList();
+
+    return AnimeDetails(
+      summary: summary,
+      synopsis: synopsis,
+      studio: studio.isEmpty ? null : studio.first,
+      season: details.str('season'),
+      episodeDuration:
+          minutes == null ? null : Duration(minutes: minutes),
+      totalEpisodes: episodes,
+    );
+  }
+
+  LatestEpisode _mapLatest(Map<String, dynamic> hit) {
+    final keys = <String?>[
+      hit.str('anime_id'),
+      hit.str('show_id'),
+      hit.str('objectID'),
+      hit.str('episode_id'),
+    ];
+    final key = keys.firstWhere((e) => e != null, orElse: () => null) ?? '';
+    if (key.isEmpty) throw const NotFoundFailure();
+    final episodeNumber = hit.integer('episode_number') ?? 0;
+    final path = _canonicalPath(hit.str('doc_ref'), key);
+    final cover = hit.str('image_url') ??
+        hit.str('show_image_url') ??
+        hit.str('cover_uri') ??
+        hit.str('poster_uri') ??
+        '';
+
+    return LatestEpisode(
+      animeRef: AnimeRef(sourceId: id, key: key, path: path),
+      animeTitle:
+          hit.str('show_name') ?? hit.str('name') ?? hit.str('english_title') ?? '',
+      episodeRef: EpisodeRef(
+        sourceId: id,
+        animeKey: key,
+        animePath: path,
+        key: hit.str('episode_id') ?? '${key}_$episodeNumber',
+      ),
+      episodeNumber: episodeNumber,
+      coverUrl: cover,
+      genres: hit.list('tags').asStringList(),
+      rating: _saneRating(hit.dbl('rating')),
+      releasedAt: DateTime.tryParse(hit.str('episode_created') ?? ''),
+    );
+  }
+
+  Future<List<VideoStream>> _resolve(
+    _Flavor flavor,
+    _ServerEntry entry,
+  ) async {
+    final quality = entry.quality;
+    switch (flavor) {
+      case _Flavor.pixelDrain:
+        final stream =
+            await _extraction.pixelDrain(entry.link, quality: quality);
+        if (stream == null) return const [];
+        return <VideoStream>[stream];
+      case _Flavor.mediaFire:
+        final stream =
+            await _extraction.mediaFire(entry.link, quality: quality);
+        if (stream == null) return const [];
+        return <VideoStream>[stream];
+      case _Flavor.direct:
+        final target = entry.link.isNotEmpty ? entry.link : entry.directLink;
+        if (target == null || target.isEmpty) return const [];
+        if (target.contains('.m3u8')) {
+          final variants = await _extraction.hlsLadder(
+            target,
+            headers: <String, String>{
+              'Referer': 'https://cartoony.net/',
+              'Origin': 'https://cartoony.net',
+            },
+            quality: quality,
+          );
+          if (variants.isNotEmpty) return variants;
+        }
+        return <VideoStream>[_extraction.direct(target, quality: quality)];
+      case _Flavor.browser:
+        return const [];
+    }
+  }
+
+  static String _canonicalPath(String? docRef, String key) {
+    final clean = (docRef ?? '').trim();
+    return clean.isEmpty ? 'anime_list/$key' : clean;
+  }
+
+  static double? _saneRating(double? rating) {
+    if (rating == null || rating <= 0) return null;
+    if (rating > 10) return (rating / 10).clamp(0, 10).toDouble();
+    return (rating * 2).round() / 2;
+  }
+
+  static int _qualityRank(String? quality) {
+    final digits = RegExp(r'\d+').firstMatch(quality ?? '')?.group(0);
+    return int.tryParse(digits ?? '') ?? 0;
+  }
+
+  static int _flavorRank(_ServerEntry entry) {
+    final link = entry.link.toLowerCase();
+    if (link.contains('pixeldrain')) return 0;
+    if (link.contains('mediafire')) return 1;
+    if (link.contains('.m3u8')) return 2;
+    if (link.contains('.mp4')) return 3;
+    return 4;
+  }
+
+  static _Flavor _classify(_ServerEntry entry) {
+    final link = entry.link.toLowerCase();
+    if (link.contains('pixeldrain')) return _Flavor.pixelDrain;
+    if (link.contains('mediafire')) return _Flavor.mediaFire;
+    if (link.contains('streamtape')) return _Flavor.browser;
+    if (link.isEmpty || entry.name.toLowerCase() == 'browser') {
+      return _Flavor.browser;
+    }
+    return _Flavor.direct;
+  }
+
+  void _log(String step, Object error) {
+    if (!kDebugMode) return;
+    debugPrint('[catalogue:$step] ${error.runtimeType}');
+  }
+}
+
+enum _Flavor { pixelDrain, mediaFire, direct, browser }
+
+/// Maps raw episode documents into model JSON. Runs off the UI thread.
+List<Map<String, Object?>> _parseEpisodeDocuments(Map<String, Object?> args) {
+  final documents = (args['documents'] as List).whereType<Map>().toList();
+  final sourceId = args['sourceId'] as String;
+  final animeKey = args['animeKey'] as String;
+  final animePath = args['animePath'] as String;
+
+  final episodes = <Map<String, Object?>>[];
+  for (var i = 0; i < documents.length; i++) {
+    final document = documents[i].cast<String, dynamic>();
+    final id = document.str('id') ??
+        document.str('episode_id') ??
+        document.str('objectID');
+    if (id == null) continue;
+    final number = document.integer('episode_number') ??
+        document.integer('number') ??
+        i + 1;
+    final episode = Episode(
+      ref: EpisodeRef(
+        sourceId: sourceId,
+        animeKey: animeKey,
+        animePath: animePath,
+        key: id,
+      ),
+      number: number,
+      title: document.str('title') ?? document.str('name'),
+      thumbnailUrl: document.str('image_url') ??
+          document.str('image') ??
+          document.str('thumbnail') ??
+          document.str('cover_uri'),
+      releasedAt: DateTime.tryParse(document.str('created_at') ?? ''),
+    );
+    episodes.add(episode.toJson());
+  }
+  return episodes;
+}

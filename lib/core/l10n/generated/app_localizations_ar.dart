@@ -23,4 +23,17 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsTab => 'الإعدادات';
+
+  @override
+  String get errorNetwork =>
+      'تعذر الاتصال بالشبكة. تحقق من اتصالك وحاول مجددًا.';
+
+  @override
+  String get errorNotFound => 'هذا المحتوى غير متوفر حاليًا.';
+
+  @override
+  String get errorNoServers => 'لا تتوفر سيرفرات لهذه الحلقة حاليًا.';
+
+  @override
+  String get errorUnexpected => 'حدث خطأ غير متوقع. حاول مجددًا.';
 }

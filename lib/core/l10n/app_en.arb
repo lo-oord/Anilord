@@ -4,5 +4,9 @@
   "latestTab": "Latest",
   "exploreTab": "Explore",
   "libraryTab": "My Library",
-  "settingsTab": "Settings"
+  "settingsTab": "Settings",
+  "errorNetwork": "Could not reach the network. Check your connection and try again.",
+  "errorNotFound": "This content is not available at the moment.",
+  "errorNoServers": "No servers are available for this episode right now.",
+  "errorUnexpected": "Something went wrong. Try again."
 }

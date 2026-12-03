@@ -4,5 +4,9 @@
   "latestTab": "الأحدث",
   "exploreTab": "استكشف",
   "libraryTab": "مكتبتي",
-  "settingsTab": "الإعدادات"
+  "settingsTab": "الإعدادات",
+  "errorNetwork": "تعذر الاتصال بالشبكة. تحقق من اتصالك وحاول مجددًا.",
+  "errorNotFound": "هذا المحتوى غير متوفر حاليًا.",
+  "errorNoServers": "لا تتوفر سيرفرات لهذه الحلقة حاليًا.",
+  "errorUnexpected": "حدث خطأ غير متوقع. حاول مجددًا."
 }

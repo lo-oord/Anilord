@@ -1,0 +1,140 @@
+import 'package:flutter/foundation.dart';
+
+import 'package:anilord/core/sources/models/enums.dart';
+
+/// A subtitle track published beside a stream.
+@immutable
+class VideoSubtitle {
+  const VideoSubtitle({required this.url, required this.language});
+
+  final String url;
+
+  /// Language label as published, e.g. `العربية`.
+  final String language;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'url': url,
+    'language': language,
+  };
+
+  static VideoSubtitle fromJson(Map<String, Object?> json) => VideoSubtitle(
+    url: json['url'] as String? ?? '',
+    language: json['language'] as String? ?? '',
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is VideoSubtitle &&
+      other.url == url &&
+      other.language == language;
+
+  @override
+  int get hashCode => Object.hash(url, language);
+}
+
+/// One playable rendition of an episode.
+@immutable
+class VideoStream {
+  const VideoStream({
+    required this.url,
+    required this.quality,
+    required this.format,
+    this.headers = const <String, String>{},
+    this.subtitles = const <VideoSubtitle>[],
+  });
+
+  final String url;
+
+  /// Quality label, e.g. `1080p` or `auto`.
+  final String quality;
+  final VideoFormat format;
+
+  /// Headers the media host requires (referer, origin, user agent).
+  final Map<String, String> headers;
+  final List<VideoSubtitle> subtitles;
+
+  /// Number of pixels the quality label advertises, `0` when it names none.
+  int get qualityRank {
+    final digits = RegExp(r'\d+').firstMatch(quality)?.group(0);
+    return int.tryParse(digits ?? '') ?? 0;
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'url': url,
+    'quality': quality,
+    'format': format.name,
+    'headers': headers,
+    'subtitles': [for (final subtitle in subtitles) subtitle.toJson()],
+  };
+
+  static VideoStream fromJson(Map<String, Object?> json) => VideoStream(
+    url: json['url'] as String? ?? '',
+    quality: json['quality'] as String? ?? '',
+    format: VideoFormat.values.firstWhere(
+      (format) => format.name == json['format'],
+      orElse: () => VideoFormat.other,
+    ),
+    headers: <String, String>{
+      for (final entry in (json['headers'] as Map? ?? const {}).entries)
+        entry.key.toString(): entry.value.toString(),
+    },
+    subtitles: <VideoSubtitle>[
+      for (final item in (json['subtitles'] as List? ?? const <Object?>[]))
+        if (item is Map) VideoSubtitle.fromJson(item.cast<String, Object?>()),
+    ],
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is VideoStream &&
+      other.url == url &&
+      other.quality == quality &&
+      other.format == format &&
+      mapEquals(other.headers, headers) &&
+      listEquals(other.subtitles, subtitles);
+
+  @override
+  int get hashCode => Object.hash(
+    url,
+    quality,
+    format,
+    Object.hashAllUnordered(headers.entries.map((e) => e.key + e.value)),
+    Object.hashAll(subtitles),
+  );
+}
+
+/// A mirror of one episode: every rendition that mirror publishes.
+@immutable
+class VideoServer {
+  const VideoServer({required this.streams});
+
+  final List<VideoStream> streams;
+
+  bool get isEmpty => streams.isEmpty;
+
+  /// The rendition the player should try first.
+  VideoStream? get best {
+    if (streams.isEmpty) return null;
+    final sorted = [...streams]
+      ..sort((a, b) => b.qualityRank.compareTo(a.qualityRank));
+    return sorted.first;
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'streams': [for (final stream in streams) stream.toJson()],
+  };
+
+  static VideoServer fromJson(Map<String, Object?> json) => VideoServer(
+    streams: <VideoStream>[
+      for (final item in (json['streams'] as List? ?? const <Object?>[]))
+        if (item is Map) VideoStream.fromJson(item.cast<String, Object?>()),
+    ],
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is VideoServer && listEquals(other.streams, streams);
+
+  @override
+  int get hashCode => Object.hashAll(streams);
+}

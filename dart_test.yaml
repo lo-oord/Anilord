@@ -1,0 +1,3 @@
+tags:
+  source-smoke:
+    skip: "Developer-only live smoke test. Run it with: flutter test --run-skipped test/sources"
