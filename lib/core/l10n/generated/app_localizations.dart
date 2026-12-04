@@ -151,6 +151,240 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'حدث خطأ غير متوقع. حاول مجددًا.'**
   String get errorUnexpected;
+
+  /// No description provided for @signInTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الدخول'**
+  String get signInTitle;
+
+  /// No description provided for @registerTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء حساب'**
+  String get registerTitle;
+
+  /// No description provided for @forgotTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'استعادة كلمة المرور'**
+  String get forgotTitle;
+
+  /// No description provided for @labelEmail.
+  ///
+  /// In ar, this message translates to:
+  /// **'البريد الإلكتروني'**
+  String get labelEmail;
+
+  /// No description provided for @labelPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور'**
+  String get labelPassword;
+
+  /// No description provided for @labelDisplayName.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم الظاهر'**
+  String get labelDisplayName;
+
+  /// No description provided for @labelUsername.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المستخدم'**
+  String get labelUsername;
+
+  /// No description provided for @labelConfirmPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد كلمة المرور'**
+  String get labelConfirmPassword;
+
+  /// No description provided for @forgotPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسيت كلمة المرور؟'**
+  String get forgotPassword;
+
+  /// No description provided for @signInAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'دخول'**
+  String get signInAction;
+
+  /// No description provided for @registerAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء الحساب'**
+  String get registerAction;
+
+  /// No description provided for @orDivider.
+  ///
+  /// In ar, this message translates to:
+  /// **'أو'**
+  String get orDivider;
+
+  /// No description provided for @continueWithGoogle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المتابعة باستخدام Google'**
+  String get continueWithGoogle;
+
+  /// No description provided for @continueAsGuest.
+  ///
+  /// In ar, this message translates to:
+  /// **'المتابعة كضيف'**
+  String get continueAsGuest;
+
+  /// No description provided for @noAccountPrompt.
+  ///
+  /// In ar, this message translates to:
+  /// **'ليس لديك حساب؟ '**
+  String get noAccountPrompt;
+
+  /// No description provided for @noAccountAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء حساب'**
+  String get noAccountAction;
+
+  /// No description provided for @haveAccountPrompt.
+  ///
+  /// In ar, this message translates to:
+  /// **'لديك حساب؟ '**
+  String get haveAccountPrompt;
+
+  /// No description provided for @haveAccountAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الدخول'**
+  String get haveAccountAction;
+
+  /// No description provided for @sendResetAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال رابط الاستعادة'**
+  String get sendResetAction;
+
+  /// No description provided for @resetSent.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرسلنا رابط الاستعادة إلى بريدك.'**
+  String get resetSent;
+
+  /// No description provided for @backToSignIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'العودة لتسجيل الدخول'**
+  String get backToSignIn;
+
+  /// No description provided for @guestName.
+  ///
+  /// In ar, this message translates to:
+  /// **'ضيف'**
+  String get guestName;
+
+  /// No description provided for @passwordVisibility.
+  ///
+  /// In ar, this message translates to:
+  /// **'إظهار كلمة المرور أو إخفاؤها'**
+  String get passwordVisibility;
+
+  /// No description provided for @authBack.
+  ///
+  /// In ar, this message translates to:
+  /// **'رجوع'**
+  String get authBack;
+
+  /// No description provided for @authEmailRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل بريدك الإلكتروني.'**
+  String get authEmailRequired;
+
+  /// No description provided for @authEmailInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'صيغة البريد الإلكتروني غير صحيحة.'**
+  String get authEmailInvalid;
+
+  /// No description provided for @authPasswordRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل كلمة المرور.'**
+  String get authPasswordRequired;
+
+  /// No description provided for @authPasswordTooShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور قصيرة جدًا: ٦ أحرف على الأقل.'**
+  String get authPasswordTooShort;
+
+  /// No description provided for @authDisplayNameRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل اسمًا ظاهرًا.'**
+  String get authDisplayNameRequired;
+
+  /// No description provided for @authUsernameRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل اسم المستخدم.'**
+  String get authUsernameRequired;
+
+  /// No description provided for @authUsernameInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'٣–٢٠ حرفًا: أحرف صغيرة وأرقام ونقطة وشرطة سفلية.'**
+  String get authUsernameInvalid;
+
+  /// No description provided for @authPasswordMismatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمتا المرور غير متطابقتين.'**
+  String get authPasswordMismatch;
+
+  /// No description provided for @authErrorInvalidCredentials.
+  ///
+  /// In ar, this message translates to:
+  /// **'البريد الإلكتروني أو كلمة المرور غير صحيحة.'**
+  String get authErrorInvalidCredentials;
+
+  /// No description provided for @authErrorEmailInUse.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا البريد الإلكتروني مسجل بالفعل.'**
+  String get authErrorEmailInUse;
+
+  /// No description provided for @authErrorUsernameTaken.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المستخدم هذا محجوز.'**
+  String get authErrorUsernameTaken;
+
+  /// No description provided for @authErrorWeakPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر كلمة مرور أقوى: ٦ أحرف على الأقل.'**
+  String get authErrorWeakPassword;
+
+  /// No description provided for @authErrorNetwork.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر الاتصال. تحقق من اتصالك وحاول مجددًا.'**
+  String get authErrorNetwork;
+
+  /// No description provided for @authErrorUserNotFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد حساب بهذا البريد الإلكتروني.'**
+  String get authErrorUserNotFound;
+
+  /// No description provided for @authErrorUnknown.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدث خطأ غير متوقع. حاول مجددًا.'**
+  String get authErrorUnknown;
 }
 
 class _AppLocalizationsDelegate

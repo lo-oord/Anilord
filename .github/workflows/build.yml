@@ -73,12 +73,23 @@ jobs:
           mv app-armeabi-v7a-release.apk "Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk"
           mv app-release.apk "Anilord-v${{ steps.version.outputs.version }}-universal.apk"
 
-      - name: Upload APKs
+      - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
         with:
-          name: Anilord-APKs
+          name: Anilord-v${{ steps.version.outputs.version }}-arm64-v8a
           if-no-files-found: error
-          path: |
-            build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-arm64-v8a.apk
-            build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk
-            build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-universal.apk
+          path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-arm64-v8a.apk
+
+      - name: Upload armeabi-v7a APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a
+          if-no-files-found: error
+          path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk
+
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Anilord-v${{ steps.version.outputs.version }}-universal
+          if-no-files-found: error
+          path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-universal.apk

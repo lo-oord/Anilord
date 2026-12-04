@@ -1,0 +1,279 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/features/auth/domain/app_user.dart';
+import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:anilord/features/auth/domain/auth_repository.dart';
+
+/// The local stand-in for the real authentication backend.
+///
+/// Accounts and the active session are persisted with shared_preferences, and
+/// every call takes a realistic short network delay. The failures are the typed
+/// ones the screens handle, so their error states are exercised today. Swapping
+/// this class for a Firebase implementation requires no screen change.
+class LocalAuthRepository implements AuthRepository {
+  LocalAuthRepository(this._preferences);
+
+  final SharedPreferences _preferences;
+  final StreamController<AppUser?> _changes =
+      StreamController<AppUser?>.broadcast();
+
+  static const Duration _authLatency = Duration(milliseconds: 650);
+  static const Duration _registerLatency = Duration(milliseconds: 900);
+  static const Duration _googleLatency = Duration(milliseconds: 1100);
+  static const Duration _guestLatency = Duration(milliseconds: 300);
+  static const Duration _resetLatency = Duration(milliseconds: 700);
+
+  static const int _minimumPasswordLength = 6;
+  static final RegExp _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+  static final RegExp _usernamePattern = RegExp(r'^[a-z0-9._]{3,20}$');
+
+  @override
+  Stream<AppUser?> authStateChanges() async* {
+    yield _readSession();
+    yield* _changes.stream;
+  }
+
+  @override
+  Future<AppUser> signInWithEmail(String email, String password) async {
+    await _wait(_authLatency);
+    final normalizedEmail = email.trim().toLowerCase();
+    for (final account in _readAccounts()) {
+      if (account.email != normalizedEmail) continue;
+      if (!account.matches(password)) {
+        throw const AuthInvalidCredentialsFailure();
+      }
+      return _persist(account.toUser());
+    }
+    throw const AuthInvalidCredentialsFailure();
+  }
+
+  @override
+  Future<AppUser> registerWithEmail({
+    required String displayName,
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    await _wait(_registerLatency);
+
+    final normalizedEmail = email.trim().toLowerCase();
+    final normalizedUsername = username.trim().toLowerCase();
+    if (!_emailPattern.hasMatch(normalizedEmail)) {
+      throw const AuthInvalidCredentialsFailure();
+    }
+    if (!_usernamePattern.hasMatch(normalizedUsername)) {
+      throw const AuthUsernameTakenFailure();
+    }
+    if (password.length < _minimumPasswordLength) {
+      throw const AuthWeakPasswordFailure();
+    }
+
+    final accounts = _readAccounts();
+    if (accounts.any((account) => account.email == normalizedEmail)) {
+      throw const AuthEmailInUseFailure();
+    }
+    if (accounts.any((account) => account.username == normalizedUsername)) {
+      throw const AuthUsernameTakenFailure();
+    }
+
+    final account = _LocalAccount(
+      id: 'local-${DateTime.now().microsecondsSinceEpoch}',
+      displayName: displayName.trim(),
+      username: normalizedUsername,
+      email: normalizedEmail,
+      avatarUrl: null,
+      secret: _seal(password),
+    );
+    accounts.add(account);
+    await _writeAccounts(accounts);
+    return _persist(account.toUser());
+  }
+
+  @override
+  Future<AppUser> signInWithGoogle() async {
+    await _wait(_googleLatency);
+    return _persist(
+      const AppUser(
+        id: 'google-sample-account',
+        displayName: 'أحمد العتيبي',
+        username: 'ahmed',
+        email: 'ahmed.google@anilord.app',
+      ),
+    );
+  }
+
+  @override
+  Future<AppUser> continueAsGuest() async {
+    await _wait(_guestLatency);
+    return _persist(const AppUser.guest());
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    await _wait(_resetLatency);
+  }
+
+  @override
+  Future<void> signOut() async {
+    await _wait(const Duration(milliseconds: 150));
+    _publish(null);
+  }
+
+  /// Closes the change channel when the provider is disposed.
+  void dispose() {
+    _changes.close();
+  }
+
+  AppUser? _readSession() {
+    final stored = _preferences.getString(StorageKeys.authSession);
+    if (stored == null) return null;
+    try {
+      final decoded = jsonDecode(stored);
+      if (decoded is! Map) return null;
+      return AppUser.fromJson(decoded.cast<String, Object?>());
+    } on FormatException {
+      return null;
+    }
+  }
+
+  AppUser _persist(AppUser user) {
+    // The write is intentionally not awaited by the callers: the in-memory
+    // session already reflects the user, and preferences write fast.
+    unawaited(
+      _preferences.setString(StorageKeys.authSession, jsonEncode(user.toJson())),
+    );
+    _publish(user);
+    return user;
+  }
+
+  void _publish(AppUser? user) {
+    if (!_changes.isClosed) _changes.add(user);
+  }
+
+  List<_LocalAccount> _readAccounts() {
+    final stored = _preferences.getString(StorageKeys.authAccounts);
+    if (stored == null) return <_LocalAccount>[];
+    try {
+      final decoded = jsonDecode(stored);
+      if (decoded is! List) return <_LocalAccount>[];
+      return <_LocalAccount>[
+        for (final entry in decoded)
+          if (entry is Map) _LocalAccount.fromJson(entry.cast<String, Object?>()),
+      ];
+    } on FormatException {
+      return <_LocalAccount>[];
+    }
+  }
+
+  Future<void> _writeAccounts(List<_LocalAccount> accounts) async {
+    await _preferences.setString(
+      StorageKeys.authAccounts,
+      jsonEncode([for (final account in accounts) account.toJson()]),
+    );
+  }
+
+  /// Produces a salted hash for the mock account list. This is not real
+  /// credential storage; Firebase replaces it in the next stage.
+  static String _seal(String password) {
+    final random = Random.secure();
+    final salt = List<int>.generate(
+      8,
+      (_) => random.nextInt(256),
+      growable: false,
+    );
+    return '${_hex(salt)}:${_hash(password, salt)}';
+  }
+
+  static bool _matches(String password, String secret) {
+    final parts = secret.split(':');
+    if (parts.length != 2) return false;
+    final salt = _unhex(parts.first);
+    if (salt.isEmpty) return false;
+    return _hash(password, salt) == parts.last;
+  }
+
+  static String _hash(String password, List<int> salt) {
+    // FNV-1a over the salted password, kept in 32-bit arithmetic.
+    var hash = 0x811c9dc5;
+    for (final unit in utf8.encode(password)) {
+      hash = (hash ^ unit) & 0xffffffff;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    for (final unit in salt) {
+      hash = (hash ^ unit) & 0xffffffff;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
+  static String _hex(List<int> bytes) => [
+    for (final byte in bytes) byte.toRadixString(16).padLeft(2, '0'),
+  ].join();
+
+  static List<int> _unhex(String value) {
+    if (value.length.isOdd) return const <int>[];
+    final bytes = <int>[];
+    for (var i = 0; i < value.length; i += 2) {
+      final byte = int.tryParse(value.substring(i, i + 2), radix: 16);
+      if (byte == null) return const <int>[];
+      bytes.add(byte);
+    }
+    return bytes;
+  }
+
+  static Future<void> _wait(Duration latency) =>
+      Future<void>.delayed(latency);
+}
+
+/// One account in the local mock store.
+class _LocalAccount {
+  const _LocalAccount({
+    required this.id,
+    required this.displayName,
+    required this.username,
+    required this.email,
+    required this.secret,
+    this.avatarUrl,
+  });
+
+  final String id;
+  final String displayName;
+  final String username;
+  final String email;
+  final String secret;
+  final String? avatarUrl;
+
+  bool matches(String password) =>
+      LocalAuthRepository._matches(password, secret);
+
+  AppUser toUser() => AppUser(
+    id: id,
+    displayName: displayName,
+    username: username,
+    email: email,
+    avatarUrl: avatarUrl,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'displayName': displayName,
+    'username': username,
+    'email': email,
+    'secret': secret,
+    'avatarUrl': avatarUrl,
+  };
+
+  static _LocalAccount fromJson(Map<String, Object?> json) => _LocalAccount(
+    id: json['id'] as String? ?? '',
+    displayName: json['displayName'] as String? ?? '',
+    username: json['username'] as String? ?? '',
+    email: json['email'] as String? ?? '',
+    secret: json['secret'] as String? ?? '',
+    avatarUrl: json['avatarUrl'] as String?,
+  );
+}

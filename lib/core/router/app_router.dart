@@ -1,29 +1,94 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:animations/animations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_shell.dart';
 import 'package:anilord/core/widgets/shell_navigator_container.dart';
+import 'package:anilord/features/auth/domain/app_user.dart';
+import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
+import 'package:anilord/features/auth/presentation/register_screen.dart';
+import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
 import 'package:anilord/features/explore/presentation/explore_screen.dart';
 import 'package:anilord/features/latest/presentation/latest_screen.dart';
 import 'package:anilord/features/library/presentation/library_screen.dart';
 import 'package:anilord/features/settings/presentation/settings_screen.dart';
+import 'package:anilord/features/splash/presentation/splash_screen.dart';
 
 abstract final class AppRoutes {
+  static const String splash = '/splash';
+  static const String signIn = '/auth/sign-in';
+  static const String register = '/auth/register';
+  static const String forgotPassword = '/auth/forgot-password';
+
   static const String latest = '/latest';
   static const String explore = '/explore';
   static const String library = '/library';
   static const String settings = '/settings';
 }
 
-/// The app's single router: one stateful shell whose four branches keep their
-/// own navigator, state and scroll position.
+/// Bumps the router whenever the session changes, so redirect reruns.
+final _authRefreshProvider = Provider<ValueNotifier<int>>((ref) {
+  final ValueNotifier<int> refresh = ValueNotifier<int>(0);
+  ref.listen<AsyncValue<AppUser?>>(
+    authControllerProvider,
+    (AsyncValue<AppUser?>? previous, AsyncValue<AppUser?> next) =>
+        refresh.value++,
+  );
+  ref.onDispose(refresh.dispose);
+  return refresh;
+});
+
+/// The app's single router: the splash decides where to start, the auth
+/// screens sit outside the tab shell, and the four tabs keep their own
+/// navigator, state and scroll position.
 final routerProvider = Provider<GoRouter>((ref) {
+  final ValueNotifier<int> refresh = ref.watch(_authRefreshProvider);
+
   return GoRouter(
-    initialLocation: AppRoutes.latest,
-    redirect: (BuildContext context, GoRouterState state) =>
-        state.uri.path == '/' ? AppRoutes.latest : null,
+    initialLocation: AppRoutes.splash,
+    refreshListenable: refresh,
+    redirect: (BuildContext context, GoRouterState state) {
+      final String path = state.uri.path;
+      if (path == '/') return AppRoutes.splash;
+      // The splash screen starts the entrance and leaves on its own timing.
+      if (path == AppRoutes.splash) return null;
+
+      final AsyncValue<AppUser?> auth = ref.read(authControllerProvider);
+      if (auth.isLoading) return AppRoutes.splash;
+
+      final AppUser? user = auth.asData?.value;
+      final bool onAuth = path.startsWith('/auth/');
+      if (onAuth && user != null) return AppRoutes.latest;
+      if (!onAuth && user == null) return AppRoutes.signIn;
+      return null;
+    },
     routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const SplashScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.signIn,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _authTransition(state, const SignInScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _authTransition(state, const RegisterScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _authTransition(state, const ForgotPasswordScreen()),
+      ),
       StatefulShellRoute(
         builder:
             (BuildContext context, GoRouterState state, StatefulNavigationShell navigationShell) =>
@@ -79,3 +144,25 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// The shared-axis transition between sign-in, register and recovery.
+Page<void> _authTransition(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: AppDurations.normal,
+      reverseTransitionDuration: AppDurations.normal,
+      transitionsBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) => SharedAxisTransition(
+            animation: animation,
+            secondaryAnimation: secondaryAnimation,
+            transitionType: SharedAxisTransitionType.horizontal,
+            fillColor: Colors.transparent,
+            child: child,
+          ),
+    );

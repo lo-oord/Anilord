@@ -1,0 +1,83 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/features/auth/data/local_auth_repository.dart';
+import 'package:anilord/features/auth/domain/app_user.dart';
+import 'package:anilord/features/auth/domain/auth_repository.dart';
+
+/// The authentication backend used by every screen. Swapping this provider's
+/// implementation for Firebase is the only change the screens ever need.
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  final repository = LocalAuthRepository(ref.watch(sharedPreferencesProvider));
+  ref.onDispose(repository.dispose);
+  return repository;
+});
+
+/// The saved session, kept in sync with the router so redirects are immediate.
+final authControllerProvider =
+    AsyncNotifierProvider<AuthController, AppUser?>(AuthController.new);
+
+class AuthController extends AsyncNotifier<AppUser?> {
+  @override
+  Future<AppUser?> build() =>
+      ref.watch(authRepositoryProvider).authStateChanges().first;
+
+  Future<void> signInWithEmail(String email, String password) async {
+    final user = await _repository.signInWithEmail(email, password);
+    state = AsyncData(user);
+  }
+
+  Future<void> registerWithEmail({
+    required String displayName,
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    final user = await _repository.registerWithEmail(
+      displayName: displayName,
+      username: username,
+      email: email,
+      password: password,
+    );
+    state = AsyncData(user);
+  }
+
+  Future<void> signInWithGoogle() async {
+    final user = await _repository.signInWithGoogle();
+    state = AsyncData(user);
+  }
+
+  Future<void> continueAsGuest() async {
+    final user = await _repository.continueAsGuest();
+    state = AsyncData(user);
+  }
+
+  Future<void> sendPasswordReset(String email) =>
+      _repository.sendPasswordReset(email);
+
+  Future<void> signOut() async {
+    await _repository.signOut();
+    state = const AsyncData(null);
+  }
+
+  /// Turns the current guest into a real account.
+  ///
+  /// The local mock registers a new account; when Firebase replaces it, this
+  /// links the guest's data to the new credentials instead of discarding it.
+  Future<void> upgradeGuest({
+    required String displayName,
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    final user = await _repository.registerWithEmail(
+      displayName: displayName,
+      username: username,
+      email: email,
+      password: password,
+    );
+    state = AsyncData(user);
+  }
+
+  AuthRepository get _repository => ref.read(authRepositoryProvider);
+}
