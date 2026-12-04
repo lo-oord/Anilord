@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 
@@ -53,8 +52,7 @@ class AuthPrimaryButton extends StatelessWidget {
   }
 }
 
-/// The secondary action: a neutral outlined pill with the Google mark, still
-/// reading as Google's own button without Google colours.
+/// The secondary action: a white pill with Google's own four-colour mark.
 class AuthGoogleButton extends StatelessWidget {
   const AuthGoogleButton({
     required this.label,
@@ -74,18 +72,25 @@ class AuthGoogleButton extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
 
+    const Color ink = Color(0xFF1F1F1F);
+
     return OutlinedButton(
       onPressed: enabled && !loading ? onPressed : null,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
-        foregroundColor: scheme.onSurface,
+        backgroundColor: Colors.white,
+        foregroundColor: ink,
+        disabledBackgroundColor: Colors.white.withValues(alpha: 0.55),
+        disabledForegroundColor: ink.withValues(alpha: 0.6),
         side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.8),
+          color: scheme.brightness == Brightness.dark
+              ? Colors.transparent
+              : const Color(0xFFE3E3E3),
         ),
         shape: const RoundedRectangleBorder(
           borderRadius: AppRadii.pillShape,
         ),
-        textStyle: theme.textTheme.labelLarge,
+        textStyle: theme.textTheme.labelLarge?.copyWith(color: ink),
       ),
       child: AnimatedSwitcher(
         duration: AppDurations.fast,
@@ -103,10 +108,10 @@ class AuthGoogleButton extends StatelessWidget {
                 key: ValueKey<String>(label),
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    PhosphorIconsRegular.googleLogo,
-                    size: 20,
-                    color: scheme.onSurface,
+                  const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CustomPaint(painter: _GoogleMarkPainter()),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Flexible(child: Text(label)),
@@ -115,6 +120,62 @@ class AuthGoogleButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Google's four-colour G, drawn so the mark stays crisp at every size.
+class _GoogleMarkPainter extends CustomPainter {
+  const _GoogleMarkPainter();
+
+  static const Color _blue = Color(0xFF4285F4);
+  static const Color _green = Color(0xFF34A853);
+  static const Color _yellow = Color(0xFFFBBC05);
+  static const Color _red = Color(0xFFEA4335);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double unit = size.width;
+    final Offset center = Offset(unit / 2, unit / 2);
+    final double radius = unit * 0.42;
+    final double stroke = unit * 0.2;
+    final Rect oval = Rect.fromCircle(center: center, radius: radius);
+
+    void arc(Color color, double start, double sweep) {
+      canvas.drawArc(
+        oval,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke,
+      );
+    }
+
+    const double pi = 3.1415926535897932;
+    // Clockwise from the opening on the right: blue, green, yellow, red.
+    arc(_blue, -pi * 0.42, pi * 0.42);
+    arc(_green, 0.08, pi * 0.42);
+    arc(_yellow, pi * 0.5, pi * 0.5);
+    arc(_red, pi, pi * 0.42);
+
+    // The red bar that reaches from the middle to the right edge.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          center.dx,
+          center.dy - stroke / 2,
+          radius + stroke / 2,
+          stroke,
+        ),
+        Radius.circular(stroke / 2),
+      ),
+      Paint()..color = _red,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// A thin divider with one short word in the middle.

@@ -8,9 +8,16 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/sources/failures/anime_failure.dart';
+import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/sources/models/episode.dart';
+import 'package:anilord/features/library/data/library_providers.dart';
+import 'package:anilord/features/library/domain/watch_progress.dart';
+import 'package:anilord/features/player/domain/player_launch.dart';
 
 /// The hero at the top of the Latest tab: up to eight featured titles that
 /// advance on their own every ten seconds, can be swiped, and pause while
@@ -159,7 +166,39 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
     _select((_index + (forward ? 1 : -1)) % widget.items.length);
   }
 
-  void _open(AnimeSummary item) => context.push(
+  /// Starts the saved episode straight away, or the first episode when the
+  /// title has never been opened.
+  Future<void> _watch(AnimeSummary item) async {
+    final WatchProgress? progress = ref
+        .read(watchProgressRepositoryProvider)
+        .continueEpisode(item.ref);
+    EpisodeRef? target = progress?.episodeRef;
+
+    if (target == null) {
+      try {
+        final List<Episode> episodes =
+            await ref.read(animeRepositoryProvider).episodes(item.ref);
+        if (episodes.isEmpty) {
+          if (mounted) _openDetails(item);
+          return;
+        }
+        final List<Episode> sorted = <Episode>[...episodes]
+          ..sort((Episode a, Episode b) => a.number.compareTo(b.number));
+        target = sorted.first.ref;
+      } on AnimeFailure {
+        if (mounted) _openDetails(item);
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    context.push(
+      '/watch/${target.opaque}',
+      extra: PlayerLaunch(anime: item, episodeRef: target),
+    );
+  }
+
+  void _openDetails(AnimeSummary item) => context.push(
     '/anime/${item.ref.opaque}',
     extra: item,
   );
@@ -190,7 +229,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
             onPointerCancel: (_) => _resume(),
             child: GestureDetector(
               onHorizontalDragEnd: _onSwipe,
-              onTap: () => _open(item),
+              onTap: () => _watch(item),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -357,7 +396,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
             ],
           ),
           child: FilledButton.icon(
-            onPressed: () => _open(item),
+            onPressed: () => _watch(item),
             icon: const Icon(PhosphorIconsFill.play, size: 16),
             label: Text(l10n.heroWatchNow),
             style: FilledButton.styleFrom(

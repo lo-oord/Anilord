@@ -362,4 +362,128 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get undo => 'تراجع';
+
+  @override
+  String get playbackFailed => 'تعذّر تشغيل هذه الحلقة';
+
+  @override
+  String get play => 'تشغيل';
+
+  @override
+  String get cancel => 'إلغاء';
+
+  @override
+  String get nextEpisodeTitle => 'الحلقة التالية';
+
+  @override
+  String get previousEpisode => 'الحلقة السابقة';
+
+  @override
+  String get nextEpisode => 'الحلقة التالية';
+
+  @override
+  String get skipIntro => 'تخطّي المقدمة';
+
+  @override
+  String resumeFrom(Object time) {
+    return 'استئناف من $time';
+  }
+
+  @override
+  String get playFromStart => 'من البداية';
+
+  @override
+  String get switchingServer => 'جارٍ التبديل إلى سيرفر آخر';
+
+  @override
+  String serverLabel(Object number) {
+    return 'سيرفر $number';
+  }
+
+  @override
+  String get qualityTitle => 'الجودة';
+
+  @override
+  String get qualityAuto => 'تلقائي';
+
+  @override
+  String get speedTitle => 'السرعة';
+
+  @override
+  String get subtitlesTitle => 'الترجمة';
+
+  @override
+  String get subtitlesOff => 'إيقاف';
+
+  @override
+  String get subtitleSize => 'حجم الترجمة';
+
+  @override
+  String get subtitleSizeSmall => 'صغير';
+
+  @override
+  String get subtitleSizeMedium => 'متوسط';
+
+  @override
+  String get subtitleSizeLarge => 'كبير';
+
+  @override
+  String get subtitleColor => 'لون الترجمة';
+
+  @override
+  String get subtitleBackground => 'خلفية الترجمة';
+
+  @override
+  String get sleepTimerTitle => 'مؤقت النوم';
+
+  @override
+  String get sleepOff => 'إيقاف';
+
+  @override
+  String sleepMinutes(Object minutes) {
+    return 'بعد $minutes دقيقة';
+  }
+
+  @override
+  String get sleepEndOfEpisode => 'نهاية الحلقة';
+
+  @override
+  String get sleepActiveTooltip => 'مؤقت النوم مفعّل';
+
+  @override
+  String get lockTooltip => 'قفل الشاشة';
+
+  @override
+  String get unlockTooltip => 'فتح الشاشة';
+
+  @override
+  String get settingsTooltip => 'الإعدادات';
+
+  @override
+  String get serversTooltip => 'السيرفرات';
+
+  @override
+  String get pipTooltip => 'صورة داخل صورة';
+
+  @override
+  String get aspectTooltip => 'نسبة العرض';
+
+  @override
+  String get fitContain => 'ملء الشاشة';
+
+  @override
+  String get fitCover => 'تغطية';
+
+  @override
+  String get fitStretch => 'تمديد';
+
+  @override
+  String seekBackSeconds(Object seconds) {
+    return 'رجوع $seconds ثانية';
+  }
+
+  @override
+  String seekForwardSeconds(Object seconds) {
+    return 'تقديم $seconds ثانية';
+  }
 }

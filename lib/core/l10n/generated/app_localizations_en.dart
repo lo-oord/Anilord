@@ -364,4 +364,128 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get undo => 'Undo';
+
+  @override
+  String get playbackFailed => 'This episode couldn\'t play';
+
+  @override
+  String get play => 'Play';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get nextEpisodeTitle => 'Next episode';
+
+  @override
+  String get previousEpisode => 'Previous episode';
+
+  @override
+  String get nextEpisode => 'Next episode';
+
+  @override
+  String get skipIntro => 'Skip intro';
+
+  @override
+  String resumeFrom(Object time) {
+    return 'Resume from $time';
+  }
+
+  @override
+  String get playFromStart => 'From the start';
+
+  @override
+  String get switchingServer => 'Switching to another server';
+
+  @override
+  String serverLabel(Object number) {
+    return 'Server $number';
+  }
+
+  @override
+  String get qualityTitle => 'Quality';
+
+  @override
+  String get qualityAuto => 'Auto';
+
+  @override
+  String get speedTitle => 'Speed';
+
+  @override
+  String get subtitlesTitle => 'Subtitles';
+
+  @override
+  String get subtitlesOff => 'Off';
+
+  @override
+  String get subtitleSize => 'Subtitle size';
+
+  @override
+  String get subtitleSizeSmall => 'Small';
+
+  @override
+  String get subtitleSizeMedium => 'Medium';
+
+  @override
+  String get subtitleSizeLarge => 'Large';
+
+  @override
+  String get subtitleColor => 'Subtitle color';
+
+  @override
+  String get subtitleBackground => 'Subtitle background';
+
+  @override
+  String get sleepTimerTitle => 'Sleep timer';
+
+  @override
+  String get sleepOff => 'Off';
+
+  @override
+  String sleepMinutes(Object minutes) {
+    return 'After $minutes minutes';
+  }
+
+  @override
+  String get sleepEndOfEpisode => 'End of episode';
+
+  @override
+  String get sleepActiveTooltip => 'Sleep timer is on';
+
+  @override
+  String get lockTooltip => 'Lock screen';
+
+  @override
+  String get unlockTooltip => 'Unlock screen';
+
+  @override
+  String get settingsTooltip => 'Settings';
+
+  @override
+  String get serversTooltip => 'Servers';
+
+  @override
+  String get pipTooltip => 'Picture in picture';
+
+  @override
+  String get aspectTooltip => 'Aspect ratio';
+
+  @override
+  String get fitContain => 'Fit';
+
+  @override
+  String get fitCover => 'Fill';
+
+  @override
+  String get fitStretch => 'Stretch';
+
+  @override
+  String seekBackSeconds(Object seconds) {
+    return 'Back $seconds seconds';
+  }
+
+  @override
+  String seekForwardSeconds(Object seconds) {
+    return 'Forward $seconds seconds';
+  }
 }

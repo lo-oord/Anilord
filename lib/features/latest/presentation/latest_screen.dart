@@ -22,6 +22,7 @@ import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/latest/presentation/widgets/hero_carousel.dart';
+import 'package:anilord/features/player/domain/player_launch.dart';
 
 /// The Latest tab: a featured hero over the newest episodes, with
 /// pull-to-refresh and endless scrolling across every catalogue.
@@ -203,7 +204,13 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   Widget _card(BuildContext context, LatestEpisode item) {
     final Widget card = AnimeListCard.episode(
       episode: item,
-      onTap: () => context.push('/watch/${item.episodeRef.opaque}'),
+      onTap: () => context.push(
+        '/watch/${item.episodeRef.opaque}',
+        extra: PlayerLaunch(
+          anime: item.anime,
+          episodeRef: item.episodeRef,
+        ),
+      ),
     );
     final bool isNew = _entered.add(item.episodeRef.opaque);
     if (!isNew) return card;

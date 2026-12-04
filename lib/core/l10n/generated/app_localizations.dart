@@ -757,6 +757,234 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تراجع'**
   String get undo;
+
+  /// No description provided for @playbackFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تشغيل هذه الحلقة'**
+  String get playbackFailed;
+
+  /// No description provided for @play.
+  ///
+  /// In ar, this message translates to:
+  /// **'تشغيل'**
+  String get play;
+
+  /// No description provided for @cancel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء'**
+  String get cancel;
+
+  /// No description provided for @nextEpisodeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة التالية'**
+  String get nextEpisodeTitle;
+
+  /// No description provided for @previousEpisode.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة السابقة'**
+  String get previousEpisode;
+
+  /// No description provided for @nextEpisode.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة التالية'**
+  String get nextEpisode;
+
+  /// No description provided for @skipIntro.
+  ///
+  /// In ar, this message translates to:
+  /// **'تخطّي المقدمة'**
+  String get skipIntro;
+
+  /// No description provided for @resumeFrom.
+  ///
+  /// In ar, this message translates to:
+  /// **'استئناف من {time}'**
+  String resumeFrom(Object time);
+
+  /// No description provided for @playFromStart.
+  ///
+  /// In ar, this message translates to:
+  /// **'من البداية'**
+  String get playFromStart;
+
+  /// No description provided for @switchingServer.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التبديل إلى سيرفر آخر'**
+  String get switchingServer;
+
+  /// No description provided for @serverLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيرفر {number}'**
+  String serverLabel(Object number);
+
+  /// No description provided for @qualityTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجودة'**
+  String get qualityTitle;
+
+  /// No description provided for @qualityAuto.
+  ///
+  /// In ar, this message translates to:
+  /// **'تلقائي'**
+  String get qualityAuto;
+
+  /// No description provided for @speedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'السرعة'**
+  String get speedTitle;
+
+  /// No description provided for @subtitlesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الترجمة'**
+  String get subtitlesTitle;
+
+  /// No description provided for @subtitlesOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف'**
+  String get subtitlesOff;
+
+  /// No description provided for @subtitleSize.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجم الترجمة'**
+  String get subtitleSize;
+
+  /// No description provided for @subtitleSizeSmall.
+  ///
+  /// In ar, this message translates to:
+  /// **'صغير'**
+  String get subtitleSizeSmall;
+
+  /// No description provided for @subtitleSizeMedium.
+  ///
+  /// In ar, this message translates to:
+  /// **'متوسط'**
+  String get subtitleSizeMedium;
+
+  /// No description provided for @subtitleSizeLarge.
+  ///
+  /// In ar, this message translates to:
+  /// **'كبير'**
+  String get subtitleSizeLarge;
+
+  /// No description provided for @subtitleColor.
+  ///
+  /// In ar, this message translates to:
+  /// **'لون الترجمة'**
+  String get subtitleColor;
+
+  /// No description provided for @subtitleBackground.
+  ///
+  /// In ar, this message translates to:
+  /// **'خلفية الترجمة'**
+  String get subtitleBackground;
+
+  /// No description provided for @sleepTimerTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مؤقت النوم'**
+  String get sleepTimerTitle;
+
+  /// No description provided for @sleepOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف'**
+  String get sleepOff;
+
+  /// No description provided for @sleepMinutes.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد {minutes} دقيقة'**
+  String sleepMinutes(Object minutes);
+
+  /// No description provided for @sleepEndOfEpisode.
+  ///
+  /// In ar, this message translates to:
+  /// **'نهاية الحلقة'**
+  String get sleepEndOfEpisode;
+
+  /// No description provided for @sleepActiveTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'مؤقت النوم مفعّل'**
+  String get sleepActiveTooltip;
+
+  /// No description provided for @lockTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'قفل الشاشة'**
+  String get lockTooltip;
+
+  /// No description provided for @unlockTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح الشاشة'**
+  String get unlockTooltip;
+
+  /// No description provided for @settingsTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإعدادات'**
+  String get settingsTooltip;
+
+  /// No description provided for @serversTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'السيرفرات'**
+  String get serversTooltip;
+
+  /// No description provided for @pipTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'صورة داخل صورة'**
+  String get pipTooltip;
+
+  /// No description provided for @aspectTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسبة العرض'**
+  String get aspectTooltip;
+
+  /// No description provided for @fitContain.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملء الشاشة'**
+  String get fitContain;
+
+  /// No description provided for @fitCover.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغطية'**
+  String get fitCover;
+
+  /// No description provided for @fitStretch.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمديد'**
+  String get fitStretch;
+
+  /// No description provided for @seekBackSeconds.
+  ///
+  /// In ar, this message translates to:
+  /// **'رجوع {seconds} ثانية'**
+  String seekBackSeconds(Object seconds);
+
+  /// No description provided for @seekForwardSeconds.
+  ///
+  /// In ar, this message translates to:
+  /// **'تقديم {seconds} ثانية'**
+  String seekForwardSeconds(Object seconds);
 }
 
 class _AppLocalizationsDelegate

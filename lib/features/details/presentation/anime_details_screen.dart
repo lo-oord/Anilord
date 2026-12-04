@@ -29,6 +29,7 @@ import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
+import 'package:anilord/features/player/domain/player_launch.dart';
 
 const int _episodesPerRange = 50;
 const double _posterWidth = 110;
@@ -500,7 +501,10 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final Widget button = FilledButton(
       onPressed: plan == null
           ? null
-          : () => context.push('/watch/${plan.ref.opaque}'),
+          : () => context.push(
+                '/watch/${plan.ref.opaque}',
+                extra: PlayerLaunch(anime: summary, episodeRef: plan.ref),
+              ),
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 52),
         shape: const RoundedRectangleBorder(
@@ -912,7 +916,10 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     );
 
     final Widget tile = InkWell(
-      onTap: () => context.push('/watch/${episode.ref.opaque}'),
+      onTap: () => context.push(
+        '/watch/${episode.ref.opaque}',
+        extra: PlayerLaunch(anime: summary, episodeRef: episode.ref),
+      ),
       onLongPress: () => _episodeActions(episode),
       child: Padding(
         padding: const EdgeInsets.symmetric(
