@@ -1,0 +1,120 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+
+import 'package:anilord/core/theme/app_tokens.dart';
+
+/// Every network image in the app: a soft fade-in, a calm surface block while
+/// it loads, and the same block with a muted mark if it fails. Never a broken
+/// image, never a spinner.
+class AppNetworkImage extends StatelessWidget {
+  const AppNetworkImage({
+    required this.url,
+    this.headers = const <String, String>{},
+    this.width,
+    this.height,
+    this.radius = AppRadii.medium,
+    this.cacheWidth,
+    this.cacheHeight,
+    this.fadeIn = true,
+    super.key,
+  });
+
+  final String url;
+
+  /// Headers the media host requires, when the model provides them.
+  final Map<String, String> headers;
+  final double? width;
+  final double? height;
+  final double radius;
+
+  /// Decode size, sized for the slot so memory stays low.
+  final int? cacheWidth;
+  final int? cacheHeight;
+  final bool fadeIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final BorderRadius shape = BorderRadius.circular(radius);
+    if (url.isEmpty) {
+      return ClipRRect(
+        borderRadius: shape,
+        child: _ImageBlock(width: width, height: height, failed: true),
+      );
+    }
+    return ClipRRect(
+      borderRadius: shape,
+      child: CachedNetworkImage(
+        imageUrl: url,
+        httpHeaders: headers,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        memCacheWidth: cacheWidth,
+        memCacheHeight: cacheHeight,
+        fadeInDuration:
+            fadeIn ? const Duration(milliseconds: 250) : Duration.zero,
+        placeholder: (BuildContext context, String url) =>
+            _ImageBlock(width: width, height: height),
+        errorWidget: (BuildContext context, String url, Object error) =>
+            _ImageBlock(width: width, height: height, failed: true),
+      ),
+    );
+  }
+}
+
+/// The calm surface block used while an image loads or after it fails.
+class _ImageBlock extends StatelessWidget {
+  const _ImageBlock({this.width, this.height, this.failed = false});
+
+  final double? width;
+  final double? height;
+  final bool failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: ColoredBox(
+        color: scheme.surfaceContainerHighest,
+        child: failed
+            ? Center(
+                child: Icon(
+                  PhosphorIconsRegular.image,
+                  size: 22,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                ),
+              )
+            : null,
+      ),
+    );
+  }
+}
+
+/// A plain surface block mirroring a slot, used inside skeletons.
+class SurfaceBlock extends StatelessWidget {
+  const SurfaceBlock({
+    this.width,
+    this.height,
+    this.radius = AppRadii.medium,
+    super.key,
+  });
+
+  final double? width;
+  final double? height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+}

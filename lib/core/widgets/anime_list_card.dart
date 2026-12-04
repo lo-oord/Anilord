@@ -1,0 +1,278 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/sources/models/latest_episode.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_network_image.dart';
+
+enum AnimeCardVariant { episode, anime }
+
+const Color _amber = Color(0xFFF5B301);
+
+/// One title in every list: an identical cover frame, the title, its genres, a
+/// rating and either the episode badge or the status pill.
+class AnimeListCard extends StatefulWidget {
+  const AnimeListCard._({
+    required this.variant,
+    required this.title,
+    required this.genres,
+    required this.rating,
+    required this.coverUrl,
+    required this.badge,
+    this.onTap,
+    super.key,
+  });
+
+  AnimeListCard.episode({
+    required LatestEpisode episode,
+    VoidCallback? onTap,
+    Key? key,
+  }) : this._(
+          key: key,
+          variant: AnimeCardVariant.episode,
+          title: episode.animeTitle,
+          genres: episode.genres,
+          rating: episode.rating,
+          coverUrl: episode.coverUrl,
+          badge: AnimeCardBadge.episode(episode.episodeNumber),
+          onTap: onTap,
+        );
+
+  AnimeListCard.anime({
+    required AnimeSummary anime,
+    VoidCallback? onTap,
+    Key? key,
+  }) : this._(
+          key: key,
+          variant: AnimeCardVariant.anime,
+          title: anime.title,
+          genres: anime.genres,
+          rating: anime.rating,
+          coverUrl: anime.coverUrl.isEmpty
+              ? (anime.bannerUrl ?? '')
+              : anime.coverUrl,
+          badge: AnimeCardBadge.status(anime.status),
+          onTap: onTap,
+        );
+
+  final AnimeCardVariant variant;
+  final String title;
+  final List<String> genres;
+  final double? rating;
+  final String coverUrl;
+  final AnimeCardBadge badge;
+  final VoidCallback? onTap;
+
+  @override
+  State<AnimeListCard> createState() => _AnimeListCardState();
+}
+
+class _AnimeListCardState extends State<AnimeListCard> {
+  static const double _coverWidth = 92;
+  static const double _coverHeight = 138;
+
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final double ratio = MediaQuery.devicePixelRatioOf(context);
+
+    return AnimatedScale(
+      scale: _pressed ? 0.98 : 1,
+      duration: AppDurations.fast,
+      curve: AppCurves.standard,
+      child: InkWell(
+        onTap: widget.onTap,
+        onHighlightChanged: (bool highlighted) =>
+            setState(() => _pressed = highlighted),
+        borderRadius: AppRadii.largeShape,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              AppNetworkImage(
+                url: widget.coverUrl,
+                width: _coverWidth,
+                height: _coverHeight,
+                radius: AppRadii.medium,
+                cacheWidth: (_coverWidth * ratio).round(),
+                cacheHeight: (_coverHeight * ratio).round(),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      widget.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (widget.genres.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        widget.genres.join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.xs),
+                    Row(
+                      children: [
+                        if (widget.rating != null) ...[
+                          const Icon(
+                            PhosphorIconsFill.star,
+                            size: 14,
+                            color: _amber,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            widget.rating!.toStringAsFixed(1),
+                            style: theme.textTheme.labelMedium,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                        Flexible(child: _badge(context)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _badge(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+
+    switch (widget.variant) {
+      case AnimeCardVariant.episode:
+        return _Pill(
+          label: l10n.episodeBadge(widget.badge.episode ?? 0),
+          foreground: scheme.primary,
+          background: scheme.primary.withValues(alpha: isDark ? 0.16 : 0.1),
+          textStyle: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.primary,
+            fontWeight: FontWeight.w600,
+          ),
+        );
+      case AnimeCardVariant.anime:
+        final AnimeStatus status = widget.badge.status ?? AnimeStatus.unknown;
+        final Color color = _statusColor(status, scheme);
+        return _Pill(
+          label: _statusLabel(l10n, status),
+          foreground: color,
+          background: color.withValues(alpha: isDark ? 0.16 : 0.12),
+          textStyle: theme.textTheme.labelSmall?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w600,
+          ),
+        );
+    }
+  }
+
+  static Color _statusColor(AnimeStatus status, ColorScheme scheme) =>
+      switch (status) {
+        AnimeStatus.ongoing => const Color(0xFF3FA45B),
+        AnimeStatus.completed => scheme.primary,
+        AnimeStatus.upcoming => const Color(0xFF3E7BFA),
+        AnimeStatus.paused => scheme.onSurfaceVariant,
+        AnimeStatus.unknown => scheme.onSurfaceVariant,
+      };
+
+  static String _statusLabel(AppLocalizations l10n, AnimeStatus status) =>
+      switch (status) {
+        AnimeStatus.ongoing => l10n.statusOngoing,
+        AnimeStatus.completed => l10n.statusCompleted,
+        AnimeStatus.upcoming => l10n.statusUpcoming,
+        AnimeStatus.paused => l10n.statusPaused,
+        AnimeStatus.unknown => l10n.statusUpcoming,
+      };
+}
+
+class AnimeCardBadge {
+  const AnimeCardBadge._(this.episode, this.status);
+
+  const AnimeCardBadge.episode(int number) : this._(number, null);
+
+  const AnimeCardBadge.status(AnimeStatus status) : this._(null, status);
+
+  final int? episode;
+  final AnimeStatus? status;
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.label,
+    required this.foreground,
+    required this.background,
+    required this.textStyle,
+  });
+
+  final String label;
+  final Color foreground;
+  final Color background;
+  final TextStyle? textStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 3,
+      ),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: AppRadii.pillShape,
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: textStyle,
+      ),
+    );
+  }
+}
+
+/// The hairline between two cards, indented to start after the cover.
+class AppCardDivider extends StatelessWidget {
+  const AppCardDivider({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpacing.md + _AnimeListCardState._coverWidth + 14,
+      ),
+      child: Divider(
+        height: 0.5,
+        thickness: 0.5,
+        color: scheme.onSurface.withValues(alpha: 0.08),
+      ),
+    );
+  }
+}

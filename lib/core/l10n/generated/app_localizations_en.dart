@@ -158,4 +158,113 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authErrorUnknown => 'Something went wrong. Try again.';
+
+  @override
+  String get latestEpisodesSection => 'Latest episodes';
+
+  @override
+  String get heroWatchNow => 'Watch now';
+
+  @override
+  String episodeBadge(int number) {
+    return 'Episode $number';
+  }
+
+  @override
+  String get statusOngoing => 'Ongoing';
+
+  @override
+  String get statusCompleted => 'Completed';
+
+  @override
+  String get statusUpcoming => 'Upcoming';
+
+  @override
+  String get statusPaused => 'Paused';
+
+  @override
+  String get emptyLatest => 'No new episodes right now.';
+
+  @override
+  String get errorLoad => 'Couldn\'t load this content.';
+
+  @override
+  String get retry => 'Try again';
+
+  @override
+  String get searchHint => 'Search anime';
+
+  @override
+  String get clearSearch => 'Clear search';
+
+  @override
+  String get openFilters => 'Filters';
+
+  @override
+  String filtersActive(int count) {
+    return '$count active filters';
+  }
+
+  @override
+  String get suggestionsTitle => 'Suggestions';
+
+  @override
+  String get emptySuggestions => 'No suggestions right now.';
+
+  @override
+  String get emptySearch => 'No matching results.';
+
+  @override
+  String get clearAll => 'Clear all';
+
+  @override
+  String get filterGenres => 'Genres';
+
+  @override
+  String get filterStatus => 'Status';
+
+  @override
+  String get filterType => 'Type';
+
+  @override
+  String get filterYear => 'Year';
+
+  @override
+  String get filterSort => 'Sort';
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String get typeTv => 'TV';
+
+  @override
+  String get typeMovie => 'Movie';
+
+  @override
+  String get typeOva => 'OVA';
+
+  @override
+  String get typeOna => 'ONA';
+
+  @override
+  String get typeSpecial => 'Special';
+
+  @override
+  String get sortNewest => 'Newest';
+
+  @override
+  String get sortTopRated => 'Top rated';
+
+  @override
+  String get sortAlphabetical => 'Alphabetical';
+
+  @override
+  String get filtersReset => 'Reset';
+
+  @override
+  String get filtersApply => 'Apply';
+
+  @override
+  String get backLabel => 'Back';
 }

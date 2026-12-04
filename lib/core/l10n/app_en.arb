@@ -47,5 +47,54 @@
   "authErrorWeakPassword": "Choose a stronger password: at least 6 characters.",
   "authErrorNetwork": "Could not connect. Check your connection and try again.",
   "authErrorUserNotFound": "No account exists for that email.",
-  "authErrorUnknown": "Something went wrong. Try again."
+  "authErrorUnknown": "Something went wrong. Try again.",
+  "latestEpisodesSection": "Latest episodes",
+  "heroWatchNow": "Watch now",
+  "episodeBadge": "Episode {number}",
+  "@episodeBadge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "statusOngoing": "Ongoing",
+  "statusCompleted": "Completed",
+  "statusUpcoming": "Upcoming",
+  "statusPaused": "Paused",
+  "emptyLatest": "No new episodes right now.",
+  "errorLoad": "Couldn't load this content.",
+  "retry": "Try again",
+  "searchHint": "Search anime",
+  "clearSearch": "Clear search",
+  "openFilters": "Filters",
+  "filtersActive": "{count} active filters",
+  "@filtersActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "suggestionsTitle": "Suggestions",
+  "emptySuggestions": "No suggestions right now.",
+  "emptySearch": "No matching results.",
+  "clearAll": "Clear all",
+  "filterGenres": "Genres",
+  "filterStatus": "Status",
+  "filterType": "Type",
+  "filterYear": "Year",
+  "filterSort": "Sort",
+  "filterAll": "All",
+  "typeTv": "TV",
+  "typeMovie": "Movie",
+  "typeOva": "OVA",
+  "typeOna": "ONA",
+  "typeSpecial": "Special",
+  "sortNewest": "Newest",
+  "sortTopRated": "Top rated",
+  "sortAlphabetical": "Alphabetical",
+  "filtersReset": "Reset",
+  "filtersApply": "Apply",
+  "backLabel": "Back"
 }

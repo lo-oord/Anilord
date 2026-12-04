@@ -1,15 +1,542 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/widgets/section_scaffold.dart';
+import 'package:anilord/core/sources/anime_repository.dart';
+import 'package:anilord/core/sources/models/anime_filters.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/sources/models/paged_result.dart';
+import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/anime_list_card.dart';
+import 'package:anilord/core/widgets/cards_skeleton.dart';
+import 'package:anilord/core/widgets/feedback_states.dart';
+import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/features/explore/presentation/widgets/explore_search_field.dart';
+import 'package:anilord/features/explore/presentation/widgets/filters_sheet.dart';
 
-class ExploreScreen extends StatelessWidget {
+/// The Explore tab: a pinned search field over suggestions from every
+/// catalogue, switching to results as soon as a query or a filter is set.
+class ExploreScreen extends ConsumerStatefulWidget {
   const ExploreScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return SectionScaffold(
-      title: AppLocalizations.of(context).exploreTab,
+  ConsumerState<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends ConsumerState<ExploreScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+
+  Timer? _debounce;
+
+  String _query = '';
+  AnimeFilters _filters = const AnimeFilters();
+
+  late final PagingController<int, AnimeSummary> _suggestions;
+  bool _suggestionsMore = true;
+
+  PagingController<int, AnimeSummary>? _results;
+  String _resultsKey = '';
+  bool _resultsMore = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _suggestions = PagingController<int, AnimeSummary>(
+      getNextPageKey: (PagingState<int, AnimeSummary> state) {
+        if (!_suggestionsMore) return null;
+        return state.keys.isEmpty ? 0 : state.keys.last + 1;
+      },
+      fetchPage: _fetchSuggestions,
+    );
+    _suggestions.fetchNextPage();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _suggestions.dispose();
+    _results?.dispose();
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  bool get _idle => _query.isEmpty && !_filters.isActive;
+
+  int get _activeFilters {
+    var count = _filters.genres.length;
+    if (_filters.status != null) count++;
+    if (_filters.type != null) count++;
+    if (_filters.yearFrom != null || _filters.yearTo != null) count++;
+    if (_filters.sort != AnimeSort.newest) count++;
+    return count;
+  }
+
+  Future<List<AnimeSummary>> _fetchSuggestions(int pageKey) async {
+    final AnimeRepository repository = ref.read(animeRepositoryProvider);
+    if (pageKey == 0) {
+      final PagedResult<AnimeSummary> first = await repository.featured();
+      _suggestionsMore = first.hasNextPage;
+      return first.items;
+    }
+
+    final Set<String> known = <String>{
+      for (final List<AnimeSummary> page in _suggestions.value.pages)
+        for (final AnimeSummary item in page) item.ref.opaque,
+    };
+    final PagedResult<AnimeSummary> next = await repository.nextFeatured();
+    _suggestionsMore = next.hasNextPage;
+    return <AnimeSummary>[
+      for (final AnimeSummary item in next.items)
+        if (!known.contains(item.ref.opaque)) item,
+    ];
+  }
+
+  Future<List<AnimeSummary>> _fetchResults(
+    int pageKey,
+    String query,
+    AnimeFilters filters,
+  ) async {
+    final AnimeRepository repository = ref.read(animeRepositoryProvider);
+    if (pageKey == 0) {
+      final PagedResult<AnimeSummary> first =
+          await repository.search(query, filters);
+      _resultsMore = first.hasNextPage;
+      return first.items;
+    }
+
+    final PagingController<int, AnimeSummary>? controller = _results;
+    final Set<String> known = <String>{
+      if (controller != null)
+        for (final List<AnimeSummary> page in controller.value.pages)
+          for (final AnimeSummary item in page) item.ref.opaque,
+    };
+    final PagedResult<AnimeSummary> next = await repository.nextSearch();
+    _resultsMore = next.hasNextPage;
+    return <AnimeSummary>[
+      for (final AnimeSummary item in next.items)
+        if (!known.contains(item.ref.opaque)) item,
+    ];
+  }
+
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(
+      const Duration(milliseconds: 450),
+      () => _apply(value),
     );
   }
+
+  void _onSubmitted(String value) {
+    _debounce?.cancel();
+    _apply(value);
+  }
+
+  void _clear() {
+    _debounce?.cancel();
+    _searchController.clear();
+    _apply('');
+  }
+
+  void _apply(String raw) {
+    if (!mounted) return;
+
+    final String query = raw.trim();
+    final bool idle = query.isEmpty && !_filters.isActive;
+
+    if (idle) {
+      if (_query.isEmpty && _results == null) {
+        setState(() => _query = query);
+        return;
+      }
+      _disposeResults();
+      setState(() => _query = query);
+      return;
+    }
+
+    final String key = '$query|${_filters.toJson()}';
+    if (key == _resultsKey && _results != null) {
+      if (_query != query) setState(() => _query = query);
+      return;
+    }
+
+    _disposeResults();
+    final AnimeFilters filters = _filters;
+    final PagingController<int, AnimeSummary> controller =
+        PagingController<int, AnimeSummary>(
+      getNextPageKey: (PagingState<int, AnimeSummary> state) {
+        if (!_resultsMore) return null;
+        return state.keys.isEmpty ? 0 : state.keys.last + 1;
+      },
+      fetchPage: (int pageKey) => _fetchResults(pageKey, query, filters),
+    );
+    setState(() {
+      _query = query;
+      _resultsKey = key;
+      _results = controller;
+      _resultsMore = true;
+    });
+    controller.fetchNextPage();
+  }
+
+  void _disposeResults() {
+    _results?.dispose();
+    _results = null;
+    _resultsKey = '';
+    _resultsMore = true;
+  }
+
+  void _retryResults() {
+    final String query = _searchController.text.trim();
+    _disposeResults();
+    _apply(query);
+  }
+
+  void _setFilters(AnimeFilters filters) {
+    setState(() => _filters = filters);
+    _debounce?.cancel();
+    _apply(_searchController.text);
+  }
+
+  Future<void> _openFilters() async {
+    _searchFocus.unfocus();
+    final AnimeFilters? chosen =
+        await showFiltersSheet(context, filters: _filters);
+    if (chosen == null || !mounted) return;
+    _setFilters(chosen);
+  }
+
+  void _openDetails(AnimeSummary item) =>
+      context.push('/anime/${item.ref.opaque}');
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(
+            bottom: FloatingNavBar.reservedHeight(context),
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                ),
+                child: ExploreSearchField(
+                  controller: _searchController,
+                  focusNode: _searchFocus,
+                  hint: l10n.searchHint,
+                  clearTooltip: l10n.clearSearch,
+                  filtersTooltip: _activeFilters > 0
+                      ? l10n.filtersActive(_activeFilters)
+                      : l10n.openFilters,
+                  activeFilters: _activeFilters,
+                  onChanged: _onChanged,
+                  onSubmitted: _onSubmitted,
+                  onClear: _clear,
+                  onOpenFilters: _openFilters,
+                ),
+              ),
+              if (_activeFilters > 0) _activeFiltersRow(l10n),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: AppDurations.normal,
+                  switchInCurve: AppCurves.standard,
+                  switchOutCurve: AppCurves.standard,
+                  child: _idle
+                      ? KeyedSubtree(
+                          key: const ValueKey<String>('suggestions'),
+                          child: _suggestionsView(l10n),
+                        )
+                      : KeyedSubtree(
+                          key: const ValueKey<String>('results'),
+                          child: _resultsView(l10n),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _suggestionsView(AppLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
+          child: Text(
+            l10n.suggestionsTitle,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Expanded(
+          child: _dismissKeyboard(
+            PagedListView<int, AnimeSummary>(
+              state: _suggestions.value,
+              fetchNextPage: _suggestions.fetchNextPage,
+              padding: EdgeInsets.zero,
+              builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
+                itemBuilder: (
+                  BuildContext context,
+                  AnimeSummary item,
+                  int index,
+                ) =>
+                    _suggestionCard(item, index),
+                firstPageProgressIndicatorBuilder: (BuildContext context) =>
+                    const CardsSkeleton(),
+                firstPageErrorIndicatorBuilder:
+                    (BuildContext context, Object error) => AppErrorState(
+                  icon: PhosphorIconsRegular.wifiSlash,
+                  message: l10n.errorLoad,
+                  retryLabel: l10n.retry,
+                  onRetry: _suggestions.refresh,
+                ),
+                noItemsFoundIndicatorBuilder: (BuildContext context) =>
+                    AppEmptyState(
+                  icon: PhosphorIconsRegular.sparkle,
+                  message: l10n.emptySuggestions,
+                ),
+                newPageProgressIndicatorBuilder: (BuildContext context) =>
+                    const PagingFooter(),
+                newPageErrorIndicatorBuilder:
+                    (BuildContext context, Object error) => PagingErrorRow(
+                  message: l10n.errorUnexpected,
+                  retryLabel: l10n.retry,
+                  onRetry: _suggestions.fetchNextPage,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _suggestionCard(AnimeSummary item, int index) {
+    final int loaded = _suggestions.value.pages.fold<int>(
+      0,
+      (int sum, List<AnimeSummary> page) => sum + page.length,
+    );
+    return Column(
+      children: [
+        AnimeListCard.anime(
+          anime: item,
+          onTap: () => _openDetails(item),
+        ),
+        if (index != loaded - 1) const AppCardDivider(),
+      ],
+    );
+  }
+
+  Widget _resultsView(AppLocalizations l10n) {
+    final PagingController<int, AnimeSummary>? results = _results;
+    if (results == null) return const SizedBox.shrink();
+
+    return _dismissKeyboard(
+      PagedListView<int, AnimeSummary>(
+        key: ValueKey<String>(_resultsKey),
+        state: results.value,
+        fetchNextPage: results.fetchNextPage,
+        padding: EdgeInsets.zero,
+        builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
+          itemBuilder: (BuildContext context, AnimeSummary item, int index) {
+            final int loaded = results.value.pages.fold<int>(
+              0,
+              (int sum, List<AnimeSummary> page) => sum + page.length,
+            );
+            return Column(
+              children: [
+                AnimeListCard.anime(
+                  anime: item,
+                  onTap: () => _openDetails(item),
+                ),
+                if (index != loaded - 1) const AppCardDivider(),
+              ],
+            );
+          },
+          firstPageProgressIndicatorBuilder: (BuildContext context) =>
+              const CardsSkeleton(),
+          firstPageErrorIndicatorBuilder:
+              (BuildContext context, Object error) => AppErrorState(
+            icon: PhosphorIconsRegular.wifiSlash,
+            message: l10n.errorLoad,
+            retryLabel: l10n.retry,
+            onRetry: _retryResults,
+          ),
+          noItemsFoundIndicatorBuilder: (BuildContext context) => AppEmptyState(
+            icon: PhosphorIconsRegular.magnifyingGlass,
+            message: l10n.emptySearch,
+          ),
+          newPageProgressIndicatorBuilder: (BuildContext context) =>
+              const PagingFooter(),
+          newPageErrorIndicatorBuilder:
+              (BuildContext context, Object error) => PagingErrorRow(
+            message: l10n.errorUnexpected,
+            retryLabel: l10n.retry,
+            onRetry: results.fetchNextPage,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dismissKeyboard(Widget child) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (ScrollNotification notification) {
+        if (notification is ScrollUpdateNotification) {
+          _searchFocus.unfocus();
+        }
+        return false;
+      },
+      child: child,
+    );
+  }
+
+  Widget _activeFiltersRow(AppLocalizations l10n) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+
+    InputChip chip(String label, VoidCallback onDeleted) => InputChip(
+          label: Text(label),
+          onDeleted: onDeleted,
+          deleteIconColor: scheme.onSurfaceVariant,
+          backgroundColor: scheme.surfaceContainerHighest,
+          side: BorderSide.none,
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadii.pillShape,
+          ),
+          visualDensity: VisualDensity.compact,
+          labelStyle: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+          labelPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xxs,
+          ),
+        );
+
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.xs,
+        ),
+        children: [
+          for (final String genre in _filters.genres)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+              child: chip(genre, () {
+                _setFilters(
+                  _filters.copyWith(
+                    genres: <String>[..._filters.genres]..remove(genre),
+                  ),
+                );
+              }),
+            ),
+          if (_filters.status != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+              child: chip(
+                _statusLabel(l10n, _filters.status!),
+                () => _setFilters(_filters.copyWith(clearStatus: true)),
+              ),
+            ),
+          if (_filters.type != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+              child: chip(
+                _typeLabel(l10n, _filters.type!),
+                () => _setFilters(_filters.copyWith(clearType: true)),
+              ),
+            ),
+          if (_filters.yearFrom != null || _filters.yearTo != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+              child: chip(
+                '${_filters.yearFrom ?? 1980} – '
+                '${_filters.yearTo ?? DateTime.now().year}',
+                () => _setFilters(_filters.copyWith(clearYears: true)),
+              ),
+            ),
+          if (_filters.sort != AnimeSort.newest)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+              child: chip(
+                _sortLabel(l10n, _filters.sort),
+                () => _setFilters(
+                  _filters.copyWith(sort: AnimeSort.newest),
+                ),
+              ),
+            ),
+          ActionChip(
+            onPressed: () => _setFilters(const AnimeFilters()),
+            label: Text(l10n.clearAll),
+            backgroundColor: Colors.transparent,
+            side: BorderSide(color: scheme.outlineVariant),
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppRadii.pillShape,
+            ),
+            visualDensity: VisualDensity.compact,
+            labelStyle: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _statusLabel(AppLocalizations l10n, AnimeStatus status) =>
+      switch (status) {
+        AnimeStatus.ongoing => l10n.statusOngoing,
+        AnimeStatus.completed => l10n.statusCompleted,
+        AnimeStatus.upcoming => l10n.statusUpcoming,
+        AnimeStatus.paused => l10n.statusPaused,
+        AnimeStatus.unknown => l10n.filterAll,
+      };
+
+  static String _typeLabel(AppLocalizations l10n, AnimeType type) =>
+      switch (type) {
+        AnimeType.tv => l10n.typeTv,
+        AnimeType.movie => l10n.typeMovie,
+        AnimeType.ova => l10n.typeOva,
+        AnimeType.ona => l10n.typeOna,
+        AnimeType.special => l10n.typeSpecial,
+        AnimeType.unknown => l10n.filterAll,
+      };
+
+  static String _sortLabel(AppLocalizations l10n, AnimeSort sort) =>
+      switch (sort) {
+        AnimeSort.newest => l10n.sortNewest,
+        AnimeSort.topRated => l10n.sortTopRated,
+        AnimeSort.alphabetical => l10n.sortAlphabetical,
+      };
 }

@@ -11,9 +11,11 @@ import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
 import 'package:anilord/features/auth/presentation/register_screen.dart';
 import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
+import 'package:anilord/features/details/presentation/anime_details_screen.dart';
 import 'package:anilord/features/explore/presentation/explore_screen.dart';
 import 'package:anilord/features/latest/presentation/latest_screen.dart';
 import 'package:anilord/features/library/presentation/library_screen.dart';
+import 'package:anilord/features/player/presentation/player_screen.dart';
 import 'package:anilord/features/settings/presentation/settings_screen.dart';
 import 'package:anilord/features/splash/presentation/splash_screen.dart';
 
@@ -89,6 +91,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _authTransition(state, const ForgotPasswordScreen()),
       ),
+      GoRoute(
+        path: '/anime/:ref',
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(
+          state,
+          AnimeDetailsScreen(opaque: state.pathParameters['ref']),
+        ),
+      ),
+      GoRoute(
+        path: '/watch/:episode',
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(
+          state,
+          PlayerScreen(opaque: state.pathParameters['episode']),
+        ),
+      ),
       StatefulShellRoute(
         builder:
             (BuildContext context, GoRouterState state, StatefulNavigationShell navigationShell) =>
@@ -144,6 +162,28 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// A calm fade for the title and player screens opened from any card.
+Page<void> _fadeTransition(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: AppDurations.normal,
+      reverseTransitionDuration: AppDurations.normal,
+      transitionsBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) => FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: AppCurves.standard,
+            ),
+            child: child,
+          ),
+    );
 
 /// The shared-axis transition between sign-in, register and recovery.
 Page<void> _authTransition(GoRouterState state, Widget child) =>

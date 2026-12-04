@@ -385,6 +385,216 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'حدث خطأ غير متوقع. حاول مجددًا.'**
   String get authErrorUnknown;
+
+  /// No description provided for @latestEpisodesSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'أحدث الحلقات'**
+  String get latestEpisodesSection;
+
+  /// No description provided for @heroWatchNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'شاهد الآن'**
+  String get heroWatchNow;
+
+  /// No description provided for @episodeBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة {number}'**
+  String episodeBadge(int number);
+
+  /// No description provided for @statusOngoing.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستمر'**
+  String get statusOngoing;
+
+  /// No description provided for @statusCompleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكتمل'**
+  String get statusCompleted;
+
+  /// No description provided for @statusUpcoming.
+  ///
+  /// In ar, this message translates to:
+  /// **'قريباً'**
+  String get statusUpcoming;
+
+  /// No description provided for @statusPaused.
+  ///
+  /// In ar, this message translates to:
+  /// **'متوقف'**
+  String get statusPaused;
+
+  /// No description provided for @emptyLatest.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد حلقات جديدة الآن.'**
+  String get emptyLatest;
+
+  /// No description provided for @errorLoad.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر تحميل المحتوى.'**
+  String get errorLoad;
+
+  /// No description provided for @retry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get retry;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث عن أنمي'**
+  String get searchHint;
+
+  /// No description provided for @clearSearch.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح البحث'**
+  String get clearSearch;
+
+  /// No description provided for @openFilters.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفلاتر'**
+  String get openFilters;
+
+  /// No description provided for @filtersActive.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} فلاتر نشطة'**
+  String filtersActive(int count);
+
+  /// No description provided for @suggestionsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مقترحات'**
+  String get suggestionsTitle;
+
+  /// No description provided for @emptySuggestions.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد اقتراحات الآن.'**
+  String get emptySuggestions;
+
+  /// No description provided for @emptySearch.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد نتائج مطابقة.'**
+  String get emptySearch;
+
+  /// No description provided for @clearAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح الكل'**
+  String get clearAll;
+
+  /// No description provided for @filterGenres.
+  ///
+  /// In ar, this message translates to:
+  /// **'التصنيفات'**
+  String get filterGenres;
+
+  /// No description provided for @filterStatus.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحالة'**
+  String get filterStatus;
+
+  /// No description provided for @filterType.
+  ///
+  /// In ar, this message translates to:
+  /// **'النوع'**
+  String get filterType;
+
+  /// No description provided for @filterYear.
+  ///
+  /// In ar, this message translates to:
+  /// **'سنة الإصدار'**
+  String get filterYear;
+
+  /// No description provided for @filterSort.
+  ///
+  /// In ar, this message translates to:
+  /// **'الترتيب'**
+  String get filterSort;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكل'**
+  String get filterAll;
+
+  /// No description provided for @typeTv.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسلسل'**
+  String get typeTv;
+
+  /// No description provided for @typeMovie.
+  ///
+  /// In ar, this message translates to:
+  /// **'فيلم'**
+  String get typeMovie;
+
+  /// No description provided for @typeOva.
+  ///
+  /// In ar, this message translates to:
+  /// **'OVA'**
+  String get typeOva;
+
+  /// No description provided for @typeOna.
+  ///
+  /// In ar, this message translates to:
+  /// **'ONA'**
+  String get typeOna;
+
+  /// No description provided for @typeSpecial.
+  ///
+  /// In ar, this message translates to:
+  /// **'خاص'**
+  String get typeSpecial;
+
+  /// No description provided for @sortNewest.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأحدث'**
+  String get sortNewest;
+
+  /// No description provided for @sortTopRated.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأعلى تقييماً'**
+  String get sortTopRated;
+
+  /// No description provided for @sortAlphabetical.
+  ///
+  /// In ar, this message translates to:
+  /// **'أبجدياً'**
+  String get sortAlphabetical;
+
+  /// No description provided for @filtersReset.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة تعيين'**
+  String get filtersReset;
+
+  /// No description provided for @filtersApply.
+  ///
+  /// In ar, this message translates to:
+  /// **'تطبيق'**
+  String get filtersApply;
+
+  /// No description provided for @backLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'رجوع'**
+  String get backLabel;
 }
 
 class _AppLocalizationsDelegate

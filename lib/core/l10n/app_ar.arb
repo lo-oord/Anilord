@@ -47,5 +47,54 @@
   "authErrorWeakPassword": "اختر كلمة مرور أقوى: ٦ أحرف على الأقل.",
   "authErrorNetwork": "تعذر الاتصال. تحقق من اتصالك وحاول مجددًا.",
   "authErrorUserNotFound": "لا يوجد حساب بهذا البريد الإلكتروني.",
-  "authErrorUnknown": "حدث خطأ غير متوقع. حاول مجددًا."
+  "authErrorUnknown": "حدث خطأ غير متوقع. حاول مجددًا.",
+  "latestEpisodesSection": "أحدث الحلقات",
+  "heroWatchNow": "شاهد الآن",
+  "episodeBadge": "الحلقة {number}",
+  "@episodeBadge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "statusOngoing": "مستمر",
+  "statusCompleted": "مكتمل",
+  "statusUpcoming": "قريباً",
+  "statusPaused": "متوقف",
+  "emptyLatest": "لا توجد حلقات جديدة الآن.",
+  "errorLoad": "تعذر تحميل المحتوى.",
+  "retry": "إعادة المحاولة",
+  "searchHint": "ابحث عن أنمي",
+  "clearSearch": "مسح البحث",
+  "openFilters": "الفلاتر",
+  "filtersActive": "{count} فلاتر نشطة",
+  "@filtersActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "suggestionsTitle": "مقترحات",
+  "emptySuggestions": "لا توجد اقتراحات الآن.",
+  "emptySearch": "لا توجد نتائج مطابقة.",
+  "clearAll": "مسح الكل",
+  "filterGenres": "التصنيفات",
+  "filterStatus": "الحالة",
+  "filterType": "النوع",
+  "filterYear": "سنة الإصدار",
+  "filterSort": "الترتيب",
+  "filterAll": "الكل",
+  "typeTv": "مسلسل",
+  "typeMovie": "فيلم",
+  "typeOva": "OVA",
+  "typeOna": "ONA",
+  "typeSpecial": "خاص",
+  "sortNewest": "الأحدث",
+  "sortTopRated": "الأعلى تقييماً",
+  "sortAlphabetical": "أبجدياً",
+  "filtersReset": "إعادة تعيين",
+  "filtersApply": "تطبيق",
+  "backLabel": "رجوع"
 }

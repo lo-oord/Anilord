@@ -156,4 +156,113 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get authErrorUnknown => 'حدث خطأ غير متوقع. حاول مجددًا.';
+
+  @override
+  String get latestEpisodesSection => 'أحدث الحلقات';
+
+  @override
+  String get heroWatchNow => 'شاهد الآن';
+
+  @override
+  String episodeBadge(int number) {
+    return 'الحلقة $number';
+  }
+
+  @override
+  String get statusOngoing => 'مستمر';
+
+  @override
+  String get statusCompleted => 'مكتمل';
+
+  @override
+  String get statusUpcoming => 'قريباً';
+
+  @override
+  String get statusPaused => 'متوقف';
+
+  @override
+  String get emptyLatest => 'لا توجد حلقات جديدة الآن.';
+
+  @override
+  String get errorLoad => 'تعذر تحميل المحتوى.';
+
+  @override
+  String get retry => 'إعادة المحاولة';
+
+  @override
+  String get searchHint => 'ابحث عن أنمي';
+
+  @override
+  String get clearSearch => 'مسح البحث';
+
+  @override
+  String get openFilters => 'الفلاتر';
+
+  @override
+  String filtersActive(int count) {
+    return '$count فلاتر نشطة';
+  }
+
+  @override
+  String get suggestionsTitle => 'مقترحات';
+
+  @override
+  String get emptySuggestions => 'لا توجد اقتراحات الآن.';
+
+  @override
+  String get emptySearch => 'لا توجد نتائج مطابقة.';
+
+  @override
+  String get clearAll => 'مسح الكل';
+
+  @override
+  String get filterGenres => 'التصنيفات';
+
+  @override
+  String get filterStatus => 'الحالة';
+
+  @override
+  String get filterType => 'النوع';
+
+  @override
+  String get filterYear => 'سنة الإصدار';
+
+  @override
+  String get filterSort => 'الترتيب';
+
+  @override
+  String get filterAll => 'الكل';
+
+  @override
+  String get typeTv => 'مسلسل';
+
+  @override
+  String get typeMovie => 'فيلم';
+
+  @override
+  String get typeOva => 'OVA';
+
+  @override
+  String get typeOna => 'ONA';
+
+  @override
+  String get typeSpecial => 'خاص';
+
+  @override
+  String get sortNewest => 'الأحدث';
+
+  @override
+  String get sortTopRated => 'الأعلى تقييماً';
+
+  @override
+  String get sortAlphabetical => 'أبجدياً';
+
+  @override
+  String get filtersReset => 'إعادة تعيين';
+
+  @override
+  String get filtersApply => 'تطبيق';
+
+  @override
+  String get backLabel => 'رجوع';
 }
