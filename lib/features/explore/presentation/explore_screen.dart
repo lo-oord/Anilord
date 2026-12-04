@@ -49,6 +49,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   String _resultsKey = '';
   bool _resultsMore = true;
 
+  // The live batch stream of the query on screen; a newer query cancels it.
+  StreamSubscription<PagedResult<AnimeSummary>>? _resultsBatch;
+  StreamSubscription<PagedResult<AnimeSummary>>? _suggestionsBatch;
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +79,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _resultsBatch?.cancel();
+    _suggestionsBatch?.cancel();
     _suggestions.dispose();
     _results?.dispose();
     _searchController.dispose();
@@ -96,9 +102,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   Future<List<AnimeSummary>> _fetchSuggestions(int pageKey) async {
     final AnimeRepository repository = ref.read(animeRepositoryProvider);
     if (pageKey == 0) {
-      final PagedResult<AnimeSummary> first = await repository.featured();
-      _suggestionsMore = first.hasNextPage;
-      return first.items;
+      final Completer<List<AnimeSummary>> first =
+          Completer<List<AnimeSummary>>();
+      await _suggestionsBatch?.cancel();
+      _suggestionsBatch = repository.featuredBatches().listen(
+        (PagedResult<AnimeSummary> batch) {
+          _suggestionsMore = batch.hasNextPage;
+          if (first.isCompleted) {
+            _appendBatch(_suggestions, batch.items);
+          } else {
+            first.complete(batch.items);
+          }
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!first.isCompleted) first.completeError(error, stack);
+        },
+        onDone: () {
+          if (!first.isCompleted) first.complete(const <AnimeSummary>[]);
+        },
+      );
+      return first.future;
     }
 
     final Set<String> known = <String>{
@@ -119,11 +142,29 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     AnimeFilters filters,
   ) async {
     final AnimeRepository repository = ref.read(animeRepositoryProvider);
+    final String key = '$query|${filters.toJson()}';
     if (pageKey == 0) {
-      final PagedResult<AnimeSummary> first =
-          await repository.search(query, filters);
-      _resultsMore = first.hasNextPage;
-      return first.items;
+      final Completer<List<AnimeSummary>> first =
+          Completer<List<AnimeSummary>>();
+      await _resultsBatch?.cancel();
+      _resultsBatch = repository.searchBatches(query, filters).listen(
+        (PagedResult<AnimeSummary> batch) {
+          if (key != _resultsKey) return;
+          _resultsMore = batch.hasNextPage;
+          if (first.isCompleted) {
+            _appendBatch(_results, batch.items, key: key);
+          } else {
+            first.complete(batch.items);
+          }
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!first.isCompleted) first.completeError(error, stack);
+        },
+        onDone: () {
+          if (!first.isCompleted) first.complete(const <AnimeSummary>[]);
+        },
+      );
+      return first.future;
     }
 
     final PagingController<int, AnimeSummary>? controller = _results;
@@ -201,10 +242,41 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 
   void _disposeResults() {
+    _resultsBatch?.cancel();
+    _resultsBatch = null;
     _results?.dispose();
     _results = null;
     _resultsKey = '';
     _resultsMore = true;
+  }
+
+  /// Appends a later batch without moving anything already on screen.
+  void _appendBatch(
+    PagingController<int, AnimeSummary>? controller,
+    List<AnimeSummary> items, {
+    String? key,
+  }) {
+    if (!mounted || controller == null) return;
+    if (key != null && key != _resultsKey) return;
+    final PagingState<int, AnimeSummary> state = controller.value;
+    if (state.pages.isEmpty) return;
+    final Set<String> seen = <String>{
+      for (final List<AnimeSummary> page in state.pages)
+        for (final AnimeSummary item in page) item.ref.opaque,
+    };
+    final List<AnimeSummary> extra = <AnimeSummary>[
+      for (final AnimeSummary item in items)
+        if (seen.add(item.ref.opaque)) item,
+    ];
+    if (extra.isEmpty) return;
+    final List<List<AnimeSummary>> pages =
+        state.pages.map(List<AnimeSummary>.of).toList();
+    pages[pages.length - 1] = <AnimeSummary>[...pages.last, ...extra];
+    controller.value = PagingState<int, AnimeSummary>(
+      pages: pages,
+      keys: state.keys.toList(),
+      hasNextPage: key == null ? _suggestionsMore : _resultsMore,
+    );
   }
 
   void _retryResults() {

@@ -10,7 +10,6 @@ import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
-import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
@@ -40,6 +39,10 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   final Set<String> _entered = <String>{};
   bool _more = true;
 
+  // The live batch stream of the newest episodes; refreshed on pull instead
+  // of waiting for every catalogue to answer before the first card shows.
+  StreamSubscription<PagedResult<LatestEpisode>>? _batch;
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +55,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
 
   @override
   void dispose() {
+    _batch?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -64,10 +68,26 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   Future<List<LatestEpisode>> _fetchPage(int pageKey) async {
     final AnimeRepository repository = ref.read(animeRepositoryProvider);
     if (pageKey == 0) {
-      final PagedResult<LatestEpisode> first =
-          await repository.latestEpisodes();
-      _more = first.hasNextPage;
-      return first.items;
+      final Completer<List<LatestEpisode>> first =
+          Completer<List<LatestEpisode>>();
+      await _batch?.cancel();
+      _batch = repository.latestBatches().listen(
+        (PagedResult<LatestEpisode> batch) {
+          _more = batch.hasNextPage;
+          if (first.isCompleted) {
+            _appendBatch(batch.items);
+          } else {
+            first.complete(batch.items);
+          }
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!first.isCompleted) first.completeError(error, stack);
+        },
+        onDone: () {
+          if (!first.isCompleted) first.complete(const <LatestEpisode>[]);
+        },
+      );
+      return first.future;
     }
 
     final Set<String> known = <String>{
@@ -84,20 +104,34 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   }
 
   Future<void> _refresh() async {
-    ref.invalidate(featuredFeedProvider);
-    final AnimeRepository repository = ref.read(animeRepositoryProvider);
-    try {
-      final PagedResult<LatestEpisode> first =
-          await repository.latestEpisodes();
-      _more = first.hasNextPage;
-      _controller.value = PagingState<int, LatestEpisode>(
-        pages: <List<LatestEpisode>>[first.items],
-        keys: <int>[0],
-        hasNextPage: true,
-      );
-    } on AnimeFailure {
-      _controller.refresh();
-    }
+    ref.invalidate(featuredBatchesProvider);
+    _more = true;
+    _controller.refresh();
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  /// Appends a later batch without reordering the cards already shown.
+  void _appendBatch(List<LatestEpisode> items) {
+    if (!mounted) return;
+    final PagingState<int, LatestEpisode> state = _controller.value;
+    if (state.pages.isEmpty) return;
+    final Set<String> seen = <String>{
+      for (final List<LatestEpisode> page in state.pages)
+        for (final LatestEpisode item in page) item.episodeRef.opaque,
+    };
+    final List<LatestEpisode> extra = <LatestEpisode>[
+      for (final LatestEpisode item in items)
+        if (seen.add(item.episodeRef.opaque)) item,
+    ];
+    if (extra.isEmpty) return;
+    final List<List<LatestEpisode>> pages =
+        state.pages.map(List<LatestEpisode>.of).toList();
+    pages[pages.length - 1] = <LatestEpisode>[...pages.last, ...extra];
+    _controller.value = PagingState<int, LatestEpisode>(
+      pages: pages,
+      keys: state.keys.toList(),
+      hasNextPage: _more,
+    );
   }
 
   @override
@@ -106,7 +140,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final AsyncValue<PagedResult<AnimeSummary>> featured =
-        ref.watch(featuredFeedProvider);
+        ref.watch(featuredBatchesProvider);
 
     return Scaffold(
       body: RefreshIndicator(
@@ -189,7 +223,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
           icon: PhosphorIconsRegular.wifiSlash,
           message: l10n.errorLoad,
           retryLabel: l10n.retry,
-          onRetry: () => ref.invalidate(featuredFeedProvider),
+          onRetry: () => ref.invalidate(featuredBatchesProvider),
         ),
       ),
       data: (PagedResult<AnimeSummary> value) {

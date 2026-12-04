@@ -89,6 +89,8 @@ class LocalAuthRepository implements AuthRepository {
       email: normalizedEmail,
       avatarUrl: null,
       secret: _seal(password),
+      joinedAt: DateTime.now(),
+      providers: const <String>['email'],
     );
     accounts.add(account);
     await _writeAccounts(accounts);
@@ -99,11 +101,13 @@ class LocalAuthRepository implements AuthRepository {
   Future<AppUser> signInWithGoogle() async {
     await _wait(_googleLatency);
     return _persist(
-      const AppUser(
+      AppUser(
         id: 'google-sample-account',
         displayName: 'أحمد العتيبي',
         username: 'ahmed',
         email: 'ahmed.google@anilord.app',
+        joinedAt: DateTime.now(),
+        providers: const <String>['google'],
       ),
     );
   }
@@ -124,6 +128,7 @@ class LocalAuthRepository implements AuthRepository {
     required String displayName,
     required String username,
     String? avatarUrl,
+    bool clearAvatar = false,
   }) async {
     await _wait(_profileLatency);
     final AppUser? session = _readSession();
@@ -148,10 +153,88 @@ class LocalAuthRepository implements AuthRepository {
       displayName: displayName.trim(),
       username: normalizedUsername,
       avatarUrl: avatarUrl,
+      clearAvatar: clearAvatar,
     );
     accounts[index] = account;
     await _writeAccounts(accounts);
     return _persist(account.toUser());
+  }
+
+  @override
+  Future<AppUser> updateDetails({
+    int? age,
+    String? countryCode,
+    String? preferredLanguage,
+    bool? syncEnabled,
+  }) async {
+    await _wait(_profileLatency);
+    final AppUser? session = _readSession();
+    if (session == null) throw const AuthInvalidCredentialsFailure();
+    final accounts = _readAccounts();
+    final index = accounts.indexWhere((account) => account.id == session.id);
+    if (index == -1) throw const AuthInvalidCredentialsFailure();
+    final account = accounts[index].copyWith(
+      age: age,
+      countryCode: countryCode,
+      preferredLanguage: preferredLanguage,
+      syncEnabled: syncEnabled,
+    );
+    accounts[index] = account;
+    await _writeAccounts(accounts);
+    return _persist(account.toUser());
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _wait(_profileLatency);
+    if (newPassword.length < _minimumPasswordLength) {
+      throw const AuthWeakPasswordFailure();
+    }
+    final session = _readSession();
+    if (session == null) throw const AuthInvalidCredentialsFailure();
+    final accounts = _readAccounts();
+    final index = accounts.indexWhere((account) => account.id == session.id);
+    if (index == -1) throw const AuthInvalidCredentialsFailure();
+    final account = accounts[index];
+    if (!account.matches(currentPassword)) {
+      throw const AuthInvalidCredentialsFailure();
+    }
+    accounts[index] = account.copyWith(secret: _seal(newPassword));
+    await _writeAccounts(accounts);
+  }
+
+  @override
+  Future<AppUser> linkProvider(String provider) async {
+    await _wait(_profileLatency);
+    final session = _readSession();
+    if (session == null) throw const AuthInvalidCredentialsFailure();
+    final accounts = _readAccounts();
+    final index = accounts.indexWhere((account) => account.id == session.id);
+    if (index == -1) throw const AuthInvalidCredentialsFailure();
+    final account = accounts[index];
+    if (account.providers.contains(provider)) return _persist(account.toUser());
+    final updated = account.copyWith(
+      providers: <String>[...account.providers, provider],
+    );
+    accounts[index] = updated;
+    await _writeAccounts(accounts);
+    return _persist(updated.toUser());
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    await _wait(_profileLatency);
+    final session = _readSession();
+    if (session != null) {
+      final accounts = _readAccounts()
+        ..removeWhere((account) => account.id == session.id);
+      await _writeAccounts(accounts);
+    }
+    await _preferences.remove(StorageKeys.authSession);
+    _publish(null);
   }
 
   @override
@@ -275,6 +358,12 @@ class _LocalAccount {
     required this.email,
     required this.secret,
     this.avatarUrl,
+    this.age,
+    this.countryCode,
+    this.preferredLanguage,
+    this.joinedAt,
+    this.providers = const <String>[],
+    this.syncEnabled = true,
   });
 
   final String id;
@@ -283,6 +372,12 @@ class _LocalAccount {
   final String email;
   final String secret;
   final String? avatarUrl;
+  final int? age;
+  final String? countryCode;
+  final String? preferredLanguage;
+  final DateTime? joinedAt;
+  final List<String> providers;
+  final bool syncEnabled;
 
   bool matches(String password) =>
       LocalAuthRepository._matches(password, secret);
@@ -291,13 +386,26 @@ class _LocalAccount {
     String? displayName,
     String? username,
     String? avatarUrl,
+    bool clearAvatar = false,
+    String? secret,
+    int? age,
+    String? countryCode,
+    String? preferredLanguage,
+    bool? syncEnabled,
+    List<String>? providers,
   }) => _LocalAccount(
     id: id,
     displayName: displayName ?? this.displayName,
     username: username ?? this.username,
     email: email,
-    secret: secret,
-    avatarUrl: avatarUrl ?? this.avatarUrl,
+    secret: secret ?? this.secret,
+    avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
+    age: age ?? this.age,
+    countryCode: countryCode ?? this.countryCode,
+    preferredLanguage: preferredLanguage ?? this.preferredLanguage,
+    joinedAt: joinedAt,
+    providers: providers ?? this.providers,
+    syncEnabled: syncEnabled ?? this.syncEnabled,
   );
 
   AppUser toUser() => AppUser(
@@ -306,6 +414,12 @@ class _LocalAccount {
     username: username,
     email: email,
     avatarUrl: avatarUrl,
+    age: age,
+    countryCode: countryCode,
+    preferredLanguage: preferredLanguage,
+    joinedAt: joinedAt,
+    providers: providers,
+    syncEnabled: syncEnabled,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -315,6 +429,12 @@ class _LocalAccount {
     'email': email,
     'secret': secret,
     'avatarUrl': avatarUrl,
+    'age': age,
+    'countryCode': countryCode,
+    'preferredLanguage': preferredLanguage,
+    'joinedAt': joinedAt?.toIso8601String(),
+    'providers': providers,
+    'syncEnabled': syncEnabled,
   };
 
   static _LocalAccount fromJson(Map<String, Object?> json) => _LocalAccount(
@@ -324,5 +444,15 @@ class _LocalAccount {
     email: json['email'] as String? ?? '',
     secret: json['secret'] as String? ?? '',
     avatarUrl: json['avatarUrl'] as String?,
+    age: (json['age'] as num?)?.toInt(),
+    countryCode: json['countryCode'] as String?,
+    preferredLanguage: json['preferredLanguage'] as String?,
+    joinedAt: DateTime.tryParse(json['joinedAt'] as String? ?? ''),
+    providers: <String>[
+      for (final Object? provider in
+          (json['providers'] as List<Object?>?) ?? const <Object?>[])
+        if (provider is String) provider,
+    ],
+    syncEnabled: json['syncEnabled'] as bool? ?? true,
   );
 }

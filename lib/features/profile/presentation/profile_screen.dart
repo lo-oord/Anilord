@@ -1,0 +1,1340 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/l10n/locale_controller.dart';
+import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_avatar.dart';
+import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/features/auth/domain/app_user.dart';
+import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
+import 'package:anilord/features/auth/presentation/auth_validators.dart';
+import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
+
+/// A country in the picker, with its flag and its name in both languages.
+class _Country {
+  const _Country(this.code, this.flag, this.arabic, this.english);
+
+  final String code;
+  final String flag;
+  final String arabic;
+  final String english;
+}
+
+const List<_Country> _countries = <_Country>[
+  _Country('SA', '🇸🇦', 'السعودية', 'Saudi Arabia'),
+  _Country('AE', '🇦🇪', 'الإمارات', 'United Arab Emirates'),
+  _Country('EG', '🇪🇬', 'مصر', 'Egypt'),
+  _Country('KW', '🇰🇼', 'الكويت', 'Kuwait'),
+  _Country('QA', '🇶🇦', 'قطر', 'Qatar'),
+  _Country('BH', '🇧🇭', 'البحرين', 'Bahrain'),
+  _Country('OM', '🇴🇲', 'عُمان', 'Oman'),
+  _Country('JO', '🇯🇴', 'الأردن', 'Jordan'),
+  _Country('LB', '🇱🇧', 'لبنان', 'Lebanon'),
+  _Country('IQ', '🇮🇶', 'العراق', 'Iraq'),
+  _Country('SY', '🇸🇾', 'سوريا', 'Syria'),
+  _Country('PS', '🇵🇸', 'فلسطين', 'Palestine'),
+  _Country('YE', '🇾🇪', 'اليمن', 'Yemen'),
+  _Country('MA', '🇲🇦', 'المغرب', 'Morocco'),
+  _Country('DZ', '🇩🇿', 'الجزائر', 'Algeria'),
+  _Country('TN', '🇹🇳', 'تونس', 'Tunisia'),
+  _Country('LY', '🇱🇾', 'ليبيا', 'Libya'),
+  _Country('SD', '🇸🇩', 'السودان', 'Sudan'),
+  _Country('TR', '🇹🇷', 'تركيا', 'Türkiye'),
+  _Country('US', '🇺🇸', 'الولايات المتحدة', 'United States'),
+  _Country('GB', '🇬🇧', 'المملكة المتحدة', 'United Kingdom'),
+  _Country('FR', '🇫🇷', 'فرنسا', 'France'),
+  _Country('DE', '🇩🇪', 'ألمانيا', 'Germany'),
+  _Country('JP', '🇯🇵', 'اليابان', 'Japan'),
+];
+
+class ProfileScreen extends ConsumerStatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  bool _busy = false;
+
+  AppUser get _user => ref.read(authControllerProvider).asData?.value ??
+      const AppUser.guest();
+
+  void _message(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _back() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.settings);
+    }
+  }
+
+  Future<void> _guard(Future<void> Function() action) async {
+    if (_busy) return;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    setState(() => _busy = true);
+    try {
+      await action();
+    } on AuthFailure catch (failure) {
+      if (mounted) _message(authFailureMessage(l10n, failure));
+    } on Object {
+      if (mounted) _message(l10n.authErrorUnknown);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // ------------------------------------------------------------- avatar
+
+  Future<void> _openAvatarSheet() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final _AvatarChoice? choice = await showModalBottomSheet<_AvatarChoice>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: scheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.extraLarge),
+        ),
+      ),
+      builder: (BuildContext context) => _AvatarSheet(
+        hasPhoto: _user.avatarUrl != null,
+        l10n: l10n,
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice.remove) {
+      await _guard(() async {
+        await ref
+            .read(authControllerProvider.notifier)
+            .updateProfile(
+              displayName: _user.displayName,
+              username: _user.username ?? '',
+              clearAvatar: true,
+            );
+        if (mounted) _message(l10n.photoRemoved);
+      });
+      return;
+    }
+    await _pickPhoto();
+  }
+
+  Future<void> _pickPhoto() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    try {
+      final XFile? picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 640,
+        maxHeight: 640,
+        imageQuality: 88,
+      );
+      if (picked == null || !mounted) return;
+      final Directory directory = await getApplicationSupportDirectory();
+      final File target = File('${directory.path}/avatar_${_user.id}.jpg');
+      await target.writeAsBytes(await picked.readAsBytes(), flush: true);
+      if (!mounted) return;
+      await _guard(() async {
+        await ref
+            .read(authControllerProvider.notifier)
+            .updateProfile(
+              displayName: _user.displayName,
+              username: _user.username ?? '',
+              avatarUrl: target.path,
+            );
+        if (mounted) _message(l10n.profileSaved);
+      });
+    } on Object {
+      if (mounted) _message(l10n.avatarPickFailed);
+    }
+  }
+
+  // --------------------------------------------------------------- sheets
+
+  Future<void> _editIdentity() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppUser user = _user;
+    final _Identity? result = await showModalBottomSheet<_Identity>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.extraLarge),
+        ),
+      ),
+      builder: (BuildContext context) => _IdentitySheet(user: user),
+    );
+    if (result == null || !mounted) return;
+    await _guard(() async {
+      await ref
+          .read(authControllerProvider.notifier)
+          .updateProfile(
+            displayName: result.displayName,
+            username: result.username,
+            avatarUrl: user.avatarUrl,
+          );
+      if (mounted) _message(l10n.profileSaved);
+    });
+  }
+
+  Future<void> _editAge() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final int? age = await showModalBottomSheet<int>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.extraLarge),
+        ),
+      ),
+      builder: (BuildContext context) => _AgeSheet(
+        current: _user.age,
+        title: l10n.agePickerTitle,
+        action: l10n.saveChanges,
+      ),
+    );
+    if (age == null || !mounted) return;
+    await _guard(() async {
+      await ref.read(authControllerProvider.notifier).updateDetails(age: age);
+      if (mounted) _message(l10n.profileSaved);
+    });
+  }
+
+  Future<void> _editCountry() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final String language = ref.read(localeControllerProvider).languageCode;
+    final _Country? country = await showModalBottomSheet<_Country>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.extraLarge),
+        ),
+      ),
+      builder: (BuildContext context) => _CountrySheet(
+        current: _user.countryCode,
+        arabic: language == 'ar',
+        title: l10n.countryPickerTitle,
+        searchHint: l10n.searchCountry,
+      ),
+    );
+    if (country == null || !mounted) return;
+    await _guard(() async {
+      await ref
+          .read(authControllerProvider.notifier)
+          .updateDetails(countryCode: country.code);
+      if (mounted) _message(l10n.profileSaved);
+    });
+  }
+
+  Future<void> _editPassword() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final _Passwords? result = await showModalBottomSheet<_Passwords>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.extraLarge),
+        ),
+      ),
+      builder: (BuildContext context) => _PasswordSheet(l10n: l10n),
+    );
+    if (result == null || !mounted) return;
+    await _guard(() async {
+      await ref
+          .read(authControllerProvider.notifier)
+          .changePassword(
+            currentPassword: result.current,
+            newPassword: result.next,
+          );
+      if (mounted) _message(l10n.passwordUpdated);
+    });
+  }
+
+  Future<void> _link(String provider) async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    await _guard(() async {
+      await ref.read(authControllerProvider.notifier).linkProvider(provider);
+      if (mounted) _message(l10n.providerLinked);
+    });
+  }
+
+  Future<void> _setSync(bool value) async {
+    await _guard(
+      () => ref.read(authControllerProvider.notifier).updateDetails(
+            syncEnabled: value,
+          ),
+    );
+  }
+
+  Future<void> _chooseLanguage(String code) async {
+    await ref
+        .read(localeControllerProvider.notifier)
+        .select(Locale(code));
+  }
+
+  Future<void> _signOut() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(l10n.signOutTitle),
+        content: Text(l10n.signOutBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
+              minimumSize: const Size(0, 38),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillShape,
+              ),
+              textStyle: theme.textTheme.labelLarge,
+            ),
+            child: Text(l10n.signOutAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await ref.read(authControllerProvider.notifier).signOut();
+  }
+
+  Future<void> _deleteAccount() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => _DeleteDialog(l10n: l10n),
+    );
+    if (confirmed != true || !mounted) return;
+    await _guard(() async {
+      await ref.read(authControllerProvider.notifier).deleteAccount();
+      if (mounted) _message(l10n.accountDeleted);
+    });
+  }
+
+  // ----------------------------------------------------------------- view
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppUser user = ref.watch(authControllerProvider).asData?.value ??
+        const AppUser.guest();
+    final String language = ref.watch(localeControllerProvider).languageCode;
+    final _Country? country = user.countryCode == null
+        ? null
+        : _countries
+            .where((_Country item) => item.code == user.countryCode)
+            .firstOrNull;
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leadingWidth: 64,
+        leading: Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs),
+          child: IconButton(
+            onPressed: _back,
+            tooltip: l10n.backLabel,
+            icon: Icon(
+              Directionality.of(context) == TextDirection.rtl
+                  ? PhosphorIconsRegular.arrowRight
+                  : PhosphorIconsRegular.arrowLeft,
+            ),
+          ),
+        ),
+        title: Text(l10n.profileTitle),
+      ),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: ListView(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
+          ),
+          children: <Widget>[
+            _header(user, l10n, scheme),
+            if (!user.isGuest) ...<Widget>[
+              const SizedBox(height: AppSpacing.lg),
+              SettingsSection(
+                title: l10n.accountInfoSection,
+                children: <Widget>[
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.identificationBadge,
+                    title: l10n.displayNameLabel,
+                    value: user.displayName,
+                    onTap: _busy ? null : _editIdentity,
+                  ),
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.at,
+                    title: l10n.usernameLabel,
+                    value: user.username == null ? null : '@${user.username}',
+                    onTap: _busy ? null : _editIdentity,
+                  ),
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.envelopeSimple,
+                    title: l10n.emailLabel,
+                    value: user.email ?? l10n.notSet,
+                  ),
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.calendarBlank,
+                    title: l10n.ageLabel,
+                    value: user.age == null
+                        ? l10n.notSet
+                        : l10n.ageYears(user.age!),
+                    onTap: _busy ? null : _editAge,
+                  ),
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.globe,
+                    title: l10n.countryLabel,
+                    value: country == null
+                        ? l10n.notSet
+                        : '${country.flag}  '
+                            '${language == 'ar' ? country.arabic : country.english}',
+                    onTap: _busy ? null : _editCountry,
+                  ),
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.translate,
+                    title: l10n.appLanguageLabel,
+                    value: language == 'ar'
+                        ? l10n.languageArabic
+                        : l10n.languageEnglish,
+                    onTap: () => _chooseLanguage(
+                      language == 'ar' ? 'en' : 'ar',
+                    ),
+                  ),
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.clockCounterClockwise,
+                    title: l10n.joinedLabel,
+                    value: user.joinedAt == null
+                        ? l10n.notSet
+                        : MaterialLocalizations.of(context).formatShortDate(
+                            user.joinedAt!.toLocal(),
+                          ),
+                  ),
+                ],
+              ),
+              SettingsSection(
+                title: l10n.accountSettingsSection,
+                children: <Widget>[
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.lockSimple,
+                    title: l10n.changePasswordTitle,
+                    onTap: _busy ? null : _editPassword,
+                  ),
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.linkSimple,
+                    title: l10n.linkingTitle,
+                    footer: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        _linkedRow(
+                          l10n.googleProviderLabel,
+                          user.hasProvider('google'),
+                          l10n,
+                          scheme,
+                        ),
+                        _linkedRow(
+                          l10n.emailProviderLabel,
+                          user.hasProvider('email'),
+                          l10n,
+                          scheme,
+                        ),
+                      ],
+                    ),
+                  ),
+                  SettingsSwitchRow(
+                    icon: PhosphorIconsRegular.arrowsClockwise,
+                    title: l10n.syncLabel,
+                    subtitle: l10n.syncSubtitle,
+                    value: user.syncEnabled,
+                    enabled: !_busy,
+                    onChanged: _setSync,
+                  ),
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.signOut,
+                    title: l10n.signOutAction,
+                    destructive: true,
+                    onTap: _busy ? null : _signOut,
+                  ),
+                  SettingsRow(
+                    icon: PhosphorIconsRegular.trash,
+                    title: l10n.deleteAccountAction,
+                    destructive: true,
+                    onTap: _busy ? null : _deleteAccount,
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _linkedRow(
+    String label,
+    bool linked,
+    AppLocalizations l10n,
+    ColorScheme scheme,
+  ) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xs),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (linked)
+            Row(
+              children: <Widget>[
+                Icon(
+                  PhosphorIconsFill.checkCircle,
+                  size: 15,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                Text(
+                  l10n.linkedStatus,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            )
+          else
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => _link(label == l10n.googleProviderLabel ? 'google' : 'email'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                ),
+                textStyle: theme.textTheme.labelSmall,
+              ),
+              child: Text(l10n.linkAction),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(AppUser user, AppLocalizations l10n, ColorScheme scheme) {
+    final ThemeData theme = Theme.of(context);
+    final bool guest = user.isGuest;
+    final String displayName = guest ? l10n.guestName : user.displayName;
+
+    return Column(
+      children: <Widget>[
+        Center(
+          child: Semantics(
+            label: l10n.profilePhoto,
+            button: !guest,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                Hero(
+                  tag: 'profile-avatar',
+                  child: AppAvatar(avatarUrl: user.avatarUrl, size: 110),
+                ),
+                if (!guest)
+                  PositionedDirectional(
+                    end: 2,
+                    bottom: 2,
+                    child: Material(
+                      color: scheme.primary,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        onTap: _busy ? null : _openAvatarSheet,
+                        customBorder: const CircleBorder(),
+                        child: Padding(
+                          padding: const EdgeInsets.all(7),
+                          child: Icon(
+                            PhosphorIconsRegular.camera,
+                            size: 17,
+                            color: scheme.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (!guest && user.username != null) ...<Widget>[
+          Text(
+            '@${user.username}',
+            textDirection: TextDirection.ltr,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+        ],
+        Text(
+          displayName.isEmpty ? l10n.guestName : displayName,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (guest) ...<Widget>[
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              top: AppSpacing.sm,
+              start: AppSpacing.xl,
+              end: AppSpacing.xl,
+            ),
+            child: Text(
+              l10n.guestProfileBody,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => context.push(AppRoutes.register),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadii.pillShape,
+                    ),
+                    textStyle: theme.textTheme.labelLarge,
+                  ),
+                  child: Text(l10n.registerAction),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => context.push(AppRoutes.signIn),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadii.pillShape,
+                    ),
+                    textStyle: theme.textTheme.labelLarge,
+                  ),
+                  child: Text(l10n.signInAction),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The sheet's answer for the avatar: pick a new photo or remove the current.
+class _AvatarChoice {
+  const _AvatarChoice.pick() : remove = false;
+  const _AvatarChoice.remove() : remove = true;
+
+  final bool remove;
+}
+
+class _AvatarSheet extends StatelessWidget {
+  const _AvatarSheet({required this.hasPhoto, required this.l10n});
+
+  final bool hasPhoto;
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+
+    Widget tile(IconData icon, String label, VoidCallback onTap) => ListTile(
+          onTap: onTap,
+          leading: Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(AppRadii.small),
+            ),
+            child: Icon(icon, size: 18, color: scheme.primary),
+          ),
+          title: Text(label, style: theme.textTheme.bodyLarge),
+        );
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.sm,
+        AppSpacing.xs,
+        AppSpacing.sm,
+        AppSpacing.sm,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 32,
+            height: 4,
+            margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+            decoration: BoxDecoration(
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
+              borderRadius: AppRadii.pillShape,
+            ),
+          ),
+          tile(
+            PhosphorIconsRegular.imageSquare,
+            l10n.chooseFromGallery,
+            () => Navigator.of(context).pop(const _AvatarChoice.pick()),
+          ),
+          if (hasPhoto)
+            tile(
+              PhosphorIconsRegular.trash,
+              l10n.removePhoto,
+              () => Navigator.of(context).pop(const _AvatarChoice.remove()),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The name and handle answered by the identity sheet.
+class _Identity {
+  const _Identity(this.displayName, this.username);
+
+  final String displayName;
+  final String username;
+}
+
+class _IdentitySheet extends ConsumerStatefulWidget {
+  const _IdentitySheet({required this.user});
+
+  final AppUser user;
+
+  @override
+  ConsumerState<_IdentitySheet> createState() => _IdentitySheetState();
+}
+
+class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name =
+      TextEditingController(text: widget.user.displayName);
+  late final TextEditingController _username =
+      TextEditingController(text: widget.user.username ?? '');
+  final FocusNode _usernameFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _username.dispose();
+    _usernameFocus.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final FormState? form = _formKey.currentState;
+    if (form == null || !form.validate()) return;
+    Navigator.of(context).pop(
+      _Identity(_name.text.trim(), _username.text.trim().toLowerCase()),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Center(
+                child: Container(
+                  width: 32,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
+                    borderRadius: AppRadii.pillShape,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthTextField(
+                controller: _name,
+                label: l10n.displayNameLabel,
+                icon: PhosphorIconsRegular.user,
+                textInputAction: TextInputAction.next,
+                nextFocus: _usernameFocus,
+                validator: (String? value) => validateDisplayName(l10n, value),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AuthTextField(
+                controller: _username,
+                focusNode: _usernameFocus,
+                label: l10n.usernameLabel,
+                icon: PhosphorIconsRegular.at,
+                prefixText: '@',
+                textInputAction: TextInputAction.done,
+                validator: (String? value) => validateUsername(l10n, value),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              FilledButton(
+                onPressed: _save,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.pillShape,
+                  ),
+                  textStyle: theme.textTheme.labelLarge,
+                ),
+                child: Text(l10n.saveChanges),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AgeSheet extends StatefulWidget {
+  const _AgeSheet({
+    required this.current,
+    required this.title,
+    required this.action,
+  });
+
+  final int? current;
+  final String title;
+  final String action;
+
+  @override
+  State<_AgeSheet> createState() => _AgeSheetState();
+}
+
+class _AgeSheetState extends State<_AgeSheet> {
+  late int _selected = widget.current ?? 20;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Center(
+            child: Container(
+              width: 32,
+              height: 4,
+              decoration: BoxDecoration(
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
+                borderRadius: AppRadii.pillShape,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            widget.title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            height: 180,
+            child: ListWheelScrollView.useDelegate(
+              itemExtent: 40,
+              diameterRatio: 1.6,
+              perspective: 0.004,
+              physics: const FixedExtentScrollPhysics(),
+              controller: FixedExtentScrollController(
+                initialItem: _selected - 13,
+              ),
+              onSelectedItemChanged: (int index) =>
+                  setState(() => _selected = 13 + index),
+              childDelegate: ListWheelChildBuilderDelegate(
+                childCount: 88,
+                builder: (BuildContext context, int index) => Center(
+                  child: Text(
+                    '${13 + index}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: 13 + index == _selected
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
+                      fontWeight: 13 + index == _selected
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(_selected),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillShape,
+              ),
+              textStyle: theme.textTheme.labelLarge,
+            ),
+            child: Text(widget.action),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CountrySheet extends StatefulWidget {
+  const _CountrySheet({
+    required this.current,
+    required this.arabic,
+    required this.title,
+    required this.searchHint,
+  });
+
+  final String? current;
+  final bool arabic;
+  final String title;
+  final String searchHint;
+
+  @override
+  State<_CountrySheet> createState() => _CountrySheetState();
+}
+
+class _CountrySheetState extends State<_CountrySheet> {
+  final TextEditingController _search = TextEditingController();
+  String _query = '';
+
+  String _name(_Country country) =>
+      widget.arabic ? country.arabic : country.english;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final String query = _query.trim().toLowerCase();
+    final List<_Country> visible = <_Country>[
+      for (final _Country country in _countries)
+        if (query.isEmpty ||
+            country.arabic.toLowerCase().contains(query) ||
+            country.english.toLowerCase().contains(query))
+          country,
+    ];
+
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.62,
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.xs,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Center(
+                    child: Container(
+                      width: 32,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
+                        borderRadius: AppRadii.pillShape,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    widget.title,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    controller: _search,
+                    onChanged: (String value) =>
+                        setState(() => _query = value),
+                    textInputAction: TextInputAction.search,
+                    style: theme.textTheme.bodyMedium,
+                    decoration: InputDecoration(
+                      hintText: widget.searchHint,
+                      hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      prefixIcon: Icon(
+                        PhosphorIconsRegular.magnifyingGlass,
+                        size: 19,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      filled: true,
+                      fillColor: scheme.surfaceContainerHighest.withValues(
+                        alpha: theme.brightness == Brightness.dark ? 0.5 : 0.55,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: AppRadii.largeShape,
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsetsDirectional.only(
+                  bottom: AppSpacing.xl,
+                ),
+                itemCount: visible.length,
+                itemBuilder: (BuildContext context, int index) {
+                  final _Country country = visible[index];
+                  final bool selected = country.code == widget.current;
+                  return ListTile(
+                    onTap: () => Navigator.of(context).pop(country),
+                    title: Text(
+                      '${country.flag}  ${_name(country)}',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: selected ? scheme.primary : scheme.onSurface,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                    trailing: selected
+                        ? Icon(
+                            PhosphorIconsRegular.check,
+                            size: 18,
+                            color: scheme.primary,
+                          )
+                        : null,
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Passwords {
+  const _Passwords(this.current, this.next);
+
+  final String current;
+  final String next;
+}
+
+class _PasswordSheet extends ConsumerStatefulWidget {
+  const _PasswordSheet({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  ConsumerState<_PasswordSheet> createState() => _PasswordSheetState();
+}
+
+class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _current = TextEditingController();
+  final TextEditingController _next = TextEditingController();
+  final TextEditingController _confirm = TextEditingController();
+  final FocusNode _nextFocus = FocusNode();
+  final FocusNode _confirmFocus = FocusNode();
+  bool _showCurrent = false;
+  bool _showNext = false;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    _nextFocus.dispose();
+    _confirmFocus.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final FormState? form = _formKey.currentState;
+    if (form == null || !form.validate()) return;
+    Navigator.of(context).pop(_Passwords(_current.text, _next.text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = widget.l10n;
+
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Center(
+                child: Container(
+                  width: 32,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
+                    borderRadius: AppRadii.pillShape,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                l10n.changePasswordTitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthTextField(
+                controller: _current,
+                label: l10n.currentPasswordLabel,
+                icon: PhosphorIconsRegular.lockSimple,
+                obscureText: !_showCurrent,
+                onToggleVisibility: () =>
+                    setState(() => _showCurrent = !_showCurrent),
+                visibilityLabel: l10n.passwordVisibility,
+                textInputAction: TextInputAction.next,
+                nextFocus: _nextFocus,
+                validator: (String? value) => validatePassword(l10n, value),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AuthTextField(
+                controller: _next,
+                focusNode: _nextFocus,
+                label: l10n.newPasswordLabel,
+                icon: PhosphorIconsRegular.lock,
+                obscureText: !_showNext,
+                onToggleVisibility: () =>
+                    setState(() => _showNext = !_showNext),
+                visibilityLabel: l10n.passwordVisibility,
+                textInputAction: TextInputAction.next,
+                nextFocus: _confirmFocus,
+                validator: (String? value) => validatePassword(l10n, value),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AuthTextField(
+                controller: _confirm,
+                focusNode: _confirmFocus,
+                label: l10n.confirmPasswordLabel,
+                icon: PhosphorIconsRegular.lock,
+                obscureText: !_showNext,
+                textInputAction: TextInputAction.done,
+                validator: (String? value) => validateConfirmPassword(
+                  l10n,
+                  value,
+                  password: _next.text,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              FilledButton(
+                onPressed: _save,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.pillShape,
+                  ),
+                  textStyle: theme.textTheme.labelLarge,
+                ),
+                child: Text(l10n.saveChanges),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DeleteDialog extends StatefulWidget {
+  const _DeleteDialog({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  State<_DeleteDialog> createState() => _DeleteDialogState();
+}
+
+class _DeleteDialogState extends State<_DeleteDialog> {
+  final TextEditingController _word = TextEditingController();
+
+  @override
+  void dispose() {
+    _word.dispose();
+    super.dispose();
+  }
+
+  bool get _matches =>
+      _word.text.trim() == widget.l10n.deleteAccountConfirmWord;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = widget.l10n;
+
+    return AlertDialog(
+      title: Text(l10n.deleteAccountTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(l10n.deleteAccountBody),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _word,
+            onChanged: (_) => setState(() {}),
+            style: theme.textTheme.bodyLarge,
+            decoration: InputDecoration(
+              labelText: l10n.deleteAccountFieldLabel,
+              filled: true,
+              fillColor: scheme.surfaceContainerHighest.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.5 : 0.55,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: AppRadii.largeShape,
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          if (_word.text.trim().isNotEmpty && !_matches)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
+              child: Text(
+                l10n.deleteAccountMismatch,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.error,
+                ),
+              ),
+            ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: _matches
+              ? () => Navigator.of(context).pop(true)
+              : null,
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+            minimumSize: const Size(0, 38),
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppRadii.pillShape,
+            ),
+            textStyle: theme.textTheme.labelLarge,
+          ),
+          child: Text(l10n.deleteAccountAction),
+        ),
+      ],
+    );
+  }
+}

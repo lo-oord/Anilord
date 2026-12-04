@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -152,7 +153,9 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
     if (widget.items.length < 2) return;
     final AnimeSummary next =
         widget.items[(_index + 1) % widget.items.length];
-    final String url = next.bannerUrl ?? next.coverUrl;
+    final String url = next.coverUrl.isNotEmpty
+        ? next.coverUrl
+        : (next.bannerUrl ?? '');
     if (url.isEmpty) return;
     unawaited(precacheImage(CachedNetworkImageProvider(url), context));
   }
@@ -210,20 +213,20 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final double width =
-        MediaQuery.sizeOf(context).width - AppSpacing.md * 2;
-    final double height = (width * 0.62).clamp(180.0, 320.0);
+    final double width = MediaQuery.sizeOf(context).width;
+    // Tall and wide on every phone: never a letterboxed banner strip.
+    final double height = (MediaQuery.sizeOf(context).height * 0.55).clamp(
+      380.0,
+      560.0,
+    );
     final AnimeSummary item = widget.items[_index];
     final int? previous = _previous;
     final double ratio = MediaQuery.devicePixelRatioOf(context);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: SizedBox(
+    return SizedBox(
         height: height,
-        child: ClipRRect(
-          borderRadius: AppRadii.extraLargeShape,
-          child: Listener(
+        width: double.infinity,
+        child: Listener(
             onPointerDown: (_) => _pause(),
             onPointerUp: (_) => _resume(),
             onPointerCancel: (_) => _resume(),
@@ -267,25 +270,45 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
                       ratio: ratio,
                     ),
                   ),
+                  // Darkens the very top so the status icons stay legible.
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: <Color>[Colors.transparent, Color(0xD9000000)],
-                        stops: <double>[0.35, 1],
+                        colors: <Color>[Color(0x8C000000), Colors.transparent],
+                        stops: <double>[0, 0.28],
                       ),
                     ),
                   ),
+                  // Melts the artwork into the page colour of the current mode.
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[
+                          Colors.transparent,
+                          scheme.surface.withValues(alpha: 0.72),
+                          scheme.surface,
+                        ],
+                        stops: const <double>[0.4, 0.82, 1],
+                      ),
+                    ),
+                  ),
+                  const AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: SystemUiOverlayStyle.light,
+                    child: SizedBox.shrink(),
+                  ),
                   PositionedDirectional(
-                    start: AppSpacing.md,
-                    end: AppSpacing.md,
-                    bottom: 34,
+                    start: AppSpacing.lg,
+                    end: AppSpacing.lg,
+                    bottom: 52,
                     child: _content(context, item, l10n, theme, scheme),
                   ),
                   PositionedDirectional(
-                    end: AppSpacing.sm,
-                    bottom: AppSpacing.sm,
+                    start: AppSpacing.lg,
+                    bottom: AppSpacing.lg,
                     child: AnimatedSmoothIndicator(
                       activeIndex: _index,
                       count: widget.items.length,
@@ -304,8 +327,6 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
               ),
             ),
           ),
-        ),
-      ),
     );
   }
 
@@ -440,8 +461,11 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
     required double height,
     required double ratio,
   }) {
-    final String url = item.bannerUrl ?? item.coverUrl;
+    final String url = item.coverUrl.isNotEmpty
+        ? item.coverUrl
+        : (item.bannerUrl ?? '');
     return AppNetworkImage(
+      alignment: Alignment.topCenter,
       url: url,
       width: width,
       height: height,

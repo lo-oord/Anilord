@@ -10,6 +10,12 @@ class AppUser {
     this.email,
     this.avatarUrl,
     this.isGuest = false,
+    this.age,
+    this.countryCode,
+    this.preferredLanguage,
+    this.joinedAt,
+    this.providers = const <String>[],
+    this.syncEnabled = true,
   });
 
   /// The guest session. Guests can use the whole app and upgrade later.
@@ -19,7 +25,13 @@ class AppUser {
       username = null,
       email = null,
       avatarUrl = null,
-      isGuest = true;
+      isGuest = true,
+      age = null,
+      countryCode = null,
+      preferredLanguage = null,
+      joinedAt = null,
+      providers = const <String>[],
+      syncEnabled = false;
 
   final String id;
   final String displayName;
@@ -30,21 +42,50 @@ class AppUser {
   final String? avatarUrl;
   final bool isGuest;
 
+  /// Completed later from the Profile screen; both are optional.
+  final int? age;
+  final String? countryCode;
+
+  /// The preferred interface language as a language tag («ar», «en»).
+  final String? preferredLanguage;
+  final DateTime? joinedAt;
+
+  /// The sign-in providers linked to this account: «google», «email».
+  final List<String> providers;
+
+  /// Stored now; the cloud sync arrives with the real backend.
+  final bool syncEnabled;
+
+  bool hasProvider(String provider) => providers.contains(provider);
+
   AppUser copyWith({
     String? id,
     String? displayName,
     String? username,
     String? email,
     String? avatarUrl,
+    bool clearAvatar = false,
     bool? isGuest,
+    int? age,
+    String? countryCode,
+    String? preferredLanguage,
+    DateTime? joinedAt,
+    List<String>? providers,
+    bool? syncEnabled,
   }) {
     return AppUser(
       id: id ?? this.id,
       displayName: displayName ?? this.displayName,
       username: username ?? this.username,
       email: email ?? this.email,
-      avatarUrl: avatarUrl ?? this.avatarUrl,
+      avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
       isGuest: isGuest ?? this.isGuest,
+      age: age ?? this.age,
+      countryCode: countryCode ?? this.countryCode,
+      preferredLanguage: preferredLanguage ?? this.preferredLanguage,
+      joinedAt: joinedAt ?? this.joinedAt,
+      providers: providers ?? this.providers,
+      syncEnabled: syncEnabled ?? this.syncEnabled,
     );
   }
 
@@ -55,6 +96,12 @@ class AppUser {
     'email': email,
     'avatarUrl': avatarUrl,
     'isGuest': isGuest,
+    'age': age,
+    'countryCode': countryCode,
+    'preferredLanguage': preferredLanguage,
+    'joinedAt': joinedAt?.toIso8601String(),
+    'providers': providers,
+    'syncEnabled': syncEnabled,
   };
 
   static AppUser fromJson(Map<String, Object?> json) => AppUser(
@@ -64,6 +111,16 @@ class AppUser {
     email: json['email'] as String?,
     avatarUrl: json['avatarUrl'] as String?,
     isGuest: json['isGuest'] as bool? ?? false,
+    age: (json['age'] as num?)?.toInt(),
+    countryCode: json['countryCode'] as String?,
+    preferredLanguage: json['preferredLanguage'] as String?,
+    joinedAt: DateTime.tryParse(json['joinedAt'] as String? ?? ''),
+    providers: <String>[
+      for (final Object? provider in (json['providers'] as List<Object?>?) ??
+          const <Object?>[])
+        if (provider is String) provider,
+    ],
+    syncEnabled: json['syncEnabled'] as bool? ?? true,
   );
 
   @override
@@ -74,9 +131,27 @@ class AppUser {
       other.username == username &&
       other.email == email &&
       other.avatarUrl == avatarUrl &&
-      other.isGuest == isGuest;
+      other.isGuest == isGuest &&
+      other.age == age &&
+      other.countryCode == countryCode &&
+      other.preferredLanguage == preferredLanguage &&
+      other.joinedAt == joinedAt &&
+      other.syncEnabled == syncEnabled &&
+      listEquals(other.providers, providers);
 
   @override
-  int get hashCode =>
-      Object.hash(id, displayName, username, email, avatarUrl, isGuest);
+  int get hashCode => Object.hash(
+    id,
+    displayName,
+    username,
+    email,
+    avatarUrl,
+    isGuest,
+    age,
+    countryCode,
+    preferredLanguage,
+    joinedAt,
+    syncEnabled,
+    Object.hashAll(providers),
+  );
 }

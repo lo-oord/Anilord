@@ -59,14 +59,52 @@ class AuthController extends AsyncNotifier<AppUser?> {
     required String displayName,
     required String username,
     String? avatarUrl,
+    bool clearAvatar = false,
   }) async {
     final AppUser user = await _repository.updateProfile(
       displayName: displayName,
       username: username,
       avatarUrl: avatarUrl,
+      clearAvatar: clearAvatar,
     );
     state = AsyncData(user);
     return user;
+  }
+
+  Future<AppUser> updateDetails({
+    int? age,
+    String? countryCode,
+    String? preferredLanguage,
+    bool? syncEnabled,
+  }) async {
+    final AppUser user = await _repository.updateDetails(
+      age: age,
+      countryCode: countryCode,
+      preferredLanguage: preferredLanguage,
+      syncEnabled: syncEnabled,
+    );
+    state = AsyncData(user);
+    return user;
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) =>
+      _repository.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+
+  Future<AppUser> linkProvider(String provider) async {
+    final AppUser user = await _repository.linkProvider(provider);
+    state = AsyncData(user);
+    return user;
+  }
+
+  Future<void> deleteAccount() async {
+    await _repository.deleteAccount();
+    state = const AsyncData(null);
   }
 
   Future<void> signOut() async {

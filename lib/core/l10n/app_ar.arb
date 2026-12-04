@@ -1,4 +1,32 @@
 {
+  "timeJustNow": "الآن",
+  "@timeJustNow": {},
+  "timeMinuteAgo": "{count, plural, =0{الآن} one{قبل دقيقة} two{قبل دقيقتين} few{قبل {count} دقائق} many{قبل {count} دقيقة} other{قبل {count} دقيقة}}",
+  "@timeMinuteAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHourAgo": "{count, plural, =0{الآن} one{قبل ساعة} two{قبل ساعتين} few{قبل {count} ساعات} many{قبل {count} ساعة} other{قبل {count} ساعة}}",
+  "@timeHourAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeYesterday": "أمس",
+  "@timeYesterday": {},
+  "timeDayAgo": "{count, plural, =0{اليوم} one{قبل يوم} two{قبل يومين} few{قبل {count} أيام} many{قبل {count} يومًا} other{قبل {count} يوم}}",
+  "@timeDayAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@@locale": "ar",
   "appName": "Anilord",
   "latestTab": "الأحدث",
@@ -479,5 +507,52 @@
       }
     }
   },
-  "settingsDeleteAllDownloads": "حذف كل التنزيلات"
+  "settingsDeleteAllDownloads": "حذف كل التنزيلات",
+  "profileTitle": "الملف الشخصي",
+  "accountInfoSection": "معلومات الحساب",
+  "accountSettingsSection": "إعدادات الحساب",
+  "displayNameLabel": "الاسم الظاهر",
+  "usernameLabel": "اسم المستخدم",
+  "emailLabel": "البريد الإلكتروني",
+  "ageLabel": "السن",
+  "countryLabel": "الدولة",
+  "appLanguageLabel": "اللغة المفضلة",
+  "joinedLabel": "تاريخ الانضمام",
+  "notSet": "غير محدد",
+  "ageYears": "{count, plural, =0{أقل من سنة} =1{سنة واحدة} =2{سنتان} few{{count} سنوات} many{{count} سنة} other{{count} سنة}}",
+  "@ageYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agePickerTitle": "اختر السن",
+  "countryPickerTitle": "اختر الدولة",
+  "searchCountry": "ابحث عن دولة",
+  "saveChanges": "حفظ",
+  "changePasswordTitle": "تغيير كلمة المرور",
+  "currentPasswordLabel": "كلمة المرور الحالية",
+  "newPasswordLabel": "كلمة المرور الجديدة",
+  "confirmPasswordLabel": "تأكيد كلمة المرور",
+  "passwordUpdated": "تم تغيير كلمة المرور",
+  "linkingTitle": "الربط",
+  "linkedStatus": "مرتبط",
+  "googleProviderLabel": "جوجل",
+  "emailProviderLabel": "البريد الإلكتروني",
+  "linkAction": "ربط",
+  "providerLinked": "تم ربط الحساب",
+  "syncLabel": "المزامنة",
+  "syncSubtitle": "احتفظ بمكتبتك وتقدّمك على كل أجهزتك",
+  "deleteAccountAction": "حذف الحساب",
+  "deleteAccountTitle": "حذف حسابك؟",
+  "deleteAccountBody": "سيُحذف حسابك وبياناته من هذا الجهاز نهائياً.",
+  "deleteAccountFieldLabel": "اكتب الكلمة للتأكيد",
+  "deleteAccountConfirmWord": "حذف",
+  "deleteAccountMismatch": "الكلمة غير مطابقة.",
+  "accountDeleted": "تم حذف الحساب",
+  "chooseFromGallery": "اختيار من المعرض",
+  "removePhoto": "إزالة الصورة",
+  "photoRemoved": "تمت إزالة الصورة",
+  "guestProfileBody": "سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك."
 }

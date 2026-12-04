@@ -314,13 +314,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           _loading = false;
           _error = null;
         });
-        await _player.open(Media(path), play: true);
-        await _player.setRate(_speed);
-        if (keep != null && keep > const Duration(seconds: 2)) {
-          await _player.seek(keep);
+        try {
+          await _player.open(Media(path), play: true);
+          await _player.setRate(_speed);
+          if (keep != null && keep > const Duration(seconds: 2)) {
+            await _player.seek(keep);
+          }
+          _armStall();
+          return;
+        } on Object {
+          // A broken local file falls back to the network mirrors.
         }
-        _armStall();
-        return;
       }
     } on Object {
       // Without a local file the player streams as usual.
@@ -355,6 +359,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
       await _openCandidate(keep: keep);
     } on AnimeFailure {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = AppLocalizations.of(context).playbackFailed;
+      });
+    } on Object {
+      // Anything unexpected still lands on the designed error state.
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -418,13 +429,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _subtitleLanguage = null;
     });
 
-    await _player.open(
-      Media(stream.url, httpHeaders: stream.headers),
-      play: true,
-    );
-    await _player.setRate(_speed);
-    if (keep != null && keep > const Duration(seconds: 2)) {
-      await _player.seek(keep);
+    try {
+      await _player.open(
+        Media(stream.url, httpHeaders: stream.headers),
+        play: true,
+      );
+      await _player.setRate(_speed);
+      if (keep != null && keep > const Duration(seconds: 2)) {
+        await _player.seek(keep);
+      }
+    } on Object {
+      // A stream the native player cannot open moves to the next candidate.
+      if (mounted) unawaited(_failover());
+      return;
     }
     _armStall();
   }
@@ -708,6 +725,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _toast(String message) => _showFail(message);
 
   void _showFail(String message) {
+    if (!mounted) return;
     _failTimer?.cancel();
     setState(() => _failPill = message);
     _failTimer = Timer(const Duration(seconds: 3), () {
@@ -720,6 +738,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     required IconData icon,
     required double value,
   }) {
+    if (!mounted) return;
     _levelTimer?.cancel();
     setState(() {
       _levelShown = true;

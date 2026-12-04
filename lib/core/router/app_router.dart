@@ -17,6 +17,7 @@ import 'package:anilord/features/explore/presentation/explore_screen.dart';
 import 'package:anilord/features/latest/presentation/latest_screen.dart';
 import 'package:anilord/features/library/presentation/library_screen.dart';
 import 'package:anilord/features/player/presentation/player_screen.dart';
+import 'package:anilord/features/profile/presentation/profile_screen.dart';
 import 'package:anilord/features/settings/presentation/settings_screen.dart';
 import 'package:anilord/features/splash/presentation/splash_screen.dart';
 
@@ -30,6 +31,7 @@ abstract final class AppRoutes {
   static const String explore = '/explore';
   static const String library = '/library';
   static const String settings = '/settings';
+  static const String profile = '/profile';
 }
 
 /// Bumps the router whenever the session changes, so redirect reruns.
@@ -103,6 +105,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: AppRoutes.profile,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const ProfileScreen()),
+      ),
+      GoRoute(
         path: '/downloads',
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _fadeTransition(state, const DownloadsScreen()),
@@ -133,8 +140,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.latest,
-                builder: (BuildContext context, GoRouterState state) =>
-                    const LatestScreen(),
+                pageBuilder: (BuildContext context, GoRouterState state) =>
+                    _entranceTransition(state, const LatestScreen()),
               ),
             ],
           ),
@@ -170,6 +177,28 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// The splash hands over to the first tab with a plain 400ms crossfade.
+Page<void> _entranceTransition(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: AppDurations.slow,
+      reverseTransitionDuration: AppDurations.normal,
+      transitionsBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) => FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeInOut,
+            ),
+            child: child,
+          ),
+    );
 
 /// A calm fade for the title and player screens opened from any card.
 Page<void> _fadeTransition(GoRouterState state, Widget child) =>

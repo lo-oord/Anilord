@@ -9,7 +9,6 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_avatar.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
-import 'package:anilord/features/settings/presentation/widgets/edit_profile_sheet.dart';
 
 class ProfileHeader extends ConsumerWidget {
   const ProfileHeader({super.key});
@@ -32,9 +31,12 @@ class ProfileHeader extends ConsumerWidget {
           label: l10n.profilePhoto,
           button: !isGuest,
           child: InkWell(
-            onTap: isGuest ? null : () => showEditProfileSheet(context, user),
+            onTap: isGuest ? null : () => context.push(AppRoutes.profile),
             customBorder: const CircleBorder(),
-            child: AppAvatar(avatarUrl: user.avatarUrl),
+            child: Hero(
+              tag: 'profile-avatar',
+              child: AppAvatar(avatarUrl: user.avatarUrl),
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.md),

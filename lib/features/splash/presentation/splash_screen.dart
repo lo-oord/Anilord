@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,19 +11,23 @@ import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
 
-/// Continues the native splash: the same logo, at its native size, in the same
-/// centred position on the same background, now fading in with a whisper of
-/// scale while the app finishes initialising.
+/// Continues the native splash: the same mark, at the same size, in the same
+/// centred position on the same background. One calm fade, nothing else, then
+/// a crossfade into the entrance screen.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
+
+  /// The mark's rendered width. The Android 12 splash drawable places the same
+  /// mark at this exact size inside its 288dp window, so the two never jump.
+  static const double markSize = 158;
 
   @override
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
-  static const Duration _minimumDisplay = Duration(milliseconds: 1600);
-  static const Duration _entrance = Duration(milliseconds: 800);
+  static const Duration _minimumDisplay = Duration(milliseconds: 1500);
+  static const Duration _fade = Duration(milliseconds: 900);
 
   bool _visible = false;
   bool _leaving = false;
@@ -33,61 +39,57 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 
   Future<void> _run() async {
-    // Let the first frame paint the logo at its native size before the fade
-    // starts, so the handoff from the native splash has no jump.
+    // The native splash is still on screen; the first Flutter frame paints the
+    // mark at full opacity, so there is nothing to animate in. Wait one frame
+    // before the route crossfade so the image is already decoded.
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     setState(() => _visible = true);
 
-    final Future<void> ready = Future.wait<void>(
-      <Future<void>>[
-        ref
-            .read(authControllerProvider.future)
-            .then<void>((_) {}, onError: (Object _) {}),
-        openLibraryStorage(),
-      ],
-    );
+    final Future<void> ready = Future.wait<void>(<Future<void>>[
+      ref
+          .read(authControllerProvider.future)
+          .then<void>((_) {}, onError: (Object _) {}),
+      openLibraryStorage(),
+    ]);
     await Future.wait<void>(<Future<void>>[
       Future<void>.delayed(_minimumDisplay),
       ready,
     ]);
     if (!mounted) return;
+
+    final NotificationTarget? target = notificationIntent.value;
+    final AppUser? user = ref.read(authControllerProvider).asData?.value;
+    final String next = target != null
+        ? target.path
+        : (user == null ? AppRoutes.signIn : AppRoutes.latest);
+    notificationIntent.value = null;
+
     setState(() => _leaving = true);
     await Future<void>.delayed(AppDurations.normal);
     if (!mounted) return;
-
-    // A notification that launched the app decides where it lands.
-    final NotificationTarget? target = notificationIntent.value;
-    if (target != null) {
-      notificationIntent.value = null;
-      context.go(target.path);
-      return;
-    }
-
-    final AppUser? user = ref.read(authControllerProvider).asData?.value;
-    context.go(user == null ? AppRoutes.signIn : AppRoutes.latest);
+    context.go(next);
   }
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final bool isDark = theme.brightness == Brightness.dark;
+    // Match the native window, which follows the system appearance, so the
+    // hand-off is the same colour on every mode.
+    final bool nativeDark =
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? Colors.black : Colors.white,
+      backgroundColor: nativeDark ? Colors.black : Colors.white,
       body: AnimatedOpacity(
         opacity: _leaving ? 0 : (_visible ? 1 : 0),
-        duration: _leaving ? AppDurations.normal : _entrance,
-        curve: AppCurves.standard,
+        duration: _fade,
+        curve: Curves.easeInOut,
         child: Center(
-          child: AnimatedScale(
-            scale: _visible ? 1 : 0.96,
-            duration: _entrance,
-            curve: AppCurves.standard,
-            child: Image.asset(
-              'assets/branding/splash.png',
-              filterQuality: FilterQuality.high,
-            ),
+          child: Image.asset(
+            'assets/branding/splash_mark.png',
+            width: SplashScreen.markSize,
+            height: SplashScreen.markSize,
+            filterQuality: FilterQuality.high,
           ),
         ),
       ),

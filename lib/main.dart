@@ -11,6 +11,7 @@ import 'package:anilord/app.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/app_error_fallback.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/notifications/data/notification_worker.dart';
@@ -18,7 +19,8 @@ import 'package:anilord/features/notifications/domain/notification_preferences.d
 
 Future<void> main() async {
   // A failing frame shows the calm placeholder instead of the red screen.
-  ErrorWidget.builder = (FlutterErrorDetails details) => const _CalmFailure();
+  ErrorWidget.builder = (FlutterErrorDetails details) =>
+      const AppErrorFallback();
 
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
@@ -36,6 +38,7 @@ Future<void> main() async {
   MediaKit.ensureInitialized();
 
   final SharedPreferences preferences = await SharedPreferences.getInstance();
+  await _warmBottomLayer();
   await openDownloadStorage();
   await _startNotifications(preferences);
 
@@ -44,6 +47,32 @@ Future<void> main() async {
       overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
       child: const AnilordApp(),
     ),
+  );
+}
+
+/// Decodes the splash mark before the first frame, so the hand-off from the
+/// native splash never shows an empty frame.
+Future<void> _warmBottomLayer() async {
+  final ImageProvider<Object> mark = const AssetImage(
+    'assets/branding/splash_mark.png',
+  );
+  final ImageStream stream = mark.resolve(ImageConfiguration.empty);
+  final Completer<void> ready = Completer<void>();
+  late final ImageStreamListener listener;
+  listener = ImageStreamListener(
+    (ImageInfo info, bool synchronous) {
+      if (!ready.isCompleted) ready.complete();
+      stream.removeListener(listener);
+    },
+    onError: (Object error, StackTrace? stack) {
+      if (!ready.isCompleted) ready.complete();
+      stream.removeListener(listener);
+    },
+  );
+  stream.addListener(listener);
+  await ready.future.timeout(
+    const Duration(seconds: 2),
+    onTimeout: () {},
   );
 }
 
@@ -73,14 +102,3 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
 }
 
 /// The last-resort frame: nothing readable, just the app's own surface.
-class _CalmFailure extends StatelessWidget {
-  const _CalmFailure();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Directionality(
-      textDirection: TextDirection.ltr,
-      child: ColoredBox(color: Color(0xFF0B0A0D)),
-    );
-  }
-}

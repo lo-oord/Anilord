@@ -98,6 +98,36 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @timeJustNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'الآن'**
+  String get timeJustNow;
+
+  /// No description provided for @timeMinuteAgo.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{الآن} one{قبل دقيقة} two{قبل دقيقتين} few{قبل {count} دقائق} many{قبل {count} دقيقة} other{قبل {count} دقيقة}}'**
+  String timeMinuteAgo(int count);
+
+  /// No description provided for @timeHourAgo.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{الآن} one{قبل ساعة} two{قبل ساعتين} few{قبل {count} ساعات} many{قبل {count} ساعة} other{قبل {count} ساعة}}'**
+  String timeHourAgo(int count);
+
+  /// No description provided for @timeYesterday.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمس'**
+  String get timeYesterday;
+
+  /// No description provided for @timeDayAgo.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{اليوم} one{قبل يوم} two{قبل يومين} few{قبل {count} أيام} many{قبل {count} يومًا} other{قبل {count} يوم}}'**
+  String timeDayAgo(int count);
+
   /// No description provided for @appName.
   ///
   /// In ar, this message translates to:
@@ -1753,6 +1783,246 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'حذف كل التنزيلات'**
   String get settingsDeleteAllDownloads;
+
+  /// No description provided for @profileTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الملف الشخصي'**
+  String get profileTitle;
+
+  /// No description provided for @accountInfoSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'معلومات الحساب'**
+  String get accountInfoSection;
+
+  /// No description provided for @accountSettingsSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعدادات الحساب'**
+  String get accountSettingsSection;
+
+  /// No description provided for @displayNameLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم الظاهر'**
+  String get displayNameLabel;
+
+  /// No description provided for @usernameLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم المستخدم'**
+  String get usernameLabel;
+
+  /// No description provided for @emailLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'البريد الإلكتروني'**
+  String get emailLabel;
+
+  /// No description provided for @ageLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'السن'**
+  String get ageLabel;
+
+  /// No description provided for @countryLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدولة'**
+  String get countryLabel;
+
+  /// No description provided for @appLanguageLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اللغة المفضلة'**
+  String get appLanguageLabel;
+
+  /// No description provided for @joinedLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الانضمام'**
+  String get joinedLabel;
+
+  /// No description provided for @notSet.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير محدد'**
+  String get notSet;
+
+  /// No description provided for @ageYears.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{أقل من سنة} =1{سنة واحدة} =2{سنتان} few{{count} سنوات} many{{count} سنة} other{{count} سنة}}'**
+  String ageYears(int count);
+
+  /// No description provided for @agePickerTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر السن'**
+  String get agePickerTitle;
+
+  /// No description provided for @countryPickerTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر الدولة'**
+  String get countryPickerTitle;
+
+  /// No description provided for @searchCountry.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث عن دولة'**
+  String get searchCountry;
+
+  /// No description provided for @saveChanges.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ'**
+  String get saveChanges;
+
+  /// No description provided for @changePasswordTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير كلمة المرور'**
+  String get changePasswordTitle;
+
+  /// No description provided for @currentPasswordLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور الحالية'**
+  String get currentPasswordLabel;
+
+  /// No description provided for @newPasswordLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور الجديدة'**
+  String get newPasswordLabel;
+
+  /// No description provided for @confirmPasswordLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد كلمة المرور'**
+  String get confirmPasswordLabel;
+
+  /// No description provided for @passwordUpdated.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تغيير كلمة المرور'**
+  String get passwordUpdated;
+
+  /// No description provided for @linkingTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الربط'**
+  String get linkingTitle;
+
+  /// No description provided for @linkedStatus.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرتبط'**
+  String get linkedStatus;
+
+  /// No description provided for @googleProviderLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'جوجل'**
+  String get googleProviderLabel;
+
+  /// No description provided for @emailProviderLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'البريد الإلكتروني'**
+  String get emailProviderLabel;
+
+  /// No description provided for @linkAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'ربط'**
+  String get linkAction;
+
+  /// No description provided for @providerLinked.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم ربط الحساب'**
+  String get providerLinked;
+
+  /// No description provided for @syncLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المزامنة'**
+  String get syncLabel;
+
+  /// No description provided for @syncSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'احتفظ بمكتبتك وتقدّمك على كل أجهزتك'**
+  String get syncSubtitle;
+
+  /// No description provided for @deleteAccountAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الحساب'**
+  String get deleteAccountAction;
+
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف حسابك؟'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteAccountBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيُحذف حسابك وبياناته من هذا الجهاز نهائياً.'**
+  String get deleteAccountBody;
+
+  /// No description provided for @deleteAccountFieldLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب الكلمة للتأكيد'**
+  String get deleteAccountFieldLabel;
+
+  /// No description provided for @deleteAccountConfirmWord.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف'**
+  String get deleteAccountConfirmWord;
+
+  /// No description provided for @deleteAccountMismatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكلمة غير مطابقة.'**
+  String get deleteAccountMismatch;
+
+  /// No description provided for @accountDeleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حذف الحساب'**
+  String get accountDeleted;
+
+  /// No description provided for @chooseFromGallery.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار من المعرض'**
+  String get chooseFromGallery;
+
+  /// No description provided for @removePhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'إزالة الصورة'**
+  String get removePhoto;
+
+  /// No description provided for @photoRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت إزالة الصورة'**
+  String get photoRemoved;
+
+  /// No description provided for @guestProfileBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك.'**
+  String get guestProfileBody;
 }
 
 class _AppLocalizationsDelegate

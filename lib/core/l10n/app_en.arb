@@ -1,4 +1,32 @@
 {
+  "timeJustNow": "Just now",
+  "@timeJustNow": {},
+  "timeMinuteAgo": "{count, plural, =0{Just now} one{1 min ago} other{{count} min ago}}",
+  "@timeMinuteAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHourAgo": "{count, plural, =0{Just now} one{1 hour ago} other{{count} hours ago}}",
+  "@timeHourAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeYesterday": "Yesterday",
+  "@timeYesterday": {},
+  "timeDayAgo": "{count, plural, =1{1 day ago} other{{count} days ago}}",
+  "@timeDayAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@@locale": "en",
   "appName": "Anilord",
   "latestTab": "Latest",
@@ -416,5 +444,52 @@
       }
     }
   },
-  "settingsDeleteAllDownloads": "Delete all downloads"
+  "settingsDeleteAllDownloads": "Delete all downloads",
+  "profileTitle": "Profile",
+  "accountInfoSection": "Account info",
+  "accountSettingsSection": "Account settings",
+  "displayNameLabel": "Display name",
+  "usernameLabel": "Username",
+  "emailLabel": "Email address",
+  "ageLabel": "Age",
+  "countryLabel": "Country",
+  "appLanguageLabel": "Preferred language",
+  "joinedLabel": "Joined",
+  "notSet": "Not set",
+  "ageYears": "{count, plural, =1{1 year old} other{{count} years old}}",
+  "@ageYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agePickerTitle": "Choose your age",
+  "countryPickerTitle": "Choose your country",
+  "searchCountry": "Search countries",
+  "saveChanges": "Save",
+  "changePasswordTitle": "Change password",
+  "currentPasswordLabel": "Current password",
+  "newPasswordLabel": "New password",
+  "confirmPasswordLabel": "Confirm password",
+  "passwordUpdated": "Password changed",
+  "linkingTitle": "Linked accounts",
+  "linkedStatus": "Linked",
+  "googleProviderLabel": "Google",
+  "emailProviderLabel": "Email",
+  "linkAction": "Link",
+  "providerLinked": "Account linked",
+  "syncLabel": "Sync",
+  "syncSubtitle": "Keep your library and progress on all your devices",
+  "deleteAccountAction": "Delete account",
+  "deleteAccountTitle": "Delete your account?",
+  "deleteAccountBody": "Your account and its data on this device will be permanently deleted.",
+  "deleteAccountFieldLabel": "Type the word to confirm",
+  "deleteAccountConfirmWord": "delete",
+  "deleteAccountMismatch": "The word does not match.",
+  "accountDeleted": "Account deleted",
+  "chooseFromGallery": "Choose from gallery",
+  "removePhoto": "Remove photo",
+  "photoRemoved": "Photo removed",
+  "guestProfileBody": "Sign in to keep your library and your anime on all your devices."
 }

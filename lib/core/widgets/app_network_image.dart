@@ -17,6 +17,7 @@ class AppNetworkImage extends StatelessWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.fadeIn = true,
+    this.alignment = Alignment.center,
     super.key,
   });
 
@@ -32,6 +33,7 @@ class AppNetworkImage extends StatelessWidget {
   final int? cacheWidth;
   final int? cacheHeight;
   final bool fadeIn;
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +52,7 @@ class AppNetworkImage extends StatelessWidget {
         width: width,
         height: height,
         fit: BoxFit.cover,
+        alignment: alignment,
         memCacheWidth: cacheWidth,
         memCacheHeight: cacheHeight,
         fadeInDuration:

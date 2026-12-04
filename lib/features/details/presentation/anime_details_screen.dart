@@ -190,16 +190,16 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
 
     return _shell(
       summary: summary,
+      header: _identity(summary, details),
       sliver: SliverToBoxAdapter(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Transform.translate(
-              offset: const Offset(0, -44),
+            Padding(
+              padding: EdgeInsets.zero,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _identity(summary, details),
                   _actions(
                     summary,
                     details,
@@ -314,68 +314,70 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
 
   // ---------------------------------------------------------------- header
 
-  SliverAppBar _appBar(AnimeSummary summary) {
+  /// The banner and the identity block as one non-clipping stack, so the
+  /// poster is drawn on top of the artwork and never cut by a header clip.
+  Widget _header(AnimeSummary summary, Widget? identity) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final double height = MediaQuery.sizeOf(context).height * 0.35;
+    final double width = MediaQuery.sizeOf(context).width;
+    final double top = MediaQuery.paddingOf(context).top;
+    final double bannerHeight = MediaQuery.sizeOf(context).height * 0.35 + top;
     final String banner = summary.bannerUrl ?? summary.coverUrl;
+    const double overhang = 44;
 
-    return SliverAppBar(
-      pinned: true,
-      expandedHeight: height,
-      backgroundColor: scheme.surface,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      leadingWidth: 64,
-      leading: Padding(
-        padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs),
-        child: _BackButton(onPressed: _back),
-      ),
-      title: ValueListenableBuilder<bool>(
-        valueListenable: _collapsed,
-        builder: (BuildContext context, bool collapsed, Widget? child) =>
-            AnimatedOpacity(
-          opacity: collapsed ? 1 : 0,
-          duration: AppDurations.fast,
-          curve: AppCurves.standard,
-          child: Text(
-            summary.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+    return SizedBox(
+      height: bannerHeight + overhang,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: bannerHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                AppNetworkImage(
+                  url: banner,
+                  radius: 0,
+                  width: width,
+                  height: bannerHeight,
+                ),
+                // Keeps the status icons readable over a bright artwork.
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[
+                        Color(0x6B000000),
+                        Colors.transparent,
+                      ],
+                      stops: <double>[0, 0.32],
+                    ),
+                  ),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[
+                        Colors.transparent,
+                        scheme.surface.withValues(alpha: 0.55),
+                        scheme.surface,
+                      ],
+                      stops: const <double>[0.4, 0.78, 1],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      ),
-      flexibleSpace: FlexibleSpaceBar(
-        collapseMode: CollapseMode.parallax,
-        background: Stack(
-          fit: StackFit.expand,
-          children: [
-            AppNetworkImage(
-              url: banner,
-              radius: 0,
-              width: MediaQuery.sizeOf(context).width,
-              height: height,
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: <Color>[
-                    Colors.transparent,
-                    scheme.surface.withValues(alpha: 0.55),
-                    scheme.surface,
-                  ],
-                  stops: const <double>[0.4, 0.78, 1],
-                ),
-              ),
-            ),
-          ],
-        ),
+          if (identity != null)
+            PositionedDirectional(start: 0, end: 0, bottom: 0, child: identity),
+        ],
       ),
     );
   }
@@ -388,12 +390,57 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     }
   }
 
-  Widget _shell({required AnimeSummary summary, required Widget sliver}) {
+  Widget _shell({
+    required AnimeSummary summary,
+    required Widget sliver,
+    Widget? header,
+  }) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+
     return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leadingWidth: 64,
+        leading: Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs),
+          child: _BackButton(onPressed: _back),
+        ),
+        flexibleSpace: ValueListenableBuilder<bool>(
+          valueListenable: _collapsed,
+          builder: (BuildContext context, bool collapsed, Widget? child) =>
+              AnimatedContainer(
+            duration: AppDurations.fast,
+            curve: AppCurves.standard,
+            color: collapsed ? scheme.surface : Colors.transparent,
+          ),
+        ),
+        title: ValueListenableBuilder<bool>(
+          valueListenable: _collapsed,
+          builder: (BuildContext context, bool collapsed, Widget? child) =>
+              AnimatedOpacity(
+            opacity: collapsed ? 1 : 0,
+            duration: AppDurations.fast,
+            curve: AppCurves.standard,
+            child: Text(
+              summary.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
       body: CustomScrollView(
         controller: _scroll,
         slivers: [
-          _appBar(summary),
+          SliverToBoxAdapter(child: _header(summary, header)),
           sliver,
         ],
       ),

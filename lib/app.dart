@@ -9,6 +9,7 @@ import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/app_scroll_behavior.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
@@ -84,6 +85,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
         ...GlobalMaterialLocalizations.delegates,
       ],
       routerConfig: router,
+      scrollBehavior: const AppScrollBehavior(),
       builder: (BuildContext context, Widget? child) => SystemUiFrame(
         child: MediaQuery(
           data: MediaQuery.of(context).copyWith(

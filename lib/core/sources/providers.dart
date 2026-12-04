@@ -73,6 +73,11 @@ class LatestFeedController
   }
 }
 
+/// The featured titles, one update per catalogue as soon as it answers.
+final featuredBatchesProvider = StreamProvider<PagedResult<AnimeSummary>>(
+  (ref) => ref.watch(animeRepositoryProvider).featuredBatches(),
+);
+
 /// The aggregated featured feed used by the hero and suggestions.
 final featuredFeedProvider =
     AsyncNotifierProvider<FeaturedFeedController, PagedResult<AnimeSummary>>(

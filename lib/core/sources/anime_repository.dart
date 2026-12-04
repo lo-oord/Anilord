@@ -67,6 +67,9 @@ class AnimeRepository {
   Future<PagedResult<LatestEpisode>> latestEpisodes() =>
       _latest.load(next: false);
 
+  /// The newest episodes, emitted once per catalogue the moment it answers.
+  Stream<PagedResult<LatestEpisode>> latestBatches() => _latest.batches();
+
   Future<PagedResult<LatestEpisode>> nextLatestEpisodes() =>
       _latest.load(next: true);
 
@@ -74,6 +77,9 @@ class AnimeRepository {
 
   Future<PagedResult<AnimeSummary>> featured() =>
       _featured.load(next: false);
+
+  /// The featured titles, emitted once per catalogue the moment it answers.
+  Stream<PagedResult<AnimeSummary>> featuredBatches() => _featured.batches();
 
   Future<PagedResult<AnimeSummary>> nextFeatured() =>
       _featured.load(next: true);
@@ -93,6 +99,23 @@ class AnimeRepository {
       );
     }
     return _searchFeed!.load(next: false);
+  }
+
+  /// The same query, streamed: the first catalogue to answer is shown at
+  /// once and the later ones are appended as they arrive.
+  Stream<PagedResult<AnimeSummary>> searchBatches(
+    String query,
+    AnimeFilters filters,
+  ) {
+    final key = '${query.trim()}|${filters.toJson()}';
+    if (key != _searchKey || _searchFeed == null) {
+      _searchKey = key;
+      _searchFeed = _Feed<AnimeSummary>(
+        this,
+        (source, page) => source.search(query, filters, page),
+      );
+    }
+    return _searchFeed!.batches();
   }
 
   Future<PagedResult<AnimeSummary>> nextSearch() {
@@ -282,27 +305,67 @@ class _Feed<T extends Object> {
   bool get hasMore => _hasMoreAny;
 
   Future<PagedResult<T>> load({required bool next}) async {
-    await Future.wait(_repository.sources.map((source) async {
-      final sourceId = source.id;
-      if (next && _hasMore[sourceId] == false) return;
-      final page = next ? (_cursors[sourceId] ?? 0) + 1 : 0;
-      final result = await _repository._attempt(
-        source,
-        () => _fetch(source, page),
-        'feed',
-      );
-      if (result == null) {
-        // A catalogue that failed keeps its previous items, and no further
-        // page is requested from it.
-        _hasMore[sourceId] = false;
-        return;
-      }
-      _cursors[sourceId] = page;
-      _hasMore[sourceId] = result.hasNextPage;
-      _lists[sourceId] = <T>[...?_lists[sourceId], ...result.items];
-    }));
-
+    await Future.wait(
+      _repository.sources.map((source) {
+        final sourceId = source.id;
+        if (next && _hasMore[sourceId] == false) {
+          return Future<void>.value();
+        }
+        final page = next ? (_cursors[sourceId] ?? 0) + 1 : 0;
+        return _run(source, page);
+      }),
+    );
     _hasMoreAny = _hasMore.values.any((value) => value);
+    return _snapshot();
+  }
+
+  /// Reads the first page from every catalogue in parallel and emits the
+  /// merged list each time one of them answers, so a slow or failing
+  /// catalogue never holds back the others.
+  Stream<PagedResult<T>> batches() {
+    final controller = StreamController<PagedResult<T>>();
+    final int total = _repository.sources.length;
+    if (total == 0) {
+      unawaited(controller.close());
+      return controller.stream;
+    }
+    var remaining = total;
+    for (final source in _repository.sources) {
+      unawaited(
+        _run(source, 0).whenComplete(() {
+          remaining--;
+          if (controller.isClosed) return;
+          _hasMoreAny = _hasMore.values.any((value) => value);
+          controller.add(_snapshot());
+          if (remaining == 0) unawaited(controller.close());
+        }),
+      );
+    }
+    return controller.stream;
+  }
+
+  /// One catalogue, one page. Failures only stop that catalogue.
+  Future<void> _run(AnimeSource source, int page) async {
+    final sourceId = source.id;
+    final result = await _repository._attempt(
+      source,
+      () => _fetch(source, page),
+      'feed',
+    );
+    if (result == null) {
+      // A catalogue that failed keeps its previous items, and no further
+      // page is requested from it.
+      _hasMore[sourceId] = false;
+      return;
+    }
+    _cursors[sourceId] = page;
+    _hasMore[sourceId] = result.hasNextPage;
+    _lists[sourceId] = page == 0
+        ? <T>[...result.items]
+        : <T>[...?_lists[sourceId], ...result.items];
+  }
+
+  PagedResult<T> _snapshot() {
     final items = latest && _allDated() ? _sortByDate() : _interleave();
     return PagedResult<T>(items: items, hasNextPage: _hasMoreAny);
   }

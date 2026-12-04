@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
@@ -6,6 +7,7 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/relative_time.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 
 enum AnimeCardVariant { episode, anime }
@@ -21,6 +23,7 @@ class AnimeListCard extends StatefulWidget {
     required this.coverUrl,
     required this.badge,
     this.heroTag,
+    this.releasedAt,
     this.onTap,
     super.key,
   });
@@ -37,6 +40,7 @@ class AnimeListCard extends StatefulWidget {
           rating: episode.rating,
           coverUrl: episode.coverUrl,
           badge: AnimeCardBadge.episode(episode.episodeNumber),
+          releasedAt: episode.releasedAt,
           onTap: onTap,
         );
 
@@ -66,6 +70,9 @@ class AnimeListCard extends StatefulWidget {
   final String coverUrl;
   final AnimeCardBadge badge;
   final String? heroTag;
+
+  /// The episode's release moment, shown as a relative label under its row.
+  final DateTime? releasedAt;
   final VoidCallback? onTap;
 
   @override
@@ -146,6 +153,10 @@ class _AnimeListCardState extends State<AnimeListCard> {
                         Flexible(child: _badge(context)),
                       ],
                     ),
+                    if (widget.releasedAt != null) ...[
+                      const SizedBox(height: AppSpacing.xxs),
+                      _ReleaseTime(releasedAt: widget.releasedAt!),
+                    ],
                   ],
                 ),
               ),
@@ -262,6 +273,43 @@ class AnimeCardBadge {
 
   final int? episode;
   final AnimeStatus? status;
+}
+
+/// The muted clock row under an episode card, refreshed every minute.
+class _ReleaseTime extends ConsumerWidget {
+  const _ReleaseTime({required this.releasedAt});
+
+  final DateTime releasedAt;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final DateTime now =
+        ref.watch(minuteTickProvider).asData?.value ?? DateTime.now();
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(
+          PhosphorIconsRegular.clock,
+          size: 13,
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+        ),
+        const SizedBox(width: AppSpacing.xxs),
+        Flexible(
+          child: Text(
+            relativeReleaseTime(context, l10n, releasedAt, now),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _Pill extends StatelessWidget {

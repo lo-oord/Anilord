@@ -10,6 +10,47 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get timeJustNow => 'Just now';
+
+  @override
+  String timeMinuteAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count min ago',
+      one: '1 min ago',
+      zero: 'Just now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timeHourAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours ago',
+      one: '1 hour ago',
+      zero: 'Just now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timeYesterday => 'Yesterday';
+
+  @override
+  String timeDayAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days ago',
+      one: '1 day ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get appName => 'Anilord';
 
   @override
@@ -910,4 +951,135 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDeleteAllDownloads => 'Delete all downloads';
+
+  @override
+  String get profileTitle => 'Profile';
+
+  @override
+  String get accountInfoSection => 'Account info';
+
+  @override
+  String get accountSettingsSection => 'Account settings';
+
+  @override
+  String get displayNameLabel => 'Display name';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get emailLabel => 'Email address';
+
+  @override
+  String get ageLabel => 'Age';
+
+  @override
+  String get countryLabel => 'Country';
+
+  @override
+  String get appLanguageLabel => 'Preferred language';
+
+  @override
+  String get joinedLabel => 'Joined';
+
+  @override
+  String get notSet => 'Not set';
+
+  @override
+  String ageYears(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count years old',
+      one: '1 year old',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get agePickerTitle => 'Choose your age';
+
+  @override
+  String get countryPickerTitle => 'Choose your country';
+
+  @override
+  String get searchCountry => 'Search countries';
+
+  @override
+  String get saveChanges => 'Save';
+
+  @override
+  String get changePasswordTitle => 'Change password';
+
+  @override
+  String get currentPasswordLabel => 'Current password';
+
+  @override
+  String get newPasswordLabel => 'New password';
+
+  @override
+  String get confirmPasswordLabel => 'Confirm password';
+
+  @override
+  String get passwordUpdated => 'Password changed';
+
+  @override
+  String get linkingTitle => 'Linked accounts';
+
+  @override
+  String get linkedStatus => 'Linked';
+
+  @override
+  String get googleProviderLabel => 'Google';
+
+  @override
+  String get emailProviderLabel => 'Email';
+
+  @override
+  String get linkAction => 'Link';
+
+  @override
+  String get providerLinked => 'Account linked';
+
+  @override
+  String get syncLabel => 'Sync';
+
+  @override
+  String get syncSubtitle =>
+      'Keep your library and progress on all your devices';
+
+  @override
+  String get deleteAccountAction => 'Delete account';
+
+  @override
+  String get deleteAccountTitle => 'Delete your account?';
+
+  @override
+  String get deleteAccountBody =>
+      'Your account and its data on this device will be permanently deleted.';
+
+  @override
+  String get deleteAccountFieldLabel => 'Type the word to confirm';
+
+  @override
+  String get deleteAccountConfirmWord => 'delete';
+
+  @override
+  String get deleteAccountMismatch => 'The word does not match.';
+
+  @override
+  String get accountDeleted => 'Account deleted';
+
+  @override
+  String get chooseFromGallery => 'Choose from gallery';
+
+  @override
+  String get removePhoto => 'Remove photo';
+
+  @override
+  String get photoRemoved => 'Photo removed';
+
+  @override
+  String get guestProfileBody =>
+      'Sign in to keep your library and your anime on all your devices.';
 }

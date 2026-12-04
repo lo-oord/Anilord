@@ -22,12 +22,32 @@ abstract interface class AuthRepository {
   Future<void> sendPasswordReset(String email);
 
   /// Updates the signed-in account's profile. A null [avatarUrl] keeps the
-  /// current photo.
+  /// current photo, [clearAvatar] removes it.
   Future<AppUser> updateProfile({
     required String displayName,
     required String username,
     String? avatarUrl,
+    bool clearAvatar = false,
   });
 
+  /// Saves the optional profile fields edited on the Profile screen.
+  Future<AppUser> updateDetails({
+    int? age,
+    String? countryCode,
+    String? preferredLanguage,
+    bool? syncEnabled,
+  });
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
+  /// Links a second sign-in provider («google» or «email»).
+  Future<AppUser> linkProvider(String provider);
+
   Future<void> signOut();
+
+  /// Deletes the signed-in account and its stored data.
+  Future<void> deleteAccount();
 }

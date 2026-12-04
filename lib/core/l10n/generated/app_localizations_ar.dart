@@ -10,6 +10,57 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get timeJustNow => 'الآن';
+
+  @override
+  String timeMinuteAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'قبل $count دقيقة',
+      many: 'قبل $count دقيقة',
+      few: 'قبل $count دقائق',
+      two: 'قبل دقيقتين',
+      one: 'قبل دقيقة',
+      zero: 'الآن',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timeHourAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'قبل $count ساعة',
+      many: 'قبل $count ساعة',
+      few: 'قبل $count ساعات',
+      two: 'قبل ساعتين',
+      one: 'قبل ساعة',
+      zero: 'الآن',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timeYesterday => 'أمس';
+
+  @override
+  String timeDayAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'قبل $count يوم',
+      many: 'قبل $count يومًا',
+      few: 'قبل $count أيام',
+      two: 'قبل يومين',
+      one: 'قبل يوم',
+      zero: 'اليوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get appName => 'Anilord';
 
   @override
@@ -907,4 +958,138 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsDeleteAllDownloads => 'حذف كل التنزيلات';
+
+  @override
+  String get profileTitle => 'الملف الشخصي';
+
+  @override
+  String get accountInfoSection => 'معلومات الحساب';
+
+  @override
+  String get accountSettingsSection => 'إعدادات الحساب';
+
+  @override
+  String get displayNameLabel => 'الاسم الظاهر';
+
+  @override
+  String get usernameLabel => 'اسم المستخدم';
+
+  @override
+  String get emailLabel => 'البريد الإلكتروني';
+
+  @override
+  String get ageLabel => 'السن';
+
+  @override
+  String get countryLabel => 'الدولة';
+
+  @override
+  String get appLanguageLabel => 'اللغة المفضلة';
+
+  @override
+  String get joinedLabel => 'تاريخ الانضمام';
+
+  @override
+  String get notSet => 'غير محدد';
+
+  @override
+  String ageYears(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count سنة',
+      many: '$count سنة',
+      few: '$count سنوات',
+      two: 'سنتان',
+      one: 'سنة واحدة',
+      zero: 'أقل من سنة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get agePickerTitle => 'اختر السن';
+
+  @override
+  String get countryPickerTitle => 'اختر الدولة';
+
+  @override
+  String get searchCountry => 'ابحث عن دولة';
+
+  @override
+  String get saveChanges => 'حفظ';
+
+  @override
+  String get changePasswordTitle => 'تغيير كلمة المرور';
+
+  @override
+  String get currentPasswordLabel => 'كلمة المرور الحالية';
+
+  @override
+  String get newPasswordLabel => 'كلمة المرور الجديدة';
+
+  @override
+  String get confirmPasswordLabel => 'تأكيد كلمة المرور';
+
+  @override
+  String get passwordUpdated => 'تم تغيير كلمة المرور';
+
+  @override
+  String get linkingTitle => 'الربط';
+
+  @override
+  String get linkedStatus => 'مرتبط';
+
+  @override
+  String get googleProviderLabel => 'جوجل';
+
+  @override
+  String get emailProviderLabel => 'البريد الإلكتروني';
+
+  @override
+  String get linkAction => 'ربط';
+
+  @override
+  String get providerLinked => 'تم ربط الحساب';
+
+  @override
+  String get syncLabel => 'المزامنة';
+
+  @override
+  String get syncSubtitle => 'احتفظ بمكتبتك وتقدّمك على كل أجهزتك';
+
+  @override
+  String get deleteAccountAction => 'حذف الحساب';
+
+  @override
+  String get deleteAccountTitle => 'حذف حسابك؟';
+
+  @override
+  String get deleteAccountBody =>
+      'سيُحذف حسابك وبياناته من هذا الجهاز نهائياً.';
+
+  @override
+  String get deleteAccountFieldLabel => 'اكتب الكلمة للتأكيد';
+
+  @override
+  String get deleteAccountConfirmWord => 'حذف';
+
+  @override
+  String get deleteAccountMismatch => 'الكلمة غير مطابقة.';
+
+  @override
+  String get accountDeleted => 'تم حذف الحساب';
+
+  @override
+  String get chooseFromGallery => 'اختيار من المعرض';
+
+  @override
+  String get removePhoto => 'إزالة الصورة';
+
+  @override
+  String get photoRemoved => 'تمت إزالة الصورة';
+
+  @override
+  String get guestProfileBody =>
+      'سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك.';
 }
