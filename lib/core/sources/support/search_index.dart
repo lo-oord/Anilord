@@ -7,35 +7,42 @@ import 'package:anilord/core/sources/support/json_x.dart';
 
 /// The index name and required attributes for one query family.
 const List<String> seriesAttributes = <String>[
+  'objectID',
   'name',
   'english_title',
-  'anime_id',
-  'objectID',
   'poster',
   'poster_uri',
-  'details',
-  'tags',
   'cover_uri',
+  'story',
+  'tags',
+  'details',
+  'views',
   'rating',
   'doc_ref',
-  'year',
+  'path',
+  'duration',
+  'related_anime_ids',
+  'aniList_poster',
+  'alternative_titles',
+  'type',
+  'dubbed',
+  'mal_id',
 ];
 
 const List<String> latestAttributes = <String>[
-  'show_name',
-  'show_id',
-  'episode_id',
-  'episode_number',
-  'image_url',
-  'show_image_url',
-  'episode_created',
-  'english_title',
-  'name',
   'anime_id',
-  'objectID',
-  'poster',
-  'cover_uri',
-  'duration',
+  'episode_id',
+  'episode_name',
+  'name',
+  'doc_ref',
+  'poster_uri',
+  'poster_url_aniList',
+  'thumb_uri',
+  'tags',
+  'type',
+  'date',
+  'title',
+  'filler',
 ];
 
 /// Reads the catalogue's own credentials from its settings document and
@@ -49,6 +56,11 @@ class SearchIndexClient {
 
   final Dio _dio;
   final FirestoreClient _firestore;
+
+  /// Public read credentials published with the app. They are replaced at
+  /// runtime by the values in the settings document when it is reachable.
+  static const String _bootstrapAppId = 'TVNESH8OZY';
+  static const String _bootstrapKey = '54098ae17637c217f486e6165c8a913c';
 
   Map<String, dynamic>? _settings;
   DateTime? _loadedAt;
@@ -78,9 +90,8 @@ class SearchIndexClient {
     Map<String, dynamic> settings,
     Map<String, Object?> params,
   ) async {
-    final appId = settings.str('app_id');
-    final key = settings.str('api_key');
-    if (appId == null || key == null || key.isEmpty) return null;
+    final appId = settings.str('app_id') ?? _bootstrapAppId;
+    final key = settings.str('api_key') ?? _bootstrapKey;
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         'https://$appId-dsn.algolia.net/1/indexes/$index/query',
@@ -112,7 +123,12 @@ class SearchIndexClient {
     final document = await _firestore.get('Settings', 'constants');
     final value =
         document.obj('search_settings') ?? document.obj('search_settings2');
-    if (value == null) throw const NetworkFailure();
+    if (value == null) {
+      return <String, dynamic>{
+        'app_id': _bootstrapAppId,
+        'api_key': _bootstrapKey,
+      };
+    }
     _settings = value;
     _loadedAt = DateTime.now();
     return value;
@@ -143,44 +159,56 @@ class FirestoreClient {
 
   /// Reads one document, e.g. `Settings/constants`.
   Future<Map<String, dynamic>> get(String collection, String document) async {
+    final path = _path('$collection/$document');
     final response = await _dio.get<Map<String, dynamic>>(
-      '$_base/documents/$collection/$document',
+      '$_base/documents/$path',
       queryParameters: <String, Object?>{'key': _key},
-      options: Options(responseType: ResponseType.json),
+      options: Options(
+        responseType: ResponseType.json,
+        validateStatus: (int? status) => status != null && status < 500,
+      ),
     );
+    if (response.statusCode == 404 || response.statusCode == 403) {
+      return const <String, dynamic>{};
+    }
     return _decodeDocument(response.data) ?? const <String, dynamic>{};
   }
 
-  /// Reads a collection, up to [pageSize] documents.
+  /// Lists a collection, up to [pageSize] documents.
+  ///
+  /// Firestore only allows listing leaf collections, so nested paths (for
+  /// example `anime_list/<title>/episodes`) are read through their own
+  /// documents instead.
   Future<List<Map<String, dynamic>>> query(
     String collection, {
-    int pageSize = 2000,
+    int pageSize = 300,
   }) async {
-    final response = await _dio.post<List<dynamic>>(
-      '$_base/documents:runQuery',
-      queryParameters: <String, Object?>{'key': _key},
-      data: <String, Object?>{
-        'structuredQuery': <String, Object?>{
-          'from': <Object?>[
-            <String, Object?>{'collectionId': collection},
-          ],
-          'limit': pageSize,
-        },
+    final response = await _dio.get<Map<String, dynamic>>(
+      '$_base/documents/${_path(collection)}',
+      queryParameters: <String, Object?>{
+        'key': _key,
+        'pageSize': pageSize,
       },
-      options: Options(responseType: ResponseType.json),
+      options: Options(
+        responseType: ResponseType.json,
+        validateStatus: (int? status) => status != null && status < 500,
+      ),
     );
-    final entries = response.data;
-    if (entries == null) return const [];
-    final documents = <Map<String, dynamic>>[];
-    for (final entry in entries) {
-      if (entry is! Map) continue;
-      final document = entry['document'];
-      if (document is! Map) continue;
-      final decoded = _decodeDocument(document);
-      if (decoded != null) documents.add(decoded);
+    if (response.statusCode == 404 || response.statusCode == 403) {
+      return const <Map<String, dynamic>>[];
     }
-    return documents;
+    final documents = response.data?['documents'];
+    if (documents is! List) return const <Map<String, dynamic>>[];
+    final decoded = <Map<String, dynamic>>[];
+    for (final document in documents) {
+      final value = _decodeDocument(document);
+      if (value != null) decoded.add(value);
+    }
+    return decoded;
   }
+
+  static String _path(String path) =>
+      path.split('/').map(Uri.encodeComponent).join('/');
 
   Map<String, dynamic>? _decodeDocument(Object? document) {
     if (document is! Map) return null;
@@ -204,6 +232,7 @@ class FirestoreClient {
     }
     if (value.containsKey('booleanValue')) return value['booleanValue'];
     if (value.containsKey('timestampValue')) return value['timestampValue'];
+    if (value.containsKey('referenceValue')) return value['referenceValue'];
     if (value.containsKey('nullValue')) return null;
     if (value['arrayValue'] is Map) {
       final values = (value['arrayValue'] as Map)['values'];
