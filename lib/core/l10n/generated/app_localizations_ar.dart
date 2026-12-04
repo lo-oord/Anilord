@@ -754,4 +754,157 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get signOutBody => 'هل تريد تسجيل الخروج من حسابك؟';
+
+  @override
+  String get downloadsTitle => 'التنزيلات';
+
+  @override
+  String get downloadsTabActive => 'قيد التنزيل';
+
+  @override
+  String get downloadsTabCompleted => 'المكتملة';
+
+  @override
+  String get downloadAction => 'تنزيل';
+
+  @override
+  String get downloadAll => 'تنزيل الكل';
+
+  @override
+  String get downloadAllTitle => 'تنزيل كل الحلقات؟';
+
+  @override
+  String downloadAllBody(int count) {
+    return 'ستُنزّل $count حلقة من النطاق المحدد بجودة التنزيل الافتراضية.';
+  }
+
+  @override
+  String get downloadNext => 'الحلقة التالية';
+
+  @override
+  String get downloadNextThree => 'الحلقات الثلاث التالية';
+
+  @override
+  String get downloadNextFive => 'الحلقات الخمس التالية';
+
+  @override
+  String get downloadRemaining => 'كل الحلقات المتبقية';
+
+  @override
+  String get downloadPause => 'إيقاف مؤقت';
+
+  @override
+  String get downloadResume => 'استئناف';
+
+  @override
+  String get downloadCancel => 'إلغاء التنزيل';
+
+  @override
+  String get downloadDelete => 'حذف التنزيل';
+
+  @override
+  String get downloadPlay => 'تشغيل';
+
+  @override
+  String get downloadPausedAll => 'أُوقف كل التنزيلات';
+
+  @override
+  String get downloadsPauseAll => 'إيقاف الكل';
+
+  @override
+  String get downloadsResumeAll => 'استئناف الكل';
+
+  @override
+  String get downloadQueued => 'في الانتظار';
+
+  @override
+  String get downloadPaused => 'متوقف';
+
+  @override
+  String get downloadFailed => 'تعذّر إكمال التنزيل';
+
+  @override
+  String get downloadUnavailable => 'هذا العمل غير متاح للتنزيل حالياً';
+
+  @override
+  String get downloadStorageFull => 'لا توجد مساحة كافية لبدء التنزيل';
+
+  @override
+  String get downloadPausedOffWifi =>
+      'أُوقف التنزيل مؤقتاً حتى تعود إلى شبكة Wi-Fi';
+
+  @override
+  String get downloadStartFailed => 'تعذّر بدء التنزيل';
+
+  @override
+  String get downloadStarted => 'بدأ التنزيل';
+
+  @override
+  String get downloadsEmptyActive => 'لا يوجد تنزيل في هذه اللحظة';
+
+  @override
+  String get downloadsEmptyCompleted => 'لم تنزّل أي حلقة بعد';
+
+  @override
+  String downloadsStorageSummary(String used, String free) {
+    return '$used مستخدمة من التنزيلات • $free متاحة';
+  }
+
+  @override
+  String downloadsGroupCount(int count, String size) {
+    return '$count حلقة • $size';
+  }
+
+  @override
+  String downloadEpisodeLine(int number, String quality) {
+    return 'الحلقة $number • $quality';
+  }
+
+  @override
+  String downloadOfTotal(String done, String total) {
+    return '$done من $total';
+  }
+
+  @override
+  String downloadSpeedLabel(String speed) {
+    return '$speed/ث';
+  }
+
+  @override
+  String get downloadDeleteGroupTitle => 'حذف حلقات هذا العمل؟';
+
+  @override
+  String downloadDeleteGroupBody(int count, String title) {
+    return 'ستُحذف $count حلقة من «$title» من التنزيلات.';
+  }
+
+  @override
+  String get downloadsDeleteAllTitle => 'حذف كل التنزيلات؟';
+
+  @override
+  String get downloadsDeleteAllBody =>
+      'ستُحذف كل الحلقات المنزّلة. تبقى مكتبتك وسجل المشاهدة كما هما.';
+
+  @override
+  String get downloadDeleted => 'حُذف التنزيل';
+
+  @override
+  String get downloadUndo => 'تراجع';
+
+  @override
+  String get downloadRetry => 'إعادة المحاولة';
+
+  @override
+  String get downloadOfflineReady => 'متاح دون اتصال';
+
+  @override
+  String get downloadNotificationChannel => 'التنزيلات';
+
+  @override
+  String downloadCompleteBody(int number) {
+    return 'الحلقة $number جاهزة للمشاهدة دون إنترنت';
+  }
+
+  @override
+  String get settingsDeleteAllDownloads => 'حذف كل التنزيلات';
 }

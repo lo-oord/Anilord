@@ -19,12 +19,14 @@ class NotificationService {
   static const String smallIcon = 'ic_stat_anilord';
   static const String episodesChannelId = 'new_episodes';
   static const String libraryChannelId = 'library_updates';
+  static const String downloadsChannelId = 'downloads';
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
   String _episodesChannelName = '';
   String _libraryChannelName = '';
+  String _downloadsChannelName = '';
   bool _ready = false;
 
   bool get isReady => _ready;
@@ -32,9 +34,11 @@ class NotificationService {
   Future<void> initialize({
     required String episodesChannelName,
     required String libraryChannelName,
+    String downloadsChannelName = '',
   }) async {
     _episodesChannelName = episodesChannelName;
     _libraryChannelName = libraryChannelName;
+    _downloadsChannelName = downloadsChannelName;
 
     await _plugin.initialize(
       settings: const InitializationSettings(
@@ -62,7 +66,87 @@ class NotificationService {
         importance: Importance.high,
       ),
     );
+    await android?.createNotificationChannel(
+      AndroidNotificationChannel(
+        downloadsChannelId,
+        _downloadsChannelName,
+        importance: Importance.low,
+        showBadge: false,
+      ),
+    );
     _ready = true;
+  }
+
+  /// The ongoing progress of one episode.
+  Future<void> showDownloadProgress({
+    required int id,
+    required String title,
+    required String body,
+    required int progress,
+  }) async {
+    if (!_ready) return;
+    try {
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        payload: jsonEncode(<String, String>{'r': '/downloads'}),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            downloadsChannelId,
+            _downloadsChannelName,
+            importance: Importance.low,
+            priority: Priority.low,
+            onlyAlertOnce: true,
+            ongoing: true,
+            autoCancel: false,
+            showProgress: true,
+            maxProgress: 100,
+            progress: progress.clamp(0, 100),
+            color: const Color(0xFFF50417),
+          ),
+        ),
+      );
+    } on Object {
+      // Progress is a convenience; the page stays authoritative.
+    }
+  }
+
+  /// A finished download, or a download that could not finish.
+  Future<void> showDownloadComplete({
+    required int id,
+    required String title,
+    required String body,
+  }) async {
+    if (!_ready) return;
+    try {
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        payload: jsonEncode(<String, String>{'r': '/downloads'}),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            downloadsChannelId,
+            _downloadsChannelName,
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            autoCancel: true,
+            color: const Color(0xFFF50417),
+          ),
+        ),
+      );
+    } on Object {
+      // The completion still shows on the page.
+    }
+  }
+
+  Future<void> cancelDownload(int id) async {
+    try {
+      await _plugin.cancel(id: id);
+    } on Object {
+      // The notification may already be gone.
+    }
   }
 
   /// Asks for the Android 13+ permission. Older devices answer yes.

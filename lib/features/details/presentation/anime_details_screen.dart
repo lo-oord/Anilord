@@ -20,6 +20,7 @@ import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/section_header.dart';
@@ -29,6 +30,8 @@ import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_button.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_sheets.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 
 const int _episodesPerRange = 50;
@@ -197,14 +200,21 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _identity(summary, details),
-                  _actions(summary, details, plan, entry, progresses),
+                  _actions(
+                    summary,
+                    details,
+                    plan,
+                    entry,
+                    progresses,
+                    chronological,
+                  ),
                   if (summary.genres.isNotEmpty) _genres(summary, l10n),
                   if (details.synopsis != null &&
                       details.synopsis!.trim().isNotEmpty)
                     _synopsis(details.synopsis!, l10n),
                   if (_infoRows(details).isNotEmpty)
                     _infoCard(details, l10n),
-                  _episodesHeader(episodes.length, l10n),
+                  _episodesHeader(episodes.length, visible, summary, l10n),
                   if (rangeCount > 1)
                     _ranges(chronological, activeRange, rangeCount, l10n),
                   if (episodes.isEmpty && episodesAsync.isLoading)
@@ -487,6 +497,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     _WatchPlan? plan,
     LibraryEntry? entry,
     List<WatchProgress> progresses,
+    List<Episode> episodes,
   ) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
@@ -561,7 +572,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               glowCount: 2,
               duration: const Duration(seconds: 3),
               repeat: true,
-              animate: true,
+              animate: !prefersReducedMotion(context),
               child: button,
             ),
           ),
@@ -573,6 +584,17 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 : entry.section.activeIcon,
             active: entry != null,
             onPressed: () => showLibrarySheet(context, summary),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          _RoundAction(
+            tooltip: l10n.downloadAction,
+            icon: PhosphorIconsRegular.downloadSimple,
+            onPressed: () => showEpisodeDownloadMenu(
+              context,
+              summary,
+              episodes,
+              plan?.number,
+            ),
           ),
           const SizedBox(width: AppSpacing.xs),
           _RoundAction(
@@ -754,7 +776,12 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     );
   }
 
-  Widget _episodesHeader(int count, AppLocalizations l10n) {
+  Widget _episodesHeader(
+    int count,
+    List<Episode> visible,
+    AnimeSummary summary,
+    AppLocalizations l10n,
+  ) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
 
@@ -783,6 +810,13 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 fontWeight: FontWeight.w600,
               ),
             ),
+          ),
+          IconButton(
+            onPressed: visible.isEmpty
+                ? null
+                : () => showDownloadAllRange(context, summary, visible),
+            tooltip: l10n.downloadAll,
+            icon: const Icon(PhosphorIconsRegular.downloadSimple),
           ),
           IconButton(
             onPressed: () => setState(() => _ascending = !_ascending),
@@ -984,6 +1018,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 ],
               ),
             ),
+            const SizedBox(width: AppSpacing.xxs),
+            DownloadButton(anime: summary, episode: episode),
           ],
         ),
       ),

@@ -363,5 +363,121 @@
   "profilePhoto": "الصورة الشخصية",
   "signOutAction": "تسجيل الخروج",
   "signOutTitle": "تسجيل الخروج",
-  "signOutBody": "هل تريد تسجيل الخروج من حسابك؟"
+  "signOutBody": "هل تريد تسجيل الخروج من حسابك؟",
+  "downloadsTitle": "التنزيلات",
+  "downloadsTabActive": "قيد التنزيل",
+  "downloadsTabCompleted": "المكتملة",
+  "downloadAction": "تنزيل",
+  "downloadAll": "تنزيل الكل",
+  "downloadAllTitle": "تنزيل كل الحلقات؟",
+  "downloadAllBody": "ستُنزّل {count} حلقة من النطاق المحدد بجودة التنزيل الافتراضية.",
+  "@downloadAllBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadNext": "الحلقة التالية",
+  "downloadNextThree": "الحلقات الثلاث التالية",
+  "downloadNextFive": "الحلقات الخمس التالية",
+  "downloadRemaining": "كل الحلقات المتبقية",
+  "downloadPause": "إيقاف مؤقت",
+  "downloadResume": "استئناف",
+  "downloadCancel": "إلغاء التنزيل",
+  "downloadDelete": "حذف التنزيل",
+  "downloadPlay": "تشغيل",
+  "downloadPausedAll": "أُوقف كل التنزيلات",
+  "downloadsPauseAll": "إيقاف الكل",
+  "downloadsResumeAll": "استئناف الكل",
+  "downloadQueued": "في الانتظار",
+  "downloadPaused": "متوقف",
+  "downloadFailed": "تعذّر إكمال التنزيل",
+  "downloadUnavailable": "هذا العمل غير متاح للتنزيل حالياً",
+  "downloadStorageFull": "لا توجد مساحة كافية لبدء التنزيل",
+  "downloadPausedOffWifi": "أُوقف التنزيل مؤقتاً حتى تعود إلى شبكة Wi-Fi",
+  "downloadStartFailed": "تعذّر بدء التنزيل",
+  "downloadStarted": "بدأ التنزيل",
+  "downloadsEmptyActive": "لا يوجد تنزيل في هذه اللحظة",
+  "downloadsEmptyCompleted": "لم تنزّل أي حلقة بعد",
+  "downloadsStorageSummary": "{used} مستخدمة من التنزيلات • {free} متاحة",
+  "@downloadsStorageSummary": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsGroupCount": "{count} حلقة • {size}",
+  "@downloadsGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadEpisodeLine": "الحلقة {number} • {quality}",
+  "@downloadEpisodeLine": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "quality": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadOfTotal": "{done} من {total}",
+  "@downloadOfTotal": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadSpeedLabel": "{speed}/ث",
+  "@downloadSpeedLabel": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadDeleteGroupTitle": "حذف حلقات هذا العمل؟",
+  "downloadDeleteGroupBody": "ستُحذف {count} حلقة من «{title}» من التنزيلات.",
+  "@downloadDeleteGroupBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsDeleteAllTitle": "حذف كل التنزيلات؟",
+  "downloadsDeleteAllBody": "ستُحذف كل الحلقات المنزّلة. تبقى مكتبتك وسجل المشاهدة كما هما.",
+  "downloadDeleted": "حُذف التنزيل",
+  "downloadUndo": "تراجع",
+  "downloadRetry": "إعادة المحاولة",
+  "downloadOfflineReady": "متاح دون اتصال",
+  "downloadNotificationChannel": "التنزيلات",
+  "downloadCompleteBody": "الحلقة {number} جاهزة للمشاهدة دون إنترنت",
+  "@downloadCompleteBody": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDeleteAllDownloads": "حذف كل التنزيلات"
 }

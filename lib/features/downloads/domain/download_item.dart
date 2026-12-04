@@ -1,0 +1,179 @@
+import 'package:flutter/foundation.dart';
+
+import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/episode.dart';
+
+/// Where an episode download stands.
+enum DownloadStatus { queued, downloading, paused, completed, failed }
+
+extension DownloadStatusX on DownloadStatus {
+  bool get isActive =>
+      this == DownloadStatus.queued || this == DownloadStatus.downloading;
+
+  bool get isFinished =>
+      this == DownloadStatus.completed || this == DownloadStatus.failed;
+}
+
+/// One downloaded (or downloading) episode, persisted across restarts.
+@immutable
+class DownloadItem {
+  const DownloadItem({
+    required this.id,
+    required this.anime,
+    required this.episodeRef,
+    required this.episodeNumber,
+    required this.episodeTitle,
+    required this.quality,
+    required this.status,
+    this.progress = 0,
+    this.downloadedBytes = 0,
+    this.totalBytes = 0,
+    this.speed = 0,
+    this.localPath,
+    this.createdAt,
+    this.failure,
+  });
+
+  /// A stable, neutral handle for the files of this episode.
+  final String id;
+  final AnimeSummary anime;
+  final EpisodeRef episodeRef;
+  final int episodeNumber;
+  final String? episodeTitle;
+
+  /// The resolution actually downloaded, e.g. `720p`.
+  final String quality;
+  final DownloadStatus status;
+
+  /// `0..1` for the interface.
+  final double progress;
+  final int downloadedBytes;
+  final int totalBytes;
+
+  /// Bytes per second while downloading.
+  final int speed;
+
+  /// The local file (MP4) or playlist (m3u8) once completed.
+  final String? localPath;
+  final DateTime? createdAt;
+
+  /// A neutral failure label, never a technical message.
+  final String? failure;
+
+  bool get isCompleted => status == DownloadStatus.completed;
+
+  DownloadItem copyWith({
+    String? quality,
+    DownloadStatus? status,
+    double? progress,
+    int? downloadedBytes,
+    int? totalBytes,
+    int? speed,
+    String? localPath,
+    DateTime? createdAt,
+    String? failure,
+    bool clearFailure = false,
+  }) {
+    return DownloadItem(
+      id: id,
+      anime: anime,
+      episodeRef: episodeRef,
+      episodeNumber: episodeNumber,
+      episodeTitle: episodeTitle,
+      quality: quality ?? this.quality,
+      status: status ?? this.status,
+      progress: progress ?? this.progress,
+      downloadedBytes: downloadedBytes ?? this.downloadedBytes,
+      totalBytes: totalBytes ?? this.totalBytes,
+      speed: speed ?? this.speed,
+      localPath: localPath ?? this.localPath,
+      createdAt: createdAt ?? this.createdAt,
+      failure: clearFailure ? null : (failure ?? this.failure),
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'anime': anime.toJson(),
+    'episodeRef': episodeRef.toJson(),
+    'episodeNumber': episodeNumber,
+    'episodeTitle': episodeTitle,
+    'quality': quality,
+    'status': status.name,
+    'progress': progress,
+    'downloadedBytes': downloadedBytes,
+    'totalBytes': totalBytes,
+    'localPath': localPath,
+    'createdAt': createdAt?.toIso8601String(),
+    'failure': failure,
+  };
+
+  static DownloadItem fromJson(Map<String, Object?> json) {
+    final Object? rawEpisode = json['episodeRef'];
+    final EpisodeRef episodeRef = rawEpisode is Map
+        ? EpisodeRef.fromJson(rawEpisode.cast<String, Object?>())
+        : const EpisodeRef(sourceId: '', animeKey: '', key: '');
+    final Object? rawAnime = json['anime'];
+    return DownloadItem(
+      id: json['id'] as String? ?? downloadIdFor(episodeRef),
+      anime: rawAnime is Map
+          ? AnimeSummary.fromJson(rawAnime.cast<String, Object?>())
+          : AnimeSummary(
+              ref: episodeRef.anime,
+              title: '',
+              coverUrl: '',
+              bannerUrl: null,
+            ),
+      episodeRef: episodeRef,
+      episodeNumber: (json['episodeNumber'] as num?)?.toInt() ?? 0,
+      episodeTitle: json['episodeTitle'] as String?,
+      quality: json['quality'] as String? ?? '',
+      status: DownloadStatus.values.firstWhere(
+        (DownloadStatus value) => value.name == json['status'],
+        orElse: () => DownloadStatus.paused,
+      ),
+      progress: (json['progress'] as num?)?.toDouble() ?? 0,
+      downloadedBytes: (json['downloadedBytes'] as num?)?.toInt() ?? 0,
+      totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
+      localPath: json['localPath'] as String?,
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
+      failure: json['failure'] as String?,
+    );
+  }
+}
+
+/// A neutral, stable folder name for an episode. Nothing about the network
+/// origin survives into the file system.
+String downloadIdFor(EpisodeRef ref) {
+  int hash = 0x811c9dc5;
+  for (final int unit in ref.opaque.codeUnits) {
+    hash ^= unit;
+    hash = (hash * 0x01000193) & 0xFFFFFFFF;
+  }
+  return 'ep_${hash.toRadixString(16).padLeft(8, '0')}';
+}
+
+/// Builds the persisted entry before the first byte is requested.
+DownloadItem newDownloadItem({
+  required AnimeSummary anime,
+  required Episode episode,
+  required String quality,
+}) {
+  return DownloadItem(
+    id: downloadIdFor(episode.ref),
+    anime: anime,
+    episodeRef: episode.ref,
+    episodeNumber: episode.number,
+    episodeTitle: episode.title,
+    quality: quality,
+    status: DownloadStatus.queued,
+    createdAt: DateTime.now(),
+  );
+}
+
+/// The key an item is stored under.
+String downloadKey(DownloadItem item) => item.id;
+
+/// A neutral reference used by the interface for grouping.
+AnimeRef downloadAnime(DownloadItem item) => item.episodeRef.anime;

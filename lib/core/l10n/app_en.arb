@@ -300,5 +300,121 @@
   "profilePhoto": "Profile photo",
   "signOutAction": "Sign out",
   "signOutTitle": "Sign out",
-  "signOutBody": "Do you want to sign out of your account?"
+  "signOutBody": "Do you want to sign out of your account?",
+  "downloadsTitle": "Downloads",
+  "downloadsTabActive": "Downloading",
+  "downloadsTabCompleted": "Completed",
+  "downloadAction": "Download",
+  "downloadAll": "Download all",
+  "downloadAllTitle": "Download every episode?",
+  "downloadAllBody": "{count} episodes from the selected range will be downloaded at the default quality.",
+  "@downloadAllBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadNext": "Next episode",
+  "downloadNextThree": "Next three episodes",
+  "downloadNextFive": "Next five episodes",
+  "downloadRemaining": "All remaining episodes",
+  "downloadPause": "Pause",
+  "downloadResume": "Resume",
+  "downloadCancel": "Cancel download",
+  "downloadDelete": "Delete download",
+  "downloadPlay": "Play",
+  "downloadPausedAll": "Every download was paused",
+  "downloadsPauseAll": "Pause all",
+  "downloadsResumeAll": "Resume all",
+  "downloadQueued": "Queued",
+  "downloadPaused": "Paused",
+  "downloadFailed": "The download could not finish",
+  "downloadUnavailable": "This title cannot be downloaded right now",
+  "downloadStorageFull": "There is not enough space to start the download",
+  "downloadPausedOffWifi": "Downloads paused until Wi-Fi returns",
+  "downloadStartFailed": "The download could not start",
+  "downloadStarted": "Download started",
+  "downloadsEmptyActive": "Nothing is downloading right now",
+  "downloadsEmptyCompleted": "No episode has been downloaded yet",
+  "downloadsStorageSummary": "{used} used by downloads • {free} free",
+  "@downloadsStorageSummary": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsGroupCount": "{count} episodes • {size}",
+  "@downloadsGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadEpisodeLine": "Episode {number} • {quality}",
+  "@downloadEpisodeLine": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "quality": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadOfTotal": "{done} of {total}",
+  "@downloadOfTotal": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadSpeedLabel": "{speed}/s",
+  "@downloadSpeedLabel": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadDeleteGroupTitle": "Delete these episodes?",
+  "downloadDeleteGroupBody": "{count} episodes of “{title}” will be removed from downloads.",
+  "@downloadDeleteGroupBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsDeleteAllTitle": "Delete every download?",
+  "downloadsDeleteAllBody": "All downloaded episodes will be removed. Your library and watch history stay as they are.",
+  "downloadDeleted": "Download deleted",
+  "downloadUndo": "Undo",
+  "downloadRetry": "Try again",
+  "downloadOfflineReady": "Available offline",
+  "downloadNotificationChannel": "Downloads",
+  "downloadCompleteBody": "Episode {number} is ready to watch offline",
+  "@downloadCompleteBody": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDeleteAllDownloads": "Delete all downloads"
 }

@@ -20,6 +20,9 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/features/downloads/data/download_providers.dart';
+import 'package:anilord/features/downloads/data/download_service.dart';
+import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
@@ -197,6 +200,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _interruptions?.cancel();
     _noisy?.cancel();
     _saveProgress();
+    unawaited(_deleteAfterWatch());
     _player.dispose();
     WakelockPlus.disable();
     _brightnessApi.resetApplicationScreenBrightness();
@@ -205,6 +209,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     ]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
+  }
+
+  /// Deletes the local copy once the episode was watched to its end, when
+  /// the user asked for that in the download settings.
+  Future<void> _deleteAfterWatch() async {
+    if (_duration <= Duration.zero) return;
+    if (_position.inMilliseconds / _duration.inMilliseconds < 0.9) return;
+    final EpisodeRef episode = _episodeRef;
+    try {
+      final DownloadService service = await ref.read(
+        downloadServiceProvider.future,
+      );
+      await service.onEpisodeWatched(episode);
+    } on Object {
+      // The download stays available for the next viewing.
+    }
   }
 
   void _listen() {
@@ -280,6 +300,31 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _loading = true;
       _error = null;
     });
+
+    // A finished download always plays first, with no network at all.
+    try {
+      final DownloadItem? offline = await ref.read(
+        downloadedEpisodeProvider(_episodeRef).future,
+      );
+      final String? path = offline?.localPath;
+      if (path != null) {
+        setState(() {
+          _servers = const <VideoServer>[];
+          _candidates = const <_Candidate>[];
+          _loading = false;
+          _error = null;
+        });
+        await _player.open(Media(path), play: true);
+        await _player.setRate(_speed);
+        if (keep != null && keep > const Duration(seconds: 2)) {
+          await _player.seek(keep);
+        }
+        _armStall();
+        return;
+      }
+    } on Object {
+      // Without a local file the player streams as usual.
+    }
 
     try {
       final List<VideoServer> servers =

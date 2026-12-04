@@ -10,6 +10,7 @@ import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
+import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/notifications/data/library_alert_index.dart';
@@ -27,7 +28,11 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   void initState() {
     super.initState();
     notificationIntent.addListener(_openNotification);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openNotification());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openNotification();
+      // Warms the downloader so interrupted episodes resume on start-up.
+      ref.read(downloadServiceProvider);
+    });
   }
 
   @override

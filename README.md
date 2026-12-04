@@ -1,2 +1,113 @@
 # Anilord
-تطبيق لمشاهدة الانمي باللغة العربية 
+
+تطبيق لمشاهدة الأنمي باللغة العربية.
+
+A Flutter client (Android) with a source-agnostic catalogue engine, a full
+offline downloader and a custom video player.
+
+## Requirements
+
+- Flutter 3.50.1 (stable) with Dart 3.11
+- Android SDK 36, JDK 17
+- No backend, no Firebase project required to run
+
+## Setup
+
+```bash
+flutter pub get
+flutter gen-l10n     # lib/core/l10n/*.arb -> generated localizations
+flutter analyze
+flutter run          # debug on a connected device
+```
+
+Localizations are generated, so run `gen-l10n` after editing any `.arb` file.
+Never hand-edit `lib/core/l10n/generated/`.
+
+## Build
+
+```bash
+flutter build apk --release                        # universal
+flutter build apk --release --split-per-abi \
+  --target-platform android-arm,android-arm64      # per-ABI
+```
+
+Release builds run R8 with resource shrinking; keep rules live in
+`android/app/proguard-rules.pro`. Release signing reads `android/key.properties`
+(falling back to debug signing when the file is absent).
+
+## CI
+
+`.github/workflows/build.yml` runs on every push to `main`, on `v*` tags and on
+manual dispatch: it resolves dependencies, regenerates localizations, runs
+`flutter analyze`, builds the arm64-v8a, armeabi-v7a and universal release
+APKs, and uploads each as a workflow artifact.
+
+Signing secrets (repository → Settings → Secrets and variables → Actions):
+
+| Secret | Purpose |
+| --- | --- |
+| `KEYSTORE_BASE64` | base64 of the upload keystore (`base64 -w0 upload-keystore.jks`) |
+| `KEYSTORE_PASSWORD` | keystore password |
+| `KEY_ALIAS` | key alias |
+| `KEY_PASSWORD` | key password |
+
+Without `KEYSTORE_BASE64` the workflow still builds, signed with the debug key.
+
+## Releasing
+
+The version lives in `pubspec.yaml` (`version: 1.0.0+1`). After bumping it,
+commit, then:
+
+```bash
+git tag v1.0.0
+git push origin main --tags
+```
+
+A `v*` tag build also creates (or replaces) a GitHub release named after the
+tag with the three APKs attached.
+
+## Structure
+
+```
+lib/
+  app.dart                 app shell, router host, theme wiring
+  main.dart                startup, notifications, error guards
+  core/
+    l10n/                  ARB sources + generated localizations
+    router/                go_router configuration
+    sources/               catalogue engine (repository, extractors, models)
+    theme/                 colours, typography, tokens, motion
+    widgets/               shared UI (nav bar, cards, feedback states)
+  features/
+    splash/ auth/ latest/ explore/ details/ library/
+    player/                custom player, gestures, progress, offline-first
+    downloads/             downloader, HLS rewriter, storage, screens
+    settings/              preferences, storage, about
+    notifications/         channels, scheduler, worker
+android/                   Gradle, manifest, R8 keep rules
+```
+
+Features are layered `domain/ → data/ → presentation/`. State is held in
+Riverpod providers; persistence uses `shared_preferences` and `hive_ce` boxes.
+
+## Downloads
+
+`DownloadService` (Riverpod) is the only entry point. It picks the preferred
+quality, walks servers until one works, and downloads either a plain MP4
+(resumable through the `Range` header) or an HLS stream: the master playlist is
+resolved to one variant, segments and AES-128 keys are fetched in parallel with
+a shared rate limiter, and a local playlist pointing at the local files is
+written so playback never needs the network. Preferences (quality, fallback,
+Wi-Fi only, speed cap, concurrency 1–3, delete after watching) are applied live.
+Files are stored under the app's private storage with opaque names.
+
+## Swapping the auth layer for Firebase
+
+`lib/features/auth/` exposes the current session through providers; the rest of
+the app never talks to an auth SDK directly. To move to Firebase:
+
+1. Add `firebase_core`, `firebase_auth` and the Google provider package.
+2. Run `flutterfire configure` and add the generated options file.
+3. Reimplement `AuthRepository` (sign-in, sign-out, current session stream) and
+   register it in `lib/features/auth/data/auth_providers.dart`.
+4. Keep `AuthSession`/`AuthUser` models intact so screens need no changes.

@@ -1,0 +1,126 @@
+import 'dart:io';
+
+import 'package:disk_space_plus/disk_space_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/l10n/locale_controller.dart';
+import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/features/downloads/data/download_service.dart';
+import 'package:anilord/features/downloads/data/download_store.dart';
+import 'package:anilord/features/downloads/domain/download_item.dart';
+import 'package:anilord/features/downloads/domain/download_preferences.dart';
+
+const String _downloadsBoxName = 'downloads';
+const String _downloadsFolder = 'media';
+
+/// Opens the downloads box and prepares its folder. Called once while the
+/// splash finishes; a storage failure leaves the rest of the app untouched.
+Future<void> openDownloadStorage() async {
+  try {
+    if (!Hive.isBoxOpen(_downloadsBoxName)) {
+      await Hive.openBox<dynamic>(_downloadsBoxName);
+    }
+    final Directory root = await downloadsRoot();
+    if (!await root.exists()) await root.create(recursive: true);
+  } on Object {
+    // The downloads page reports its own empty state.
+  }
+}
+
+/// The app-specific folder the episodes live in; no permission is needed.
+Future<Directory> downloadsRoot() async {
+  Directory? base;
+  try {
+    base = await getExternalStorageDirectory();
+  } on Object {
+    base = null;
+  }
+  base ??= await getApplicationSupportDirectory();
+  return Directory('${base.path}/$_downloadsFolder');
+}
+
+/// The store is created once the folder is known, keeping the folder lookup
+/// off the synchronous provider path.
+final downloadStoreFutureProvider = FutureProvider<DownloadStore>((ref) async {
+  final Directory root = await downloadsRoot();
+  if (!await root.exists()) await root.create(recursive: true);
+  if (!Hive.isBoxOpen(_downloadsBoxName)) {
+    await Hive.openBox<dynamic>(_downloadsBoxName);
+  }
+  final DownloadStore store = DownloadStore(
+    Hive.box<dynamic>(_downloadsBoxName),
+    root,
+  );
+  ref.onDispose(store.dispose);
+  return store;
+});
+
+final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
+  final DownloadStore store = await ref.watch(downloadStoreFutureProvider.future);
+  final DownloadService service = HttpDownloadService(
+    store: store,
+    repository: ref.watch(animeRepositoryProvider),
+    readPreferences: () => ref.read(downloadPreferencesProvider),
+    localize: () => lookupAppLocalizations(ref.read(localeControllerProvider)),
+  );
+  await service.begin();
+  ref.listen<DownloadPreferences>(downloadPreferencesProvider, (
+    DownloadPreferences? previous,
+    DownloadPreferences next,
+  ) {
+    service.applyPreferences(next);
+  });
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// Every download, live.
+final downloadItemsProvider = StreamProvider<List<DownloadItem>>((ref) async* {
+  final DownloadService service = await ref.watch(
+    downloadServiceProvider.future,
+  );
+  yield* service.watch();
+});
+
+/// Downloads that are queued or running, for the small badges.
+final activeDownloadCountProvider = Provider<int>((ref) {
+  final List<DownloadItem> items =
+      ref.watch(downloadItemsProvider).asData?.value ?? const <DownloadItem>[];
+  return items
+      .where((DownloadItem item) => item.status.isActive)
+      .length;
+});
+
+/// The bytes the downloads occupy, refreshed whenever the list changes.
+final downloadBytesProvider = FutureProvider<int>((ref) async {
+  ref.watch(downloadItemsProvider);
+  final DownloadService service = await ref.watch(
+    downloadServiceProvider.future,
+  );
+  return service.usedBytes();
+});
+
+/// The free space left on the device, in bytes.
+final downloadsFreeSpaceProvider = FutureProvider<int>((ref) async {
+  try {
+    final double? free = await DiskSpacePlus().getFreeDiskSpace;
+    return ((free ?? 0) * 1024 * 1024).round();
+  } on Object {
+    return 0;
+  }
+});
+
+/// The completed download of one episode, read before streaming.
+final downloadedEpisodeProvider =
+    FutureProvider.family<DownloadItem?, EpisodeRef>((ref, episode) async {
+      final DownloadService service = await ref.watch(
+        downloadServiceProvider.future,
+      );
+      return service.completedFor(episode);
+    });
+
+

@@ -12,6 +12,7 @@ import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
 import 'package:anilord/features/auth/presentation/register_screen.dart';
 import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
 import 'package:anilord/features/details/presentation/anime_details_screen.dart';
+import 'package:anilord/features/downloads/presentation/downloads_screen.dart';
 import 'package:anilord/features/explore/presentation/explore_screen.dart';
 import 'package:anilord/features/latest/presentation/latest_screen.dart';
 import 'package:anilord/features/library/presentation/library_screen.dart';
@@ -100,6 +101,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           state,
           AnimeDetailsScreen(opaque: state.pathParameters['ref']),
         ),
+      ),
+      GoRoute(
+        path: '/downloads',
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const DownloadsScreen()),
       ),
       GoRoute(
         path: '/watch/:episode',

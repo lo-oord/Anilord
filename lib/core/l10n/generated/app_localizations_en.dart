@@ -757,4 +757,157 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signOutBody => 'Do you want to sign out of your account?';
+
+  @override
+  String get downloadsTitle => 'Downloads';
+
+  @override
+  String get downloadsTabActive => 'Downloading';
+
+  @override
+  String get downloadsTabCompleted => 'Completed';
+
+  @override
+  String get downloadAction => 'Download';
+
+  @override
+  String get downloadAll => 'Download all';
+
+  @override
+  String get downloadAllTitle => 'Download every episode?';
+
+  @override
+  String downloadAllBody(int count) {
+    return '$count episodes from the selected range will be downloaded at the default quality.';
+  }
+
+  @override
+  String get downloadNext => 'Next episode';
+
+  @override
+  String get downloadNextThree => 'Next three episodes';
+
+  @override
+  String get downloadNextFive => 'Next five episodes';
+
+  @override
+  String get downloadRemaining => 'All remaining episodes';
+
+  @override
+  String get downloadPause => 'Pause';
+
+  @override
+  String get downloadResume => 'Resume';
+
+  @override
+  String get downloadCancel => 'Cancel download';
+
+  @override
+  String get downloadDelete => 'Delete download';
+
+  @override
+  String get downloadPlay => 'Play';
+
+  @override
+  String get downloadPausedAll => 'Every download was paused';
+
+  @override
+  String get downloadsPauseAll => 'Pause all';
+
+  @override
+  String get downloadsResumeAll => 'Resume all';
+
+  @override
+  String get downloadQueued => 'Queued';
+
+  @override
+  String get downloadPaused => 'Paused';
+
+  @override
+  String get downloadFailed => 'The download could not finish';
+
+  @override
+  String get downloadUnavailable => 'This title cannot be downloaded right now';
+
+  @override
+  String get downloadStorageFull =>
+      'There is not enough space to start the download';
+
+  @override
+  String get downloadPausedOffWifi => 'Downloads paused until Wi-Fi returns';
+
+  @override
+  String get downloadStartFailed => 'The download could not start';
+
+  @override
+  String get downloadStarted => 'Download started';
+
+  @override
+  String get downloadsEmptyActive => 'Nothing is downloading right now';
+
+  @override
+  String get downloadsEmptyCompleted => 'No episode has been downloaded yet';
+
+  @override
+  String downloadsStorageSummary(String used, String free) {
+    return '$used used by downloads • $free free';
+  }
+
+  @override
+  String downloadsGroupCount(int count, String size) {
+    return '$count episodes • $size';
+  }
+
+  @override
+  String downloadEpisodeLine(int number, String quality) {
+    return 'Episode $number • $quality';
+  }
+
+  @override
+  String downloadOfTotal(String done, String total) {
+    return '$done of $total';
+  }
+
+  @override
+  String downloadSpeedLabel(String speed) {
+    return '$speed/s';
+  }
+
+  @override
+  String get downloadDeleteGroupTitle => 'Delete these episodes?';
+
+  @override
+  String downloadDeleteGroupBody(int count, String title) {
+    return '$count episodes of “$title” will be removed from downloads.';
+  }
+
+  @override
+  String get downloadsDeleteAllTitle => 'Delete every download?';
+
+  @override
+  String get downloadsDeleteAllBody =>
+      'All downloaded episodes will be removed. Your library and watch history stay as they are.';
+
+  @override
+  String get downloadDeleted => 'Download deleted';
+
+  @override
+  String get downloadUndo => 'Undo';
+
+  @override
+  String get downloadRetry => 'Try again';
+
+  @override
+  String get downloadOfflineReady => 'Available offline';
+
+  @override
+  String get downloadNotificationChannel => 'Downloads';
+
+  @override
+  String downloadCompleteBody(int number) {
+    return 'Episode $number is ready to watch offline';
+  }
+
+  @override
+  String get settingsDeleteAllDownloads => 'Delete all downloads';
 }

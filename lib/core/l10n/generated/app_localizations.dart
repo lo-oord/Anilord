@@ -1483,6 +1483,276 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'هل تريد تسجيل الخروج من حسابك؟'**
   String get signOutBody;
+
+  /// No description provided for @downloadsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'التنزيلات'**
+  String get downloadsTitle;
+
+  /// No description provided for @downloadsTabActive.
+  ///
+  /// In ar, this message translates to:
+  /// **'قيد التنزيل'**
+  String get downloadsTabActive;
+
+  /// No description provided for @downloadsTabCompleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'المكتملة'**
+  String get downloadsTabCompleted;
+
+  /// No description provided for @downloadAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنزيل'**
+  String get downloadAction;
+
+  /// No description provided for @downloadAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنزيل الكل'**
+  String get downloadAll;
+
+  /// No description provided for @downloadAllTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنزيل كل الحلقات؟'**
+  String get downloadAllTitle;
+
+  /// No description provided for @downloadAllBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستُنزّل {count} حلقة من النطاق المحدد بجودة التنزيل الافتراضية.'**
+  String downloadAllBody(int count);
+
+  /// No description provided for @downloadNext.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة التالية'**
+  String get downloadNext;
+
+  /// No description provided for @downloadNextThree.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقات الثلاث التالية'**
+  String get downloadNextThree;
+
+  /// No description provided for @downloadNextFive.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقات الخمس التالية'**
+  String get downloadNextFive;
+
+  /// No description provided for @downloadRemaining.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل الحلقات المتبقية'**
+  String get downloadRemaining;
+
+  /// No description provided for @downloadPause.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف مؤقت'**
+  String get downloadPause;
+
+  /// No description provided for @downloadResume.
+  ///
+  /// In ar, this message translates to:
+  /// **'استئناف'**
+  String get downloadResume;
+
+  /// No description provided for @downloadCancel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء التنزيل'**
+  String get downloadCancel;
+
+  /// No description provided for @downloadDelete.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف التنزيل'**
+  String get downloadDelete;
+
+  /// No description provided for @downloadPlay.
+  ///
+  /// In ar, this message translates to:
+  /// **'تشغيل'**
+  String get downloadPlay;
+
+  /// No description provided for @downloadPausedAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُوقف كل التنزيلات'**
+  String get downloadPausedAll;
+
+  /// No description provided for @downloadsPauseAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف الكل'**
+  String get downloadsPauseAll;
+
+  /// No description provided for @downloadsResumeAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'استئناف الكل'**
+  String get downloadsResumeAll;
+
+  /// No description provided for @downloadQueued.
+  ///
+  /// In ar, this message translates to:
+  /// **'في الانتظار'**
+  String get downloadQueued;
+
+  /// No description provided for @downloadPaused.
+  ///
+  /// In ar, this message translates to:
+  /// **'متوقف'**
+  String get downloadPaused;
+
+  /// No description provided for @downloadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إكمال التنزيل'**
+  String get downloadFailed;
+
+  /// No description provided for @downloadUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا العمل غير متاح للتنزيل حالياً'**
+  String get downloadUnavailable;
+
+  /// No description provided for @downloadStorageFull.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد مساحة كافية لبدء التنزيل'**
+  String get downloadStorageFull;
+
+  /// No description provided for @downloadPausedOffWifi.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُوقف التنزيل مؤقتاً حتى تعود إلى شبكة Wi-Fi'**
+  String get downloadPausedOffWifi;
+
+  /// No description provided for @downloadStartFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر بدء التنزيل'**
+  String get downloadStartFailed;
+
+  /// No description provided for @downloadStarted.
+  ///
+  /// In ar, this message translates to:
+  /// **'بدأ التنزيل'**
+  String get downloadStarted;
+
+  /// No description provided for @downloadsEmptyActive.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد تنزيل في هذه اللحظة'**
+  String get downloadsEmptyActive;
+
+  /// No description provided for @downloadsEmptyCompleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تنزّل أي حلقة بعد'**
+  String get downloadsEmptyCompleted;
+
+  /// No description provided for @downloadsStorageSummary.
+  ///
+  /// In ar, this message translates to:
+  /// **'{used} مستخدمة من التنزيلات • {free} متاحة'**
+  String downloadsStorageSummary(String used, String free);
+
+  /// No description provided for @downloadsGroupCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} حلقة • {size}'**
+  String downloadsGroupCount(int count, String size);
+
+  /// No description provided for @downloadEpisodeLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة {number} • {quality}'**
+  String downloadEpisodeLine(int number, String quality);
+
+  /// No description provided for @downloadOfTotal.
+  ///
+  /// In ar, this message translates to:
+  /// **'{done} من {total}'**
+  String downloadOfTotal(String done, String total);
+
+  /// No description provided for @downloadSpeedLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'{speed}/ث'**
+  String downloadSpeedLabel(String speed);
+
+  /// No description provided for @downloadDeleteGroupTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف حلقات هذا العمل؟'**
+  String get downloadDeleteGroupTitle;
+
+  /// No description provided for @downloadDeleteGroupBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستُحذف {count} حلقة من «{title}» من التنزيلات.'**
+  String downloadDeleteGroupBody(int count, String title);
+
+  /// No description provided for @downloadsDeleteAllTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف كل التنزيلات؟'**
+  String get downloadsDeleteAllTitle;
+
+  /// No description provided for @downloadsDeleteAllBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستُحذف كل الحلقات المنزّلة. تبقى مكتبتك وسجل المشاهدة كما هما.'**
+  String get downloadsDeleteAllBody;
+
+  /// No description provided for @downloadDeleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُذف التنزيل'**
+  String get downloadDeleted;
+
+  /// No description provided for @downloadUndo.
+  ///
+  /// In ar, this message translates to:
+  /// **'تراجع'**
+  String get downloadUndo;
+
+  /// No description provided for @downloadRetry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get downloadRetry;
+
+  /// No description provided for @downloadOfflineReady.
+  ///
+  /// In ar, this message translates to:
+  /// **'متاح دون اتصال'**
+  String get downloadOfflineReady;
+
+  /// No description provided for @downloadNotificationChannel.
+  ///
+  /// In ar, this message translates to:
+  /// **'التنزيلات'**
+  String get downloadNotificationChannel;
+
+  /// No description provided for @downloadCompleteBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة {number} جاهزة للمشاهدة دون إنترنت'**
+  String downloadCompleteBody(int number);
+
+  /// No description provided for @settingsDeleteAllDownloads.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف كل التنزيلات'**
+  String get settingsDeleteAllDownloads;
 }
 
 class _AppLocalizationsDelegate

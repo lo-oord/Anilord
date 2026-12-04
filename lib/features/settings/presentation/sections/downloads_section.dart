@@ -4,6 +4,8 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/features/downloads/data/download_providers.dart';
+import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
 import 'package:anilord/features/settings/data/cache_manager.dart';
@@ -27,6 +29,46 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
   void initState() {
     super.initState();
     _cacheBytes = CacheManager.imageBytes;
+  }
+
+  Future<void> _deleteDownloads(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+  ) async {
+    final ThemeData theme = Theme.of(context);
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(l10n.downloadsDeleteAllTitle),
+        content: Text(l10n.downloadsDeleteAllBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: theme.colorScheme.error,
+              foregroundColor: theme.colorScheme.onError,
+              minimumSize: const Size(0, 38),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillShape,
+              ),
+              textStyle: theme.textTheme.labelLarge,
+            ),
+            child: Text(l10n.downloadDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final DownloadService service = await ref.read(
+      downloadServiceProvider.future,
+    );
+    await service.deleteEverything();
+    ref.invalidate(downloadBytesProvider);
   }
 
   String _speedText(AppLocalizations l10n, int mbps) => mbps == 0
@@ -83,6 +125,9 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
     final DownloadPreferencesController controller = ref.read(
       downloadPreferencesProvider.notifier,
     );
+    final int downloadBytes =
+        ref.watch(downloadBytesProvider).asData?.value ?? 0;
+    final int totalUsed = _cacheBytes + downloadBytes;
 
     return SettingsSection(
       title: l10n.settingsSectionDownloads,
@@ -191,7 +236,7 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
         SettingsRow(
           icon: PhosphorIconsRegular.hardDrives,
           title: l10n.settingsStorageUsed,
-          value: formatBytes(context, _cacheBytes),
+          value: formatBytes(context, totalUsed),
           footer: ClipRRect(
             borderRadius: AppRadii.pillShape,
             child: LinearProgressIndicator(
@@ -206,6 +251,12 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
           icon: PhosphorIconsRegular.broom,
           title: l10n.settingsClearCache,
           onTap: () => _clearCache(l10n),
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.trash,
+          title: l10n.settingsDeleteAllDownloads,
+          destructive: true,
+          onTap: () => _deleteDownloads(context, ref, l10n),
         ),
       ],
     );

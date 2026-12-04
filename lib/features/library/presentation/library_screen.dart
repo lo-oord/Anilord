@@ -16,6 +16,7 @@ import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
+import 'package:anilord/features/downloads/presentation/widgets/downloads_entry_button.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
 
 /// The library tab: four shelves of saved titles, live from the local
@@ -78,11 +79,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   AppSpacing.lg,
                   AppSpacing.xs,
                 ),
-                child: Text(
-                  l10n.libraryTab,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        l10n.libraryTab,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const DownloadsEntryButton(),
+                  ],
                 ),
               ),
               TabBar(
