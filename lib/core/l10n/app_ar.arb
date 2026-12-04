@@ -179,8 +179,7 @@
     }
   },
   "libraryRemoved": "أُزيل من المكتبة",
-  "undo": "تراجع"
-,
+  "undo": "تراجع",
   "playbackFailed": "تعذّر تشغيل هذه الحلقة",
   "play": "تشغيل",
   "cancel": "إلغاء",
@@ -218,5 +217,151 @@
   "fitCover": "تغطية",
   "fitStretch": "تمديد",
   "seekBackSeconds": "رجوع {seconds} ثانية",
-  "seekForwardSeconds": "تقديم {seconds} ثانية"
+  "seekForwardSeconds": "تقديم {seconds} ثانية",
+  "settingsSectionAppearance": "الظهور والعرض",
+  "settingsSectionPlayer": "المشغّل",
+  "settingsSectionDownloads": "التنزيل والتخزين",
+  "settingsSectionNotifications": "الإشعارات",
+  "settingsSectionAbout": "حول التطبيق",
+  "settingsLanguage": "اللغة",
+  "languageArabic": "العربية",
+  "languageEnglish": "English",
+  "settingsTheme": "السمة",
+  "themeSystem": "تلقائي (حسب النظام)",
+  "themeLight": "فاتح",
+  "themeDark": "داكن",
+  "settingsAmoled": "الوضع الأسود",
+  "settingsAmoledHint": "موصى به لشاشات AMOLED",
+  "settingsFontSize": "حجم الخط",
+  "fontSizeSmall": "صغير",
+  "fontSizeDefault": "افتراضي",
+  "fontSizeLarge": "كبير",
+  "settingsCardLayout": "شكل البطاقات",
+  "cardLayoutList": "قائمة",
+  "cardLayoutGrid": "شبكة",
+  "settingsDefaultQuality": "الجودة الافتراضية",
+  "qualityHighest": "الأعلى المتاحة",
+  "settingsDefaultSpeed": "السرعة الافتراضية",
+  "settingsSeekDuration": "مدة التقديم بالنقر المزدوج",
+  "secondsShort": "‏{seconds} ث",
+  "@secondsShort": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsGestures": "الإيماءات",
+  "settingsAutoPlayNext": "التشغيل التلقائي للحلقة التالية",
+  "settingsSkipIntro": "زر تخطّي المقدمة",
+  "settingsResume": "الاستئناف من آخر موضع",
+  "settingsAutoPip": "صورة داخل صورة تلقائياً",
+  "settingsSubtitles": "الترجمة",
+  "subtitleBackgroundNone": "بلا خلفية",
+  "subtitleBackgroundSoft": "شبه شفافة",
+  "subtitleBackgroundSolid": "صلبة",
+  "subtitlePreview": "هكذا تظهر الترجمة أثناء المشاهدة",
+  "subtitleBackgroundLabel": "الخلفية",
+  "settingsDownloadQuality": "جودة التنزيل الافتراضية",
+  "settingsFallbackQuality": "الجودة البديلة",
+  "settingsWifiOnly": "التنزيل عبر Wi-Fi فقط",
+  "settingsMaxSpeed": "السرعة القصوى للتنزيل",
+  "speedUnlimited": "غير محدودة",
+  "speedLimit": "{speed} م.ب/ث",
+  "@speedLimit": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsConcurrent": "عدد التنزيلات المتزامنة",
+  "settingsDeleteAfterWatch": "حذف الحلقة بعد مشاهدتها",
+  "settingsStorageUsed": "المساحة المستخدمة",
+  "settingsClearCache": "مسح ذاكرة التخزين المؤقت",
+  "cacheClearTitle": "مسح ذاكرة التخزين المؤقت",
+  "cacheClearBody": "سيتم حذف الصور المؤقتة وبيانات المصادر. لن تتأثر مكتبتك أو تقدّم المشاهدة.",
+  "cacheCleared": "تم تحرير {size}",
+  "@cacheCleared": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "actionClear": "مسح",
+  "sizeKb": "{value} ك.ب",
+  "@sizeKb": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "sizeMb": "{value} م.ب",
+  "@sizeMb": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsNewEpisodes": "إشعارات الحلقات الجديدة",
+  "settingsLibraryAlerts": "إشعارات أعمال مكتبتي",
+  "settingsQuietHours": "وقت الهدوء",
+  "settingsQuietFrom": "من",
+  "settingsQuietTo": "إلى",
+  "notificationsDenied": "الإشعارات محظورة من إعدادات النظام.",
+  "openSettingsAction": "الإعدادات",
+  "notificationNewEpisodesChannel": "حلقات جديدة",
+  "notificationLibraryChannel": "أعمال مكتبتي",
+  "notificationEpisodeAvailable": "الحلقة {number} متاحة الآن",
+  "@notificationEpisodeAvailable": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationEpisodesCount": "{count} حلقات جديدة",
+  "@notificationEpisodesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsCheckUpdates": "التحقق من التحديثات",
+  "settingsChangelog": "سجل التغييرات",
+  "settingsLicenses": "التراخيص",
+  "versionLabel": "الإصدار {version}",
+  "@versionLabel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateAvailableTitle": "إصدار جديد {version}",
+  "@updateAvailableTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDownload": "تحميل",
+  "upToDate": "أنت تستخدم أحدث إصدار",
+  "updateCheckFailed": "تعذر التحقق من التحديثات الآن.",
+  "changelogEmpty": "لا توجد ملاحظات لهذا الإصدار.",
+  "editProfile": "تعديل الملف الشخصي",
+  "editProfileAction": "حفظ",
+  "profileSaved": "تم تحديث الملف الشخصي",
+  "avatarChange": "تغيير الصورة",
+  "avatarPickFailed": "تعذر اختيار الصورة.",
+  "avatarSaveFailed": "تعذر حفظ الصورة.",
+  "profilePhoto": "الصورة الشخصية",
+  "signOutAction": "تسجيل الخروج",
+  "signOutTitle": "تسجيل الخروج",
+  "signOutBody": "هل تريد تسجيل الخروج من حسابك؟"
 }

@@ -7,6 +7,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
+import 'package:anilord/features/notifications/domain/notification_target.dart';
 
 /// Continues the native splash: the same logo, at its native size, in the same
 /// centred position on the same background, now fading in with a whisper of
@@ -54,6 +55,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     setState(() => _leaving = true);
     await Future<void>.delayed(AppDurations.normal);
     if (!mounted) return;
+
+    // A notification that launched the app decides where it lands.
+    final NotificationTarget? target = notificationIntent.value;
+    if (target != null) {
+      notificationIntent.value = null;
+      context.go(target.path);
+      return;
+    }
 
     final AppUser? user = ref.read(authControllerProvider).asData?.value;
     context.go(user == null ? AppRoutes.signIn : AppRoutes.latest);

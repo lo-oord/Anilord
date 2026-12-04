@@ -1,0 +1,213 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/features/downloads/domain/download_preferences.dart';
+import 'package:anilord/features/settings/data/cache_manager.dart';
+import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
+import 'package:anilord/features/settings/presentation/widgets/settings_sheets.dart';
+
+class DownloadsSection extends ConsumerStatefulWidget {
+  const DownloadsSection({super.key});
+
+  @override
+  ConsumerState<DownloadsSection> createState() => _DownloadsSectionState();
+}
+
+class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
+  static const List<int> _speeds = <int>[0, 1, 2, 5, 10];
+  static const List<int> _concurrent = <int>[1, 2, 3];
+
+  int _cacheBytes = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _cacheBytes = CacheManager.imageBytes;
+  }
+
+  String _speedText(AppLocalizations l10n, int mbps) => mbps == 0
+      ? l10n.speedUnlimited
+      : l10n.speedLimit('$mbps');
+
+  Future<void> _clearCache(AppLocalizations l10n) async {
+    final ThemeData theme = Theme.of(context);
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(l10n.cacheClearTitle),
+        content: Text(l10n.cacheClearBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 38),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillShape,
+              ),
+              textStyle: theme.textTheme.labelLarge,
+            ),
+            child: Text(l10n.actionClear),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final int freed = CacheManager.clearImages();
+    ref.invalidate(animeRepositoryProvider);
+    ref.invalidate(latestFeedProvider);
+    ref.invalidate(featuredFeedProvider);
+    setState(() => _cacheBytes = CacheManager.imageBytes);
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(l10n.cacheCleared(formatBytes(context, freed)))),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final DownloadPreferences prefs = ref.watch(downloadPreferencesProvider);
+    final DownloadPreferencesController controller = ref.read(
+      downloadPreferencesProvider.notifier,
+    );
+
+    return SettingsSection(
+      title: l10n.settingsSectionDownloads,
+      children: <Widget>[
+        SettingsRow(
+          icon: PhosphorIconsRegular.downloadSimple,
+          title: l10n.settingsDownloadQuality,
+          value: prefs.quality.resolution,
+          onTap: () async {
+            final DownloadQuality? quality =
+                await showSettingsChoiceSheet<DownloadQuality>(
+                  context,
+                  title: l10n.settingsDownloadQuality,
+                  selected: prefs.quality,
+                  options: <ChoiceOption<DownloadQuality>>[
+                    for (final DownloadQuality value in DownloadQuality.values)
+                      ChoiceOption<DownloadQuality>(
+                        value: value,
+                        label: value.resolution,
+                      ),
+                  ],
+                );
+            if (quality == null) return;
+            await controller.update(prefs.copyWith(quality: quality));
+          },
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.arrowCircleDown,
+          title: l10n.settingsFallbackQuality,
+          value: prefs.fallbackQuality.resolution,
+          onTap: () async {
+            final DownloadQuality? quality =
+                await showSettingsChoiceSheet<DownloadQuality>(
+                  context,
+                  title: l10n.settingsFallbackQuality,
+                  selected: prefs.fallbackQuality,
+                  options: <ChoiceOption<DownloadQuality>>[
+                    for (final DownloadQuality value in DownloadQuality.values)
+                      ChoiceOption<DownloadQuality>(
+                        value: value,
+                        label: value.resolution,
+                      ),
+                  ],
+                );
+            if (quality == null) return;
+            await controller.update(
+              prefs.copyWith(fallbackQuality: quality),
+            );
+          },
+        ),
+        SettingsSwitchRow(
+          icon: PhosphorIconsRegular.wifiHigh,
+          title: l10n.settingsWifiOnly,
+          value: prefs.wifiOnly,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(wifiOnly: value)),
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.gauge,
+          title: l10n.settingsMaxSpeed,
+          value: _speedText(l10n, prefs.maxSpeedMbps),
+          onTap: () async {
+            final int? speed = await showSettingsChoiceSheet<int>(
+              context,
+              title: l10n.settingsMaxSpeed,
+              selected: prefs.maxSpeedMbps,
+              options: <ChoiceOption<int>>[
+                for (final int value in _speeds)
+                  ChoiceOption<int>(
+                    value: value,
+                    label: _speedText(l10n, value),
+                  ),
+              ],
+            );
+            if (speed == null) return;
+            await controller.update(prefs.copyWith(maxSpeedMbps: speed));
+          },
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.stack,
+          title: l10n.settingsConcurrent,
+          value: '${prefs.concurrentDownloads}',
+          onTap: () async {
+            final int? count = await showSettingsChoiceSheet<int>(
+              context,
+              title: l10n.settingsConcurrent,
+              selected: prefs.concurrentDownloads,
+              options: <ChoiceOption<int>>[
+                for (final int value in _concurrent)
+                  ChoiceOption<int>(value: value, label: '$value'),
+              ],
+            );
+            if (count == null) return;
+            await controller.update(
+              prefs.copyWith(concurrentDownloads: count),
+            );
+          },
+        ),
+        SettingsSwitchRow(
+          icon: PhosphorIconsRegular.trash,
+          title: l10n.settingsDeleteAfterWatch,
+          value: prefs.deleteAfterWatch,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(deleteAfterWatch: value)),
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.hardDrives,
+          title: l10n.settingsStorageUsed,
+          value: formatBytes(context, _cacheBytes),
+          footer: ClipRRect(
+            borderRadius: AppRadii.pillShape,
+            child: LinearProgressIndicator(
+              value: CacheManager.usageFraction,
+              minHeight: 3,
+              backgroundColor: scheme.surfaceContainerHighest,
+              color: scheme.primary,
+            ),
+          ),
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.broom,
+          title: l10n.settingsClearCache,
+          onTap: () => _clearCache(l10n),
+        ),
+      ],
+    );
+  }
+}

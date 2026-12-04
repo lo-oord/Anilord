@@ -32,20 +32,34 @@ class AnimeRepository {
   static const int _cacheLimit = 200;
   final Map<String, _CacheEntry> _cache = <String, _CacheEntry>{};
 
-  late final _Feed<LatestEpisode> _latest = _Feed<LatestEpisode>(
+  late _Feed<LatestEpisode> _latest = _newLatestFeed();
+
+  late _Feed<AnimeSummary> _featured = _newFeaturedFeed();
+
+  _Feed<AnimeSummary>? _searchFeed;
+  String _searchKey = '';
+
+  _Feed<LatestEpisode> _newLatestFeed() => _Feed<LatestEpisode>(
     this,
     (source, page) => source.getLatestEpisodes(page),
     latest: true,
     dateOf: (item) => item.releasedAt,
   );
 
-  late final _Feed<AnimeSummary> _featured = _Feed<AnimeSummary>(
+  _Feed<AnimeSummary> _newFeaturedFeed() => _Feed<AnimeSummary>(
     this,
     (source, page) => source.getFeatured(page),
   );
 
-  _Feed<AnimeSummary>? _searchFeed;
-  String _searchKey = '';
+  /// Drops every in-memory answer and page cursor, so the next request reads
+  /// the catalogues afresh. Used by «مسح ذاكرة التخزين المؤقت».
+  void clearCaches() {
+    _cache.clear();
+    _latest = _newLatestFeed();
+    _featured = _newFeaturedFeed();
+    _searchFeed = null;
+    _searchKey = '';
+  }
 
   /// The catalogues behind this repository.
   List<AnimeSource> get sources => _sources;

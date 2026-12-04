@@ -10,8 +10,6 @@ import 'package:anilord/core/widgets/app_network_image.dart';
 
 enum AnimeCardVariant { episode, anime }
 
-const Color _amber = Color(0xFFF5B301);
-
 /// One title in every list: an identical cover frame, the title, its genres, a
 /// rating and either the episode badge or the status pill.
 class AnimeListCard extends StatefulWidget {
@@ -190,37 +188,69 @@ class _AnimeListCardState extends State<AnimeListCard> {
           ),
         );
       case AnimeCardVariant.anime:
-        final AnimeStatus status = widget.badge.status ?? AnimeStatus.unknown;
-        final Color color = _statusColor(status, scheme);
-        return _Pill(
-          label: _statusLabel(l10n, status),
-          foreground: color,
-          background: color.withValues(alpha: isDark ? 0.16 : 0.12),
-          textStyle: theme.textTheme.labelSmall?.copyWith(
-            color: color,
-            fontWeight: FontWeight.w600,
-          ),
+        return AnimeStatusPill(
+          status: widget.badge.status ?? AnimeStatus.unknown,
         );
     }
   }
+}
 
-  static Color _statusColor(AnimeStatus status, ColorScheme scheme) =>
-      switch (status) {
-        AnimeStatus.ongoing => const Color(0xFF3FA45B),
-        AnimeStatus.completed => scheme.primary,
-        AnimeStatus.upcoming => const Color(0xFF3E7BFA),
-        AnimeStatus.paused => scheme.onSurfaceVariant,
-        AnimeStatus.unknown => scheme.onSurfaceVariant,
-      };
+// Kept above the pill so the list and the grid always agree.
+const Color _amber = Color(0xFFF5B301);
 
-  static String _statusLabel(AppLocalizations l10n, AnimeStatus status) =>
-      switch (status) {
-        AnimeStatus.ongoing => l10n.statusOngoing,
-        AnimeStatus.completed => l10n.statusCompleted,
-        AnimeStatus.upcoming => l10n.statusUpcoming,
-        AnimeStatus.paused => l10n.statusPaused,
-        AnimeStatus.unknown => l10n.statusUpcoming,
-      };
+Color animeStatusColor(AnimeStatus status, ColorScheme scheme) =>
+    switch (status) {
+      AnimeStatus.ongoing => const Color(0xFF3FA45B),
+      AnimeStatus.completed => scheme.primary,
+      AnimeStatus.upcoming => const Color(0xFF3E7BFA),
+      AnimeStatus.paused => scheme.onSurfaceVariant,
+      AnimeStatus.unknown => scheme.onSurfaceVariant,
+    };
+
+String animeStatusLabel(AppLocalizations l10n, AnimeStatus status) =>
+    switch (status) {
+      AnimeStatus.ongoing => l10n.statusOngoing,
+      AnimeStatus.completed => l10n.statusCompleted,
+      AnimeStatus.upcoming => l10n.statusUpcoming,
+      AnimeStatus.paused => l10n.statusPaused,
+      AnimeStatus.unknown => l10n.statusUpcoming,
+    };
+
+/// The status mark shared by the list card and the grid card.
+class AnimeStatusPill extends StatelessWidget {
+  const AnimeStatusPill({required this.status, this.compact = false, super.key});
+
+  final AnimeStatus status;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color color = animeStatusColor(status, scheme);
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 6 : AppSpacing.sm,
+        vertical: compact ? 2 : 3,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.2 : 0.14),
+        borderRadius: AppRadii.pillShape,
+      ),
+      child: Text(
+        animeStatusLabel(AppLocalizations.of(context), status),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+          fontSize: compact ? 9 : null,
+        ),
+      ),
+    );
+  }
 }
 
 class AnimeCardBadge {

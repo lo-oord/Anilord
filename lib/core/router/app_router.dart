@@ -63,7 +63,9 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       final AppUser? user = auth.asData?.value;
       final bool onAuth = path.startsWith('/auth/');
-      if (onAuth && user != null) return AppRoutes.latest;
+      // A guest may open the auth screens to turn their session into an
+      // account, keeping the library and the watch progress on the device.
+      if (onAuth && user != null && !user.isGuest) return AppRoutes.latest;
       if (!onAuth && user == null) return AppRoutes.signIn;
       return null;
     },

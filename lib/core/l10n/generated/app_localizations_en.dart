@@ -488,4 +488,273 @@ class AppLocalizationsEn extends AppLocalizations {
   String seekForwardSeconds(Object seconds) {
     return 'Forward $seconds seconds';
   }
+
+  @override
+  String get settingsSectionAppearance => 'Appearance & display';
+
+  @override
+  String get settingsSectionPlayer => 'Player';
+
+  @override
+  String get settingsSectionDownloads => 'Downloads & storage';
+
+  @override
+  String get settingsSectionNotifications => 'Notifications';
+
+  @override
+  String get settingsSectionAbout => 'About';
+
+  @override
+  String get settingsLanguage => 'Language';
+
+  @override
+  String get languageArabic => 'Arabic';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get themeSystem => 'System default';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get settingsAmoled => 'Black mode';
+
+  @override
+  String get settingsAmoledHint => 'Recommended for AMOLED screens';
+
+  @override
+  String get settingsFontSize => 'Text size';
+
+  @override
+  String get fontSizeSmall => 'Small';
+
+  @override
+  String get fontSizeDefault => 'Default';
+
+  @override
+  String get fontSizeLarge => 'Large';
+
+  @override
+  String get settingsCardLayout => 'Card layout';
+
+  @override
+  String get cardLayoutList => 'List';
+
+  @override
+  String get cardLayoutGrid => 'Grid';
+
+  @override
+  String get settingsDefaultQuality => 'Default quality';
+
+  @override
+  String get qualityHighest => 'Highest available';
+
+  @override
+  String get settingsDefaultSpeed => 'Default speed';
+
+  @override
+  String get settingsSeekDuration => 'Double-tap seek';
+
+  @override
+  String secondsShort(int seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get settingsGestures => 'Gestures';
+
+  @override
+  String get settingsAutoPlayNext => 'Auto-play next episode';
+
+  @override
+  String get settingsSkipIntro => 'Skip intro button';
+
+  @override
+  String get settingsResume => 'Resume from last position';
+
+  @override
+  String get settingsAutoPip => 'Auto picture-in-picture';
+
+  @override
+  String get settingsSubtitles => 'Subtitles';
+
+  @override
+  String get subtitleBackgroundNone => 'None';
+
+  @override
+  String get subtitleBackgroundSoft => 'Semi-transparent';
+
+  @override
+  String get subtitleBackgroundSolid => 'Solid';
+
+  @override
+  String get subtitlePreview => 'This is how subtitles appear';
+
+  @override
+  String get subtitleBackgroundLabel => 'Background';
+
+  @override
+  String get settingsDownloadQuality => 'Default download quality';
+
+  @override
+  String get settingsFallbackQuality => 'Fallback quality';
+
+  @override
+  String get settingsWifiOnly => 'Wi-Fi only downloads';
+
+  @override
+  String get settingsMaxSpeed => 'Download speed limit';
+
+  @override
+  String get speedUnlimited => 'Unlimited';
+
+  @override
+  String speedLimit(String speed) {
+    return '$speed MB/s';
+  }
+
+  @override
+  String get settingsConcurrent => 'Simultaneous downloads';
+
+  @override
+  String get settingsDeleteAfterWatch => 'Delete episode after watching';
+
+  @override
+  String get settingsStorageUsed => 'Storage used';
+
+  @override
+  String get settingsClearCache => 'Clear cache';
+
+  @override
+  String get cacheClearTitle => 'Clear cache';
+
+  @override
+  String get cacheClearBody =>
+      'Cached images and source data will be removed. Your library and progress stay untouched.';
+
+  @override
+  String cacheCleared(String size) {
+    return 'Freed $size';
+  }
+
+  @override
+  String get actionClear => 'Clear';
+
+  @override
+  String sizeKb(String value) {
+    return '$value KB';
+  }
+
+  @override
+  String sizeMb(String value) {
+    return '$value MB';
+  }
+
+  @override
+  String get settingsNewEpisodes => 'New episode alerts';
+
+  @override
+  String get settingsLibraryAlerts => 'My library alerts';
+
+  @override
+  String get settingsQuietHours => 'Quiet hours';
+
+  @override
+  String get settingsQuietFrom => 'From';
+
+  @override
+  String get settingsQuietTo => 'To';
+
+  @override
+  String get notificationsDenied =>
+      'Notifications are blocked in your system settings.';
+
+  @override
+  String get openSettingsAction => 'Settings';
+
+  @override
+  String get notificationNewEpisodesChannel => 'New episodes';
+
+  @override
+  String get notificationLibraryChannel => 'My library';
+
+  @override
+  String notificationEpisodeAvailable(int number) {
+    return 'Episode $number is now available';
+  }
+
+  @override
+  String notificationEpisodesCount(int count) {
+    return '$count new episodes';
+  }
+
+  @override
+  String get settingsCheckUpdates => 'Check for updates';
+
+  @override
+  String get settingsChangelog => 'Changelog';
+
+  @override
+  String get settingsLicenses => 'Licenses';
+
+  @override
+  String versionLabel(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String updateAvailableTitle(String version) {
+    return 'New version $version';
+  }
+
+  @override
+  String get updateDownload => 'Download';
+
+  @override
+  String get upToDate => 'You\'re on the latest version';
+
+  @override
+  String get updateCheckFailed => 'Couldn\'t check for updates right now.';
+
+  @override
+  String get changelogEmpty => 'No notes for this release.';
+
+  @override
+  String get editProfile => 'Edit profile';
+
+  @override
+  String get editProfileAction => 'Save';
+
+  @override
+  String get profileSaved => 'Profile updated';
+
+  @override
+  String get avatarChange => 'Change photo';
+
+  @override
+  String get avatarPickFailed => 'Couldn\'t pick that image.';
+
+  @override
+  String get avatarSaveFailed => 'Couldn\'t save the image.';
+
+  @override
+  String get profilePhoto => 'Profile photo';
+
+  @override
+  String get signOutAction => 'Sign out';
+
+  @override
+  String get signOutTitle => 'Sign out';
+
+  @override
+  String get signOutBody => 'Do you want to sign out of your account?';
 }

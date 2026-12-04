@@ -981,9 +981,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   fontSize: prefs.subtitleFontSize,
                   color: Color(prefs.subtitleColor),
                   height: 1.35,
-                  backgroundColor: prefs.subtitleBackground
-                      ? Colors.black.withValues(alpha: 0.55)
-                      : Colors.transparent,
+                  backgroundColor: Colors.black.withValues(
+                    alpha: prefs.subtitleBackdropAlpha,
+                  ),
                 ),
               ),
             ),
@@ -1843,12 +1843,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                   PlayerPanelOption(
                     label: l10n.subtitleBackground,
-                    selected: _prefs.subtitleBackground,
+                    selected: _prefs.subtitleBackground != 0,
                     onTap: () => ref
                         .read(playerPreferencesProvider.notifier)
                         .update(
                           _prefs.copyWith(
-                            subtitleBackground: !_prefs.subtitleBackground,
+                            subtitleBackground:
+                                _prefs.subtitleBackground == 0 ? 1 : 0,
                           ),
                         ),
                   ),

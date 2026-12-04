@@ -12,8 +12,10 @@ import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
+import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/anime_grid_card.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
@@ -233,6 +235,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final AnimeCardLayout layout = ref.watch(appSettingsProvider).cardLayout;
     ref.listen<AnimeFilters?>(exploreRequestProvider, (
       AnimeFilters? previous,
       AnimeFilters? next,
@@ -283,11 +286,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   child: _idle
                       ? KeyedSubtree(
                           key: const ValueKey<String>('suggestions'),
-                          child: _suggestionsView(l10n),
+                          child: _suggestionsView(l10n, layout),
                         )
                       : KeyedSubtree(
                           key: const ValueKey<String>('results'),
-                          child: _resultsView(l10n),
+                          child: _resultsView(l10n, layout),
                         ),
                 ),
               ),
@@ -298,7 +301,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     );
   }
 
-  Widget _suggestionsView(AppLocalizations l10n) {
+  Widget _suggestionsView(AppLocalizations l10n, AnimeCardLayout layout) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -318,7 +321,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         ),
         Expanded(
           child: _dismissKeyboard(
-            PagedListView<int, AnimeSummary>(
+            layout == AnimeCardLayout.grid
+                ? _suggestionsGrid(l10n)
+                : PagedListView<int, AnimeSummary>(
               state: _suggestions.value,
               fetchNextPage: _suggestions.fetchNextPage,
               padding: EdgeInsets.zero,
@@ -375,9 +380,92 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     );
   }
 
-  Widget _resultsView(AppLocalizations l10n) {
+  EdgeInsetsDirectional get _gridPadding => const EdgeInsetsDirectional.fromSTEB(
+    AppSpacing.md,
+    0,
+    AppSpacing.md,
+    AppSpacing.lg,
+  );
+
+  Widget _suggestionsGrid(AppLocalizations l10n) {
+    return PagedGridView<int, AnimeSummary>(
+      state: _suggestions.value,
+      fetchNextPage: _suggestions.fetchNextPage,
+      padding: _gridPadding,
+      gridDelegate: animeGridDelegate,
+      builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
+        itemBuilder: (BuildContext context, AnimeSummary item, int index) =>
+            AnimeGridCard(anime: item, onTap: () => _openDetails(item)),
+        firstPageProgressIndicatorBuilder: (BuildContext context) =>
+            const CardsSkeleton(),
+        firstPageErrorIndicatorBuilder:
+            (BuildContext context, Object error) => AppErrorState(
+          icon: PhosphorIconsRegular.wifiSlash,
+          message: l10n.errorLoad,
+          retryLabel: l10n.retry,
+          onRetry: _suggestions.refresh,
+        ),
+        noItemsFoundIndicatorBuilder: (BuildContext context) => AppEmptyState(
+          icon: PhosphorIconsRegular.sparkle,
+          message: l10n.emptySuggestions,
+        ),
+        newPageProgressIndicatorBuilder: (BuildContext context) =>
+            const PagingFooter(),
+        newPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
+            PagingErrorRow(
+          message: l10n.errorUnexpected,
+          retryLabel: l10n.retry,
+          onRetry: _suggestions.fetchNextPage,
+        ),
+      ),
+    );
+  }
+
+  Widget _resultsGrid(
+    AppLocalizations l10n,
+    PagingController<int, AnimeSummary> results,
+  ) {
+    return PagedGridView<int, AnimeSummary>(
+      key: ValueKey<String>('$_resultsKey-grid'),
+      state: results.value,
+      fetchNextPage: results.fetchNextPage,
+      padding: _gridPadding,
+      gridDelegate: animeGridDelegate,
+      builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
+        itemBuilder: (BuildContext context, AnimeSummary item, int index) =>
+            AnimeGridCard(anime: item, onTap: () => _openDetails(item)),
+        firstPageProgressIndicatorBuilder: (BuildContext context) =>
+            const CardsSkeleton(),
+        firstPageErrorIndicatorBuilder:
+            (BuildContext context, Object error) => AppErrorState(
+          icon: PhosphorIconsRegular.wifiSlash,
+          message: l10n.errorLoad,
+          retryLabel: l10n.retry,
+          onRetry: _retryResults,
+        ),
+        noItemsFoundIndicatorBuilder: (BuildContext context) => AppEmptyState(
+          icon: PhosphorIconsRegular.magnifyingGlass,
+          message: l10n.emptySearch,
+        ),
+        newPageProgressIndicatorBuilder: (BuildContext context) =>
+            const PagingFooter(),
+        newPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
+            PagingErrorRow(
+          message: l10n.errorUnexpected,
+          retryLabel: l10n.retry,
+          onRetry: results.fetchNextPage,
+        ),
+      ),
+    );
+  }
+
+  Widget _resultsView(AppLocalizations l10n, AnimeCardLayout layout) {
     final PagingController<int, AnimeSummary>? results = _results;
     if (results == null) return const SizedBox.shrink();
+
+    if (layout == AnimeCardLayout.grid) {
+      return _dismissKeyboard(_resultsGrid(l10n, results));
+    }
 
     return _dismissKeyboard(
       PagedListView<int, AnimeSummary>(

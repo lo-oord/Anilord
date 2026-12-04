@@ -2,8 +2,21 @@
 
 abstract final class StorageKeys {
   static const String themeMode = 'appearance.themeMode';
+  static const String amoledBlack = 'appearance.amoledBlack';
+  static const String cardLayout = 'appearance.cardLayout';
+  static const String textScale = 'appearance.textScale';
   static const String locale = 'appearance.locale';
 
   static const String authSession = 'auth.session';
   static const String authAccounts = 'auth.accounts';
+
+  static const String playerPreferences = 'player.preferences';
+
+  static const String downloadPreferences = 'downloads.preferences';
+
+  static const String notificationPreferences = 'notifications.preferences';
+  static const String notificationSeenEpisodes = 'notifications.seenEpisodes';
+  static const String notificationPrimed = 'notifications.primed';
+  static const String notificationQueue = 'notifications.queue';
+  static const String libraryAlertIndex = 'notifications.libraryIndex';
 }

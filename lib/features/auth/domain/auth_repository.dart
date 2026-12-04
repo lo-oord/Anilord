@@ -21,5 +21,13 @@ abstract interface class AuthRepository {
 
   Future<void> sendPasswordReset(String email);
 
+  /// Updates the signed-in account's profile. A null [avatarUrl] keeps the
+  /// current photo.
+  Future<AppUser> updateProfile({
+    required String displayName,
+    required String username,
+    String? avatarUrl,
+  });
+
   Future<void> signOut();
 }

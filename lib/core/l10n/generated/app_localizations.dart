@@ -985,6 +985,504 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تقديم {seconds} ثانية'**
   String seekForwardSeconds(Object seconds);
+
+  /// No description provided for @settingsSectionAppearance.
+  ///
+  /// In ar, this message translates to:
+  /// **'الظهور والعرض'**
+  String get settingsSectionAppearance;
+
+  /// No description provided for @settingsSectionPlayer.
+  ///
+  /// In ar, this message translates to:
+  /// **'المشغّل'**
+  String get settingsSectionPlayer;
+
+  /// No description provided for @settingsSectionDownloads.
+  ///
+  /// In ar, this message translates to:
+  /// **'التنزيل والتخزين'**
+  String get settingsSectionDownloads;
+
+  /// No description provided for @settingsSectionNotifications.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإشعارات'**
+  String get settingsSectionNotifications;
+
+  /// No description provided for @settingsSectionAbout.
+  ///
+  /// In ar, this message translates to:
+  /// **'حول التطبيق'**
+  String get settingsSectionAbout;
+
+  /// No description provided for @settingsLanguage.
+  ///
+  /// In ar, this message translates to:
+  /// **'اللغة'**
+  String get settingsLanguage;
+
+  /// No description provided for @languageArabic.
+  ///
+  /// In ar, this message translates to:
+  /// **'العربية'**
+  String get languageArabic;
+
+  /// No description provided for @languageEnglish.
+  ///
+  /// In ar, this message translates to:
+  /// **'English'**
+  String get languageEnglish;
+
+  /// No description provided for @settingsTheme.
+  ///
+  /// In ar, this message translates to:
+  /// **'السمة'**
+  String get settingsTheme;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In ar, this message translates to:
+  /// **'تلقائي (حسب النظام)'**
+  String get themeSystem;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In ar, this message translates to:
+  /// **'فاتح'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In ar, this message translates to:
+  /// **'داكن'**
+  String get themeDark;
+
+  /// No description provided for @settingsAmoled.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوضع الأسود'**
+  String get settingsAmoled;
+
+  /// No description provided for @settingsAmoledHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'موصى به لشاشات AMOLED'**
+  String get settingsAmoledHint;
+
+  /// No description provided for @settingsFontSize.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجم الخط'**
+  String get settingsFontSize;
+
+  /// No description provided for @fontSizeSmall.
+  ///
+  /// In ar, this message translates to:
+  /// **'صغير'**
+  String get fontSizeSmall;
+
+  /// No description provided for @fontSizeDefault.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتراضي'**
+  String get fontSizeDefault;
+
+  /// No description provided for @fontSizeLarge.
+  ///
+  /// In ar, this message translates to:
+  /// **'كبير'**
+  String get fontSizeLarge;
+
+  /// No description provided for @settingsCardLayout.
+  ///
+  /// In ar, this message translates to:
+  /// **'شكل البطاقات'**
+  String get settingsCardLayout;
+
+  /// No description provided for @cardLayoutList.
+  ///
+  /// In ar, this message translates to:
+  /// **'قائمة'**
+  String get cardLayoutList;
+
+  /// No description provided for @cardLayoutGrid.
+  ///
+  /// In ar, this message translates to:
+  /// **'شبكة'**
+  String get cardLayoutGrid;
+
+  /// No description provided for @settingsDefaultQuality.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجودة الافتراضية'**
+  String get settingsDefaultQuality;
+
+  /// No description provided for @qualityHighest.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأعلى المتاحة'**
+  String get qualityHighest;
+
+  /// No description provided for @settingsDefaultSpeed.
+  ///
+  /// In ar, this message translates to:
+  /// **'السرعة الافتراضية'**
+  String get settingsDefaultSpeed;
+
+  /// No description provided for @settingsSeekDuration.
+  ///
+  /// In ar, this message translates to:
+  /// **'مدة التقديم بالنقر المزدوج'**
+  String get settingsSeekDuration;
+
+  /// No description provided for @secondsShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'‏{seconds} ث'**
+  String secondsShort(int seconds);
+
+  /// No description provided for @settingsGestures.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإيماءات'**
+  String get settingsGestures;
+
+  /// No description provided for @settingsAutoPlayNext.
+  ///
+  /// In ar, this message translates to:
+  /// **'التشغيل التلقائي للحلقة التالية'**
+  String get settingsAutoPlayNext;
+
+  /// No description provided for @settingsSkipIntro.
+  ///
+  /// In ar, this message translates to:
+  /// **'زر تخطّي المقدمة'**
+  String get settingsSkipIntro;
+
+  /// No description provided for @settingsResume.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاستئناف من آخر موضع'**
+  String get settingsResume;
+
+  /// No description provided for @settingsAutoPip.
+  ///
+  /// In ar, this message translates to:
+  /// **'صورة داخل صورة تلقائياً'**
+  String get settingsAutoPip;
+
+  /// No description provided for @settingsSubtitles.
+  ///
+  /// In ar, this message translates to:
+  /// **'الترجمة'**
+  String get settingsSubtitles;
+
+  /// No description provided for @subtitleBackgroundNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'بلا خلفية'**
+  String get subtitleBackgroundNone;
+
+  /// No description provided for @subtitleBackgroundSoft.
+  ///
+  /// In ar, this message translates to:
+  /// **'شبه شفافة'**
+  String get subtitleBackgroundSoft;
+
+  /// No description provided for @subtitleBackgroundSolid.
+  ///
+  /// In ar, this message translates to:
+  /// **'صلبة'**
+  String get subtitleBackgroundSolid;
+
+  /// No description provided for @subtitlePreview.
+  ///
+  /// In ar, this message translates to:
+  /// **'هكذا تظهر الترجمة أثناء المشاهدة'**
+  String get subtitlePreview;
+
+  /// No description provided for @subtitleBackgroundLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخلفية'**
+  String get subtitleBackgroundLabel;
+
+  /// No description provided for @settingsDownloadQuality.
+  ///
+  /// In ar, this message translates to:
+  /// **'جودة التنزيل الافتراضية'**
+  String get settingsDownloadQuality;
+
+  /// No description provided for @settingsFallbackQuality.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجودة البديلة'**
+  String get settingsFallbackQuality;
+
+  /// No description provided for @settingsWifiOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'التنزيل عبر Wi-Fi فقط'**
+  String get settingsWifiOnly;
+
+  /// No description provided for @settingsMaxSpeed.
+  ///
+  /// In ar, this message translates to:
+  /// **'السرعة القصوى للتنزيل'**
+  String get settingsMaxSpeed;
+
+  /// No description provided for @speedUnlimited.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير محدودة'**
+  String get speedUnlimited;
+
+  /// No description provided for @speedLimit.
+  ///
+  /// In ar, this message translates to:
+  /// **'{speed} م.ب/ث'**
+  String speedLimit(String speed);
+
+  /// No description provided for @settingsConcurrent.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد التنزيلات المتزامنة'**
+  String get settingsConcurrent;
+
+  /// No description provided for @settingsDeleteAfterWatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الحلقة بعد مشاهدتها'**
+  String get settingsDeleteAfterWatch;
+
+  /// No description provided for @settingsStorageUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'المساحة المستخدمة'**
+  String get settingsStorageUsed;
+
+  /// No description provided for @settingsClearCache.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح ذاكرة التخزين المؤقت'**
+  String get settingsClearCache;
+
+  /// No description provided for @cacheClearTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح ذاكرة التخزين المؤقت'**
+  String get cacheClearTitle;
+
+  /// No description provided for @cacheClearBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيتم حذف الصور المؤقتة وبيانات المصادر. لن تتأثر مكتبتك أو تقدّم المشاهدة.'**
+  String get cacheClearBody;
+
+  /// No description provided for @cacheCleared.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تحرير {size}'**
+  String cacheCleared(String size);
+
+  /// No description provided for @actionClear.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح'**
+  String get actionClear;
+
+  /// No description provided for @sizeKb.
+  ///
+  /// In ar, this message translates to:
+  /// **'{value} ك.ب'**
+  String sizeKb(String value);
+
+  /// No description provided for @sizeMb.
+  ///
+  /// In ar, this message translates to:
+  /// **'{value} م.ب'**
+  String sizeMb(String value);
+
+  /// No description provided for @settingsNewEpisodes.
+  ///
+  /// In ar, this message translates to:
+  /// **'إشعارات الحلقات الجديدة'**
+  String get settingsNewEpisodes;
+
+  /// No description provided for @settingsLibraryAlerts.
+  ///
+  /// In ar, this message translates to:
+  /// **'إشعارات أعمال مكتبتي'**
+  String get settingsLibraryAlerts;
+
+  /// No description provided for @settingsQuietHours.
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت الهدوء'**
+  String get settingsQuietHours;
+
+  /// No description provided for @settingsQuietFrom.
+  ///
+  /// In ar, this message translates to:
+  /// **'من'**
+  String get settingsQuietFrom;
+
+  /// No description provided for @settingsQuietTo.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلى'**
+  String get settingsQuietTo;
+
+  /// No description provided for @notificationsDenied.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإشعارات محظورة من إعدادات النظام.'**
+  String get notificationsDenied;
+
+  /// No description provided for @openSettingsAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإعدادات'**
+  String get openSettingsAction;
+
+  /// No description provided for @notificationNewEpisodesChannel.
+  ///
+  /// In ar, this message translates to:
+  /// **'حلقات جديدة'**
+  String get notificationNewEpisodesChannel;
+
+  /// No description provided for @notificationLibraryChannel.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعمال مكتبتي'**
+  String get notificationLibraryChannel;
+
+  /// No description provided for @notificationEpisodeAvailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة {number} متاحة الآن'**
+  String notificationEpisodeAvailable(int number);
+
+  /// No description provided for @notificationEpisodesCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} حلقات جديدة'**
+  String notificationEpisodesCount(int count);
+
+  /// No description provided for @settingsCheckUpdates.
+  ///
+  /// In ar, this message translates to:
+  /// **'التحقق من التحديثات'**
+  String get settingsCheckUpdates;
+
+  /// No description provided for @settingsChangelog.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجل التغييرات'**
+  String get settingsChangelog;
+
+  /// No description provided for @settingsLicenses.
+  ///
+  /// In ar, this message translates to:
+  /// **'التراخيص'**
+  String get settingsLicenses;
+
+  /// No description provided for @versionLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإصدار {version}'**
+  String versionLabel(String version);
+
+  /// No description provided for @updateAvailableTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إصدار جديد {version}'**
+  String updateAvailableTitle(String version);
+
+  /// No description provided for @updateDownload.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحميل'**
+  String get updateDownload;
+
+  /// No description provided for @upToDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنت تستخدم أحدث إصدار'**
+  String get upToDate;
+
+  /// No description provided for @updateCheckFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر التحقق من التحديثات الآن.'**
+  String get updateCheckFailed;
+
+  /// No description provided for @changelogEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد ملاحظات لهذا الإصدار.'**
+  String get changelogEmpty;
+
+  /// No description provided for @editProfile.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الملف الشخصي'**
+  String get editProfile;
+
+  /// No description provided for @editProfileAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ'**
+  String get editProfileAction;
+
+  /// No description provided for @profileSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تحديث الملف الشخصي'**
+  String get profileSaved;
+
+  /// No description provided for @avatarChange.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الصورة'**
+  String get avatarChange;
+
+  /// No description provided for @avatarPickFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر اختيار الصورة.'**
+  String get avatarPickFailed;
+
+  /// No description provided for @avatarSaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر حفظ الصورة.'**
+  String get avatarSaveFailed;
+
+  /// No description provided for @profilePhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصورة الشخصية'**
+  String get profilePhoto;
+
+  /// No description provided for @signOutAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج'**
+  String get signOutAction;
+
+  /// No description provided for @signOutTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج'**
+  String get signOutTitle;
+
+  /// No description provided for @signOutBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هل تريد تسجيل الخروج من حسابك؟'**
+  String get signOutBody;
 }
 
 class _AppLocalizationsDelegate

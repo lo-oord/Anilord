@@ -83,6 +83,23 @@ abstract final class AppTheme {
           : Colors.black.withValues(alpha: 0.24),
       highlightColor: scheme.primary.withValues(alpha: 0.04),
       splashColor: scheme.primary.withValues(alpha: 0.08),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith<Color?>(
+          (Set<WidgetState> states) => states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : null,
+        ),
+        trackColor: WidgetStateProperty.resolveWith<Color?>(
+          (Set<WidgetState> states) => states.contains(WidgetState.selected)
+              ? scheme.primary
+              : null,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith<Color?>(
+          (Set<WidgetState> states) => states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : scheme.outlineVariant,
+        ),
+      ),
     );
   }
 }

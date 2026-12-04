@@ -1,0 +1,163 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/anime_list_card.dart';
+import 'package:anilord/core/widgets/app_network_image.dart';
+
+/// Three posters per row, each a 2:3 cover with its status and rating over it
+/// and a two-line title below.
+const SliverGridDelegateWithFixedCrossAxisCount animeGridDelegate =
+    SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 3,
+      crossAxisSpacing: AppSpacing.sm,
+      mainAxisSpacing: AppSpacing.md,
+      childAspectRatio: 0.5,
+    );
+
+const Color _gridAmber = Color(0xFFF5B301);
+
+class AnimeGridCard extends StatefulWidget {
+  const AnimeGridCard({
+    required this.anime,
+    this.onTap,
+    this.onLongPress,
+    super.key,
+  });
+
+  final AnimeSummary anime;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  State<AnimeGridCard> createState() => _AnimeGridCardState();
+}
+
+class _AnimeGridCardState extends State<AnimeGridCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AnimeSummary anime = widget.anime;
+    final double ratio = MediaQuery.devicePixelRatioOf(context);
+    final String cover = anime.coverUrl.isEmpty
+        ? (anime.bannerUrl ?? '')
+        : anime.coverUrl;
+
+    return AnimatedScale(
+      scale: _pressed ? 0.97 : 1,
+      duration: AppDurations.fast,
+      curve: AppCurves.standard,
+      child: GestureDetector(
+        onLongPress: widget.onLongPress,
+        child: InkWell(
+          onTap: widget.onTap,
+          onHighlightChanged: (bool highlighted) =>
+              setState(() => _pressed = highlighted),
+          borderRadius: BorderRadius.circular(AppRadii.medium),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              AspectRatio(
+                aspectRatio: 2 / 3,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    Hero(
+                      tag: 'anime-cover:${anime.ref.opaque}',
+                      child: AppNetworkImage(
+                        url: cover,
+                        radius: AppRadii.medium,
+                        cacheWidth: (160 * ratio).round(),
+                        cacheHeight: (240 * ratio).round(),
+                      ),
+                    ),
+                    PositionedDirectional(
+                      top: AppSpacing.xs,
+                      start: AppSpacing.xs,
+                      child: AnimeStatusPill(
+                        status: anime.status,
+                        compact: true,
+                      ),
+                    ),
+                    if (anime.rating != null)
+                      PositionedDirectional(
+                        start: 0,
+                        end: 0,
+                        bottom: 0,
+                        child: _RatingScrim(rating: anime.rating!),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xxs + 2),
+              Expanded(
+                child: Text(
+                  anime.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RatingScrim extends StatelessWidget {
+  const _RatingScrim({required this.rating});
+
+  final double rating;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        6,
+        18,
+        6,
+        AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(AppRadii.medium),
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            Colors.transparent,
+            Colors.black.withValues(alpha: 0.74),
+          ],
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(PhosphorIconsFill.star, size: 11, color: _gridAmber),
+          const SizedBox(width: 2),
+          Text(
+            rating.toStringAsFixed(1),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 10,
+              height: 1.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

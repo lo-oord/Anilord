@@ -17,27 +17,32 @@ import 'package:anilord/core/sources/sources/catalogue_source.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
 import 'package:anilord/core/sources/support/source_http.dart';
 
-/// The single repository every screen reads from.
-final animeRepositoryProvider = Provider<AnimeRepository>((ref) {
+/// Builds the aggregated repository. It takes no Riverpod state, so the
+/// notification worker can build the same engine inside its own isolate.
+AnimeRepository buildAnimeRepository() {
   final extraction = VideoExtraction(SourceHttp.mediaClient());
   final firestore = FirestoreClient(SourceHttp.jsonClient());
   final index = SearchIndexClient(SourceHttp.jsonClient(), firestore);
 
   return AnimeRepository(
     sources: List<AnimeSource>.unmodifiable(<AnimeSource>[
-        CatalogueSource(index, firestore, extraction),
-        CartoonSource(
-          SourceHttp.textClient(),
-          catalogue: CartoonCatalogue.spaceToonGo,
-        ),
-        CartoonSource(
-          SourceHttp.textClient(),
-          catalogue: CartoonCatalogue.classic,
-        ),
-      ],
-    ),
+      CatalogueSource(index, firestore, extraction),
+      CartoonSource(
+        SourceHttp.textClient(),
+        catalogue: CartoonCatalogue.spaceToonGo,
+      ),
+      CartoonSource(
+        SourceHttp.textClient(),
+        catalogue: CartoonCatalogue.classic,
+      ),
+    ]),
   );
-});
+}
+
+/// The single repository every screen reads from.
+final animeRepositoryProvider = Provider<AnimeRepository>(
+  (ref) => buildAnimeRepository(),
+);
 
 /// The aggregated latest-episodes feed.
 final latestFeedProvider =

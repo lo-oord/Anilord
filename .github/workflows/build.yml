@@ -3,6 +3,7 @@ name: Build Anilord APKs
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -36,6 +37,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Generate localizations
+        run: flutter gen-l10n
 
       - name: Analyze
         run: flutter analyze
@@ -93,3 +97,29 @@ jobs:
           name: Anilord-v${{ steps.version.outputs.version }}-universal
           if-no-files-found: error
           path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-universal.apk
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download APKs
+        uses: actions/download-artifact@v6
+        with:
+          path: apks
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release delete "${TAG}" --repo "${GITHUB_REPOSITORY}" --yes 2>/dev/null || true
+          gh release create "${TAG}" apks/*.apk \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Anilord ${TAG}" \
+            --generate-notes

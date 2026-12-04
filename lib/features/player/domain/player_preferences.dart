@@ -3,10 +3,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/utils/preferences.dart';
 
-/// Every setting the player reads. The Settings screen will edit the same
-/// controller in a later stage.
+/// Every setting the player reads, edited from the player's own panel and from
+/// the settings screen.
 @immutable
 class PlayerPreferences {
   const PlayerPreferences({
@@ -19,7 +20,7 @@ class PlayerPreferences {
     this.autoPip = true,
     this.subtitleSize = 1,
     this.subtitleColor = 0xFFFFFFFF,
-    this.subtitleBackground = true,
+    this.subtitleBackground = 1,
     this.gestures = true,
   });
 
@@ -35,13 +36,21 @@ class PlayerPreferences {
   /// Subtitle size step: 0 small, 1 medium, 2 large.
   final int subtitleSize;
   final int subtitleColor;
-  final bool subtitleBackground;
+
+  /// Subtitle background: 0 none, 1 semi-transparent, 2 solid.
+  final int subtitleBackground;
   final bool gestures;
 
   double get subtitleFontSize => switch (subtitleSize) {
     0 => 22,
     2 => 38,
     _ => 30,
+  };
+
+  double get subtitleBackdropAlpha => switch (subtitleBackground) {
+    0 => 0,
+    2 => 0.86,
+    _ => 0.55,
   };
 
   PlayerPreferences copyWith({
@@ -54,7 +63,7 @@ class PlayerPreferences {
     bool? autoPip,
     int? subtitleSize,
     int? subtitleColor,
-    bool? subtitleBackground,
+    int? subtitleBackground,
     bool? gestures,
   }) {
     return PlayerPreferences(
@@ -72,6 +81,21 @@ class PlayerPreferences {
     );
   }
 
+  /// Stores the highest available quality as no preference at all.
+  PlayerPreferences withQuality(String? quality) => PlayerPreferences(
+    quality: quality,
+    speed: speed,
+    seekSeconds: seekSeconds,
+    autoPlayNext: autoPlayNext,
+    skipIntro: skipIntro,
+    resume: resume,
+    autoPip: autoPip,
+    subtitleSize: subtitleSize,
+    subtitleColor: subtitleColor,
+    subtitleBackground: subtitleBackground,
+    gestures: gestures,
+  );
+
   Map<String, Object?> toJson() => <String, Object?>{
     'quality': quality,
     'speed': speed,
@@ -87,6 +111,7 @@ class PlayerPreferences {
   };
 
   static PlayerPreferences fromJson(Map<String, Object?> json) {
+    final Object? background = json['subtitleBackground'];
     return PlayerPreferences(
       quality: json['quality'] as String?,
       speed: (json['speed'] as num?)?.toDouble() ?? 1,
@@ -97,19 +122,21 @@ class PlayerPreferences {
       autoPip: json['autoPip'] as bool? ?? true,
       subtitleSize: (json['subtitleSize'] as num?)?.toInt() ?? 1,
       subtitleColor: (json['subtitleColor'] as num?)?.toInt() ?? 0xFFFFFFFF,
-      subtitleBackground: json['subtitleBackground'] as bool? ?? true,
+      // Older sessions stored the background as a simple on/off switch.
+      subtitleBackground: background is bool
+          ? (background ? 1 : 0)
+          : (background as num?)?.toInt() ?? 1,
       gestures: json['gestures'] as bool? ?? true,
     );
   }
 }
 
-const String _preferencesKey = 'player.preferences';
-
 class PlayerPreferencesController extends Notifier<PlayerPreferences> {
   @override
   PlayerPreferences build() {
-    final String? raw =
-        ref.read(sharedPreferencesProvider).getString(_preferencesKey);
+    final String? raw = ref
+        .read(sharedPreferencesProvider)
+        .getString(StorageKeys.playerPreferences);
     if (raw == null) return const PlayerPreferences();
     try {
       final Object? decoded = jsonDecode(raw);
@@ -129,11 +156,14 @@ class PlayerPreferencesController extends Notifier<PlayerPreferences> {
     state = preferences;
     await ref
         .read(sharedPreferencesProvider)
-        .setString(_preferencesKey, jsonEncode(preferences.toJson()));
+        .setString(
+          StorageKeys.playerPreferences,
+          jsonEncode(preferences.toJson()),
+        );
   }
 }
 
 final playerPreferencesProvider =
     NotifierProvider<PlayerPreferencesController, PlayerPreferences>(
-  PlayerPreferencesController.new,
-);
+      PlayerPreferencesController.new,
+    );

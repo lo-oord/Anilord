@@ -486,4 +486,272 @@ class AppLocalizationsAr extends AppLocalizations {
   String seekForwardSeconds(Object seconds) {
     return 'تقديم $seconds ثانية';
   }
+
+  @override
+  String get settingsSectionAppearance => 'الظهور والعرض';
+
+  @override
+  String get settingsSectionPlayer => 'المشغّل';
+
+  @override
+  String get settingsSectionDownloads => 'التنزيل والتخزين';
+
+  @override
+  String get settingsSectionNotifications => 'الإشعارات';
+
+  @override
+  String get settingsSectionAbout => 'حول التطبيق';
+
+  @override
+  String get settingsLanguage => 'اللغة';
+
+  @override
+  String get languageArabic => 'العربية';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get settingsTheme => 'السمة';
+
+  @override
+  String get themeSystem => 'تلقائي (حسب النظام)';
+
+  @override
+  String get themeLight => 'فاتح';
+
+  @override
+  String get themeDark => 'داكن';
+
+  @override
+  String get settingsAmoled => 'الوضع الأسود';
+
+  @override
+  String get settingsAmoledHint => 'موصى به لشاشات AMOLED';
+
+  @override
+  String get settingsFontSize => 'حجم الخط';
+
+  @override
+  String get fontSizeSmall => 'صغير';
+
+  @override
+  String get fontSizeDefault => 'افتراضي';
+
+  @override
+  String get fontSizeLarge => 'كبير';
+
+  @override
+  String get settingsCardLayout => 'شكل البطاقات';
+
+  @override
+  String get cardLayoutList => 'قائمة';
+
+  @override
+  String get cardLayoutGrid => 'شبكة';
+
+  @override
+  String get settingsDefaultQuality => 'الجودة الافتراضية';
+
+  @override
+  String get qualityHighest => 'الأعلى المتاحة';
+
+  @override
+  String get settingsDefaultSpeed => 'السرعة الافتراضية';
+
+  @override
+  String get settingsSeekDuration => 'مدة التقديم بالنقر المزدوج';
+
+  @override
+  String secondsShort(int seconds) {
+    return '‏$seconds ث';
+  }
+
+  @override
+  String get settingsGestures => 'الإيماءات';
+
+  @override
+  String get settingsAutoPlayNext => 'التشغيل التلقائي للحلقة التالية';
+
+  @override
+  String get settingsSkipIntro => 'زر تخطّي المقدمة';
+
+  @override
+  String get settingsResume => 'الاستئناف من آخر موضع';
+
+  @override
+  String get settingsAutoPip => 'صورة داخل صورة تلقائياً';
+
+  @override
+  String get settingsSubtitles => 'الترجمة';
+
+  @override
+  String get subtitleBackgroundNone => 'بلا خلفية';
+
+  @override
+  String get subtitleBackgroundSoft => 'شبه شفافة';
+
+  @override
+  String get subtitleBackgroundSolid => 'صلبة';
+
+  @override
+  String get subtitlePreview => 'هكذا تظهر الترجمة أثناء المشاهدة';
+
+  @override
+  String get subtitleBackgroundLabel => 'الخلفية';
+
+  @override
+  String get settingsDownloadQuality => 'جودة التنزيل الافتراضية';
+
+  @override
+  String get settingsFallbackQuality => 'الجودة البديلة';
+
+  @override
+  String get settingsWifiOnly => 'التنزيل عبر Wi-Fi فقط';
+
+  @override
+  String get settingsMaxSpeed => 'السرعة القصوى للتنزيل';
+
+  @override
+  String get speedUnlimited => 'غير محدودة';
+
+  @override
+  String speedLimit(String speed) {
+    return '$speed م.ب/ث';
+  }
+
+  @override
+  String get settingsConcurrent => 'عدد التنزيلات المتزامنة';
+
+  @override
+  String get settingsDeleteAfterWatch => 'حذف الحلقة بعد مشاهدتها';
+
+  @override
+  String get settingsStorageUsed => 'المساحة المستخدمة';
+
+  @override
+  String get settingsClearCache => 'مسح ذاكرة التخزين المؤقت';
+
+  @override
+  String get cacheClearTitle => 'مسح ذاكرة التخزين المؤقت';
+
+  @override
+  String get cacheClearBody =>
+      'سيتم حذف الصور المؤقتة وبيانات المصادر. لن تتأثر مكتبتك أو تقدّم المشاهدة.';
+
+  @override
+  String cacheCleared(String size) {
+    return 'تم تحرير $size';
+  }
+
+  @override
+  String get actionClear => 'مسح';
+
+  @override
+  String sizeKb(String value) {
+    return '$value ك.ب';
+  }
+
+  @override
+  String sizeMb(String value) {
+    return '$value م.ب';
+  }
+
+  @override
+  String get settingsNewEpisodes => 'إشعارات الحلقات الجديدة';
+
+  @override
+  String get settingsLibraryAlerts => 'إشعارات أعمال مكتبتي';
+
+  @override
+  String get settingsQuietHours => 'وقت الهدوء';
+
+  @override
+  String get settingsQuietFrom => 'من';
+
+  @override
+  String get settingsQuietTo => 'إلى';
+
+  @override
+  String get notificationsDenied => 'الإشعارات محظورة من إعدادات النظام.';
+
+  @override
+  String get openSettingsAction => 'الإعدادات';
+
+  @override
+  String get notificationNewEpisodesChannel => 'حلقات جديدة';
+
+  @override
+  String get notificationLibraryChannel => 'أعمال مكتبتي';
+
+  @override
+  String notificationEpisodeAvailable(int number) {
+    return 'الحلقة $number متاحة الآن';
+  }
+
+  @override
+  String notificationEpisodesCount(int count) {
+    return '$count حلقات جديدة';
+  }
+
+  @override
+  String get settingsCheckUpdates => 'التحقق من التحديثات';
+
+  @override
+  String get settingsChangelog => 'سجل التغييرات';
+
+  @override
+  String get settingsLicenses => 'التراخيص';
+
+  @override
+  String versionLabel(String version) {
+    return 'الإصدار $version';
+  }
+
+  @override
+  String updateAvailableTitle(String version) {
+    return 'إصدار جديد $version';
+  }
+
+  @override
+  String get updateDownload => 'تحميل';
+
+  @override
+  String get upToDate => 'أنت تستخدم أحدث إصدار';
+
+  @override
+  String get updateCheckFailed => 'تعذر التحقق من التحديثات الآن.';
+
+  @override
+  String get changelogEmpty => 'لا توجد ملاحظات لهذا الإصدار.';
+
+  @override
+  String get editProfile => 'تعديل الملف الشخصي';
+
+  @override
+  String get editProfileAction => 'حفظ';
+
+  @override
+  String get profileSaved => 'تم تحديث الملف الشخصي';
+
+  @override
+  String get avatarChange => 'تغيير الصورة';
+
+  @override
+  String get avatarPickFailed => 'تعذر اختيار الصورة.';
+
+  @override
+  String get avatarSaveFailed => 'تعذر حفظ الصورة.';
+
+  @override
+  String get profilePhoto => 'الصورة الشخصية';
+
+  @override
+  String get signOutAction => 'تسجيل الخروج';
+
+  @override
+  String get signOutTitle => 'تسجيل الخروج';
+
+  @override
+  String get signOutBody => 'هل تريد تسجيل الخروج من حسابك؟';
 }

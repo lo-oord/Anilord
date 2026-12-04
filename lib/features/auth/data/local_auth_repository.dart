@@ -27,6 +27,7 @@ class LocalAuthRepository implements AuthRepository {
   static const Duration _googleLatency = Duration(milliseconds: 1100);
   static const Duration _guestLatency = Duration(milliseconds: 300);
   static const Duration _resetLatency = Duration(milliseconds: 700);
+  static const Duration _profileLatency = Duration(milliseconds: 450);
 
   static const int _minimumPasswordLength = 6;
   static final RegExp _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
@@ -116,6 +117,41 @@ class LocalAuthRepository implements AuthRepository {
   @override
   Future<void> sendPasswordReset(String email) async {
     await _wait(_resetLatency);
+  }
+
+  @override
+  Future<AppUser> updateProfile({
+    required String displayName,
+    required String username,
+    String? avatarUrl,
+  }) async {
+    await _wait(_profileLatency);
+    final AppUser? session = _readSession();
+    if (session == null) throw const AuthInvalidCredentialsFailure();
+
+    final normalizedUsername = username.trim().toLowerCase();
+    if (!_usernamePattern.hasMatch(normalizedUsername)) {
+      throw const AuthUsernameTakenFailure();
+    }
+
+    final accounts = _readAccounts();
+    final index = accounts.indexWhere((account) => account.id == session.id);
+    if (index == -1) throw const AuthInvalidCredentialsFailure();
+    if (accounts.any(
+      (account) =>
+          account.id != session.id && account.username == normalizedUsername,
+    )) {
+      throw const AuthUsernameTakenFailure();
+    }
+
+    final account = accounts[index].copyWith(
+      displayName: displayName.trim(),
+      username: normalizedUsername,
+      avatarUrl: avatarUrl,
+    );
+    accounts[index] = account;
+    await _writeAccounts(accounts);
+    return _persist(account.toUser());
   }
 
   @override
@@ -250,6 +286,19 @@ class _LocalAccount {
 
   bool matches(String password) =>
       LocalAuthRepository._matches(password, secret);
+
+  _LocalAccount copyWith({
+    String? displayName,
+    String? username,
+    String? avatarUrl,
+  }) => _LocalAccount(
+    id: id,
+    displayName: displayName ?? this.displayName,
+    username: username ?? this.username,
+    email: email,
+    secret: secret,
+    avatarUrl: avatarUrl ?? this.avatarUrl,
+  );
 
   AppUser toUser() => AppUser(
     id: id,

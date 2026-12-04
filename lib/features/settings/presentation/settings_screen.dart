@@ -1,15 +1,55 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/widgets/section_scaffold.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/features/settings/presentation/sections/about_section.dart';
+import 'package:anilord/features/settings/presentation/sections/account_section.dart';
+import 'package:anilord/features/settings/presentation/sections/appearance_section.dart';
+import 'package:anilord/features/settings/presentation/sections/downloads_section.dart';
+import 'package:anilord/features/settings/presentation/sections/notifications_section.dart';
+import 'package:anilord/features/settings/presentation/sections/player_section.dart';
+import 'package:anilord/features/settings/presentation/widgets/profile_header.dart';
 
+/// The settings tab: the profile first, then the five groups of choices and
+/// the account row, on one calm scrolling page.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return SectionScaffold(
-      title: AppLocalizations.of(context).settingsTab,
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.lg,
+            FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
+          ),
+          children: <Widget>[
+            const ProfileHeader(),
+            Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                vertical: AppSpacing.xl,
+              ),
+              child: Divider(
+                height: 0.5,
+                thickness: 0.5,
+                color: scheme.onSurface.withValues(alpha: 0.08),
+              ),
+            ),
+            const AppearanceSection(),
+            const PlayerSection(),
+            const DownloadsSection(),
+            const NotificationsSection(),
+            const AboutSection(),
+            const AccountSection(),
+          ],
+        ),
+      ),
     );
   }
 }

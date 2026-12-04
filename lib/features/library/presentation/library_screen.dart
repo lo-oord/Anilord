@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/anime_grid_card.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
@@ -51,6 +53,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final List<WatchProgress> progress =
         ref.watch(watchProgressProvider).asData?.value ??
             const <WatchProgress>[];
+    final AnimeCardLayout layout = ref.watch(appSettingsProvider).cardLayout;
     final Map<LibrarySection, int> counts = <LibrarySection, int>{
       for (final LibrarySection section in LibrarySection.values)
         section: entries
@@ -117,6 +120,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     for (final LibrarySection section in LibrarySection.values)
                       _SectionList(
                         section: section,
+                        layout: layout,
                         entries: entries,
                         progress: progress,
                         loading:
@@ -184,6 +188,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 class _SectionList extends StatelessWidget {
   const _SectionList({
     required this.section,
+    required this.layout,
     required this.entries,
     required this.progress,
     required this.loading,
@@ -192,6 +197,7 @@ class _SectionList extends StatelessWidget {
   });
 
   final LibrarySection section;
+  final AnimeCardLayout layout;
   final List<LibraryEntry> entries;
   final List<WatchProgress> progress;
   final bool loading;
@@ -232,6 +238,31 @@ class _SectionList extends StatelessWidget {
             message: l10n.emptySection(section.label(l10n)),
           ),
         ],
+      );
+    }
+
+    if (layout == AnimeCardLayout.grid) {
+      return GridView.builder(
+        key: PageStorageKey<String>('library-grid-${section.name}'),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          AppSpacing.xs,
+          AppSpacing.md,
+          AppSpacing.lg,
+        ),
+        gridDelegate: animeGridDelegate,
+        itemCount: items.length,
+        itemBuilder: (BuildContext context, int index) {
+          final LibraryEntry entry = items[index];
+          return AnimeGridCard(
+            anime: entry.snapshot,
+            onTap: () => context.push(
+              '/anime/${entry.animeRef.opaque}',
+              extra: entry.snapshot,
+            ),
+            onLongPress: () => showLibrarySheet(context, entry.snapshot),
+          );
+        },
       );
     }
 
