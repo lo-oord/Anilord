@@ -18,6 +18,7 @@ import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/features/explore/domain/explore_request.dart';
 import 'package:anilord/features/explore/presentation/widgets/explore_search_field.dart';
 import 'package:anilord/features/explore/presentation/widgets/filters_sheet.dart';
 
@@ -57,6 +58,16 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       fetchPage: _fetchSuggestions,
     );
     _suggestions.fetchNextPage();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeRequest());
+  }
+
+  void _takeRequest() {
+    if (!mounted) return;
+    final AnimeFilters? request = ref.read(exploreRequestProvider);
+    if (request == null) return;
+    ref.read(exploreRequestProvider.notifier).consume();
+    _filters = request;
+    _apply(_searchController.text);
   }
 
   @override
@@ -214,12 +225,23 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     _setFilters(chosen);
   }
 
-  void _openDetails(AnimeSummary item) =>
-      context.push('/anime/${item.ref.opaque}');
+  void _openDetails(AnimeSummary item) => context.push(
+    '/anime/${item.ref.opaque}',
+    extra: item,
+  );
 
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    ref.listen<AnimeFilters?>(exploreRequestProvider, (
+      AnimeFilters? previous,
+      AnimeFilters? next,
+    ) {
+      if (next == null) return;
+      ref.read(exploreRequestProvider.notifier).consume();
+      _filters = next;
+      _apply(_searchController.text);
+    });
 
     return Scaffold(
       body: SafeArea(

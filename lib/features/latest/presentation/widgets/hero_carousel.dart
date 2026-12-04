@@ -159,7 +159,10 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
     _select((_index + (forward ? 1 : -1)) % widget.items.length);
   }
 
-  void _open(AnimeSummary item) => context.push('/anime/${item.ref.opaque}');
+  void _open(AnimeSummary item) => context.push(
+    '/anime/${item.ref.opaque}',
+    extra: item,
+  );
 
   @override
   Widget build(BuildContext context) {

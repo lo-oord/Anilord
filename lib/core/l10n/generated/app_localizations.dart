@@ -595,6 +595,168 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'رجوع'**
   String get backLabel;
+
+  /// No description provided for @shareAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'مشاركة'**
+  String get shareAction;
+
+  /// No description provided for @shareText.
+  ///
+  /// In ar, this message translates to:
+  /// **'شاهد {title} على Anilord'**
+  String shareText(String title);
+
+  /// No description provided for @watchNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'شاهد الآن'**
+  String get watchNow;
+
+  /// No description provided for @continueWatching.
+  ///
+  /// In ar, this message translates to:
+  /// **'تابع الحلقة {number}'**
+  String continueWatching(int number);
+
+  /// No description provided for @episodeCountLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} حلقة'**
+  String episodeCountLabel(int count);
+
+  /// No description provided for @episodesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقات ({count})'**
+  String episodesTitle(int count);
+
+  /// No description provided for @episodeSort.
+  ///
+  /// In ar, this message translates to:
+  /// **'ترتيب الحلقات'**
+  String get episodeSort;
+
+  /// No description provided for @infoStudio.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاستوديو'**
+  String get infoStudio;
+
+  /// No description provided for @infoSeason.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموسم'**
+  String get infoSeason;
+
+  /// No description provided for @infoEpisodeDuration.
+  ///
+  /// In ar, this message translates to:
+  /// **'مدة الحلقة'**
+  String get infoEpisodeDuration;
+
+  /// No description provided for @durationMinutes.
+  ///
+  /// In ar, this message translates to:
+  /// **'{minutes} د'**
+  String durationMinutes(int minutes);
+
+  /// No description provided for @showMore.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض المزيد'**
+  String get showMore;
+
+  /// No description provided for @showLess.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض أقل'**
+  String get showLess;
+
+  /// No description provided for @markWatched.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعليم كمُشاهدة'**
+  String get markWatched;
+
+  /// No description provided for @markUnwatched.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعليم كغير مُشاهدة'**
+  String get markUnwatched;
+
+  /// No description provided for @relatedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قد يعجبك أيضاً'**
+  String get relatedTitle;
+
+  /// No description provided for @sectionWatching.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُشاهده'**
+  String get sectionWatching;
+
+  /// No description provided for @sectionLater.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقاً'**
+  String get sectionLater;
+
+  /// No description provided for @sectionCompleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكتمل'**
+  String get sectionCompleted;
+
+  /// No description provided for @sectionSoon.
+  ///
+  /// In ar, this message translates to:
+  /// **'سأشاهده قريباً'**
+  String get sectionSoon;
+
+  /// No description provided for @emptySection.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد أعمال في {section}'**
+  String emptySection(String section);
+
+  /// No description provided for @lastWatchedEpisode.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر مشاهدة: الحلقة {number}'**
+  String lastWatchedEpisode(int number);
+
+  /// No description provided for @librarySheetTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة إلى المكتبة'**
+  String get librarySheetTitle;
+
+  /// No description provided for @removeFromLibrary.
+  ///
+  /// In ar, this message translates to:
+  /// **'إزالة من المكتبة'**
+  String get removeFromLibrary;
+
+  /// No description provided for @libraryAddedTo.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُضيف إلى {section}'**
+  String libraryAddedTo(String section);
+
+  /// No description provided for @libraryRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُزيل من المكتبة'**
+  String get libraryRemoved;
+
+  /// No description provided for @undo.
+  ///
+  /// In ar, this message translates to:
+  /// **'تراجع'**
+  String get undo;
 }
 
 class _AppLocalizationsDelegate

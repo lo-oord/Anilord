@@ -267,4 +267,101 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backLabel => 'Back';
+
+  @override
+  String get shareAction => 'Share';
+
+  @override
+  String shareText(String title) {
+    return 'Watch $title on Anilord';
+  }
+
+  @override
+  String get watchNow => 'Watch now';
+
+  @override
+  String continueWatching(int number) {
+    return 'Continue episode $number';
+  }
+
+  @override
+  String episodeCountLabel(int count) {
+    return '$count episodes';
+  }
+
+  @override
+  String episodesTitle(int count) {
+    return 'Episodes ($count)';
+  }
+
+  @override
+  String get episodeSort => 'Sort episodes';
+
+  @override
+  String get infoStudio => 'Studio';
+
+  @override
+  String get infoSeason => 'Season';
+
+  @override
+  String get infoEpisodeDuration => 'Episode duration';
+
+  @override
+  String durationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get showMore => 'Show more';
+
+  @override
+  String get showLess => 'Show less';
+
+  @override
+  String get markWatched => 'Mark as watched';
+
+  @override
+  String get markUnwatched => 'Mark as unwatched';
+
+  @override
+  String get relatedTitle => 'You might also like';
+
+  @override
+  String get sectionWatching => 'Watching';
+
+  @override
+  String get sectionLater => 'Later';
+
+  @override
+  String get sectionCompleted => 'Completed';
+
+  @override
+  String get sectionSoon => 'Watch soon';
+
+  @override
+  String emptySection(String section) {
+    return 'No titles in $section';
+  }
+
+  @override
+  String lastWatchedEpisode(int number) {
+    return 'Last watched: episode $number';
+  }
+
+  @override
+  String get librarySheetTitle => 'Add to library';
+
+  @override
+  String get removeFromLibrary => 'Remove from library';
+
+  @override
+  String libraryAddedTo(String section) {
+    return 'Added to $section';
+  }
+
+  @override
+  String get libraryRemoved => 'Removed from library';
+
+  @override
+  String get undo => 'Undo';
 }

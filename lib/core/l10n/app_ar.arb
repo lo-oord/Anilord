@@ -96,5 +96,88 @@
   "sortAlphabetical": "أبجدياً",
   "filtersReset": "إعادة تعيين",
   "filtersApply": "تطبيق",
-  "backLabel": "رجوع"
+  "backLabel": "رجوع",
+  "shareAction": "مشاركة",
+  "shareText": "شاهد {title} على Anilord",
+  "@shareText": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "watchNow": "شاهد الآن",
+  "continueWatching": "تابع الحلقة {number}",
+  "@continueWatching": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "episodeCountLabel": "{count} حلقة",
+  "@episodeCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "episodesTitle": "الحلقات ({count})",
+  "@episodesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "episodeSort": "ترتيب الحلقات",
+  "infoStudio": "الاستوديو",
+  "infoSeason": "الموسم",
+  "infoEpisodeDuration": "مدة الحلقة",
+  "durationMinutes": "{minutes} د",
+  "@durationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "showMore": "عرض المزيد",
+  "showLess": "عرض أقل",
+  "markWatched": "تعليم كمُشاهدة",
+  "markUnwatched": "تعليم كغير مُشاهدة",
+  "relatedTitle": "قد يعجبك أيضاً",
+  "sectionWatching": "أُشاهده",
+  "sectionLater": "لاحقاً",
+  "sectionCompleted": "مكتمل",
+  "sectionSoon": "سأشاهده قريباً",
+  "emptySection": "لا توجد أعمال في {section}",
+  "@emptySection": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "lastWatchedEpisode": "آخر مشاهدة: الحلقة {number}",
+  "@lastWatchedEpisode": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "librarySheetTitle": "إضافة إلى المكتبة",
+  "removeFromLibrary": "إزالة من المكتبة",
+  "libraryAddedTo": "أُضيف إلى {section}",
+  "@libraryAddedTo": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoved": "أُزيل من المكتبة",
+  "undo": "تراجع"
 }

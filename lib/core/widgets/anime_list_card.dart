@@ -22,6 +22,7 @@ class AnimeListCard extends StatefulWidget {
     required this.rating,
     required this.coverUrl,
     required this.badge,
+    this.heroTag,
     this.onTap,
     super.key,
   });
@@ -41,6 +42,7 @@ class AnimeListCard extends StatefulWidget {
           onTap: onTap,
         );
 
+
   AnimeListCard.anime({
     required AnimeSummary anime,
     VoidCallback? onTap,
@@ -55,6 +57,7 @@ class AnimeListCard extends StatefulWidget {
               ? (anime.bannerUrl ?? '')
               : anime.coverUrl,
           badge: AnimeCardBadge.status(anime.status),
+          heroTag: anime.ref.opaque,
           onTap: onTap,
         );
 
@@ -64,6 +67,7 @@ class AnimeListCard extends StatefulWidget {
   final double? rating;
   final String coverUrl;
   final AnimeCardBadge badge;
+  final String? heroTag;
   final VoidCallback? onTap;
 
   @override
@@ -99,14 +103,7 @@ class _AnimeListCardState extends State<AnimeListCard> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              AppNetworkImage(
-                url: widget.coverUrl,
-                width: _coverWidth,
-                height: _coverHeight,
-                radius: AppRadii.medium,
-                cacheWidth: (_coverWidth * ratio).round(),
-                cacheHeight: (_coverHeight * ratio).round(),
-              ),
+              _cover(context, ratio),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -159,6 +156,20 @@ class _AnimeListCardState extends State<AnimeListCard> {
         ),
       ),
     );
+  }
+
+  Widget _cover(BuildContext context, double ratio) {
+    final Widget image = AppNetworkImage(
+      url: widget.coverUrl,
+      width: _coverWidth,
+      height: _coverHeight,
+      radius: AppRadii.medium,
+      cacheWidth: (_coverWidth * ratio).round(),
+      cacheHeight: (_coverHeight * ratio).round(),
+    );
+    final String? tag = widget.heroTag;
+    if (tag == null) return image;
+    return Hero(tag: 'anime-cover:$tag', child: image);
   }
 
   Widget _badge(BuildContext context) {

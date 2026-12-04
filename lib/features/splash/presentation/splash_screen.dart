@@ -6,6 +6,7 @@ import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:anilord/features/library/data/library_providers.dart';
 
 /// Continues the native splash: the same logo, at its native size, in the same
 /// centred position on the same background, now fading in with a whisper of
@@ -37,9 +38,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     if (!mounted) return;
     setState(() => _visible = true);
 
-    final Future<void> ready = ref
-        .read(authControllerProvider.future)
-        .then<void>((_) {}, onError: (Object _) {});
+    final Future<void> ready = Future.wait<void>(
+      <Future<void>>[
+        ref
+            .read(authControllerProvider.future)
+            .then<void>((_) {}, onError: (Object _) {}),
+        openLibraryStorage(),
+      ],
+    );
     await Future.wait<void>(<Future<void>>[
       Future<void>.delayed(_minimumDisplay),
       ready,

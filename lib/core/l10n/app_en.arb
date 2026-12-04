@@ -96,5 +96,88 @@
   "sortAlphabetical": "Alphabetical",
   "filtersReset": "Reset",
   "filtersApply": "Apply",
-  "backLabel": "Back"
+  "backLabel": "Back",
+  "shareAction": "Share",
+  "shareText": "Watch {title} on Anilord",
+  "@shareText": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "watchNow": "Watch now",
+  "continueWatching": "Continue episode {number}",
+  "@continueWatching": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "episodeCountLabel": "{count} episodes",
+  "@episodeCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "episodesTitle": "Episodes ({count})",
+  "@episodesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "episodeSort": "Sort episodes",
+  "infoStudio": "Studio",
+  "infoSeason": "Season",
+  "infoEpisodeDuration": "Episode duration",
+  "durationMinutes": "{minutes} min",
+  "@durationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "showMore": "Show more",
+  "showLess": "Show less",
+  "markWatched": "Mark as watched",
+  "markUnwatched": "Mark as unwatched",
+  "relatedTitle": "You might also like",
+  "sectionWatching": "Watching",
+  "sectionLater": "Later",
+  "sectionCompleted": "Completed",
+  "sectionSoon": "Watch soon",
+  "emptySection": "No titles in {section}",
+  "@emptySection": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "lastWatchedEpisode": "Last watched: episode {number}",
+  "@lastWatchedEpisode": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "librarySheetTitle": "Add to library",
+  "removeFromLibrary": "Remove from library",
+  "libraryAddedTo": "Added to {section}",
+  "@libraryAddedTo": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoved": "Removed from library",
+  "undo": "Undo"
 }

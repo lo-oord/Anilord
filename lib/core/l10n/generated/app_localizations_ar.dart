@@ -265,4 +265,101 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get backLabel => 'رجوع';
+
+  @override
+  String get shareAction => 'مشاركة';
+
+  @override
+  String shareText(String title) {
+    return 'شاهد $title على Anilord';
+  }
+
+  @override
+  String get watchNow => 'شاهد الآن';
+
+  @override
+  String continueWatching(int number) {
+    return 'تابع الحلقة $number';
+  }
+
+  @override
+  String episodeCountLabel(int count) {
+    return '$count حلقة';
+  }
+
+  @override
+  String episodesTitle(int count) {
+    return 'الحلقات ($count)';
+  }
+
+  @override
+  String get episodeSort => 'ترتيب الحلقات';
+
+  @override
+  String get infoStudio => 'الاستوديو';
+
+  @override
+  String get infoSeason => 'الموسم';
+
+  @override
+  String get infoEpisodeDuration => 'مدة الحلقة';
+
+  @override
+  String durationMinutes(int minutes) {
+    return '$minutes د';
+  }
+
+  @override
+  String get showMore => 'عرض المزيد';
+
+  @override
+  String get showLess => 'عرض أقل';
+
+  @override
+  String get markWatched => 'تعليم كمُشاهدة';
+
+  @override
+  String get markUnwatched => 'تعليم كغير مُشاهدة';
+
+  @override
+  String get relatedTitle => 'قد يعجبك أيضاً';
+
+  @override
+  String get sectionWatching => 'أُشاهده';
+
+  @override
+  String get sectionLater => 'لاحقاً';
+
+  @override
+  String get sectionCompleted => 'مكتمل';
+
+  @override
+  String get sectionSoon => 'سأشاهده قريباً';
+
+  @override
+  String emptySection(String section) {
+    return 'لا توجد أعمال في $section';
+  }
+
+  @override
+  String lastWatchedEpisode(int number) {
+    return 'آخر مشاهدة: الحلقة $number';
+  }
+
+  @override
+  String get librarySheetTitle => 'إضافة إلى المكتبة';
+
+  @override
+  String get removeFromLibrary => 'إزالة من المكتبة';
+
+  @override
+  String libraryAddedTo(String section) {
+    return 'أُضيف إلى $section';
+  }
+
+  @override
+  String get libraryRemoved => 'أُزيل من المكتبة';
+
+  @override
+  String get undo => 'تراجع';
 }
