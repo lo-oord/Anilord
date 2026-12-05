@@ -5,6 +5,7 @@ import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/extractors/video_extractors.dart';
+import 'package:anilord/core/sources/latest_enricher.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
@@ -69,14 +70,18 @@ final animeRepositoryProvider = Provider<AnimeRepository>((ref) {
   return buildAnimeRepository(config: config);
 });
 
+/// Reads the fields the latest feed leaves out, three titles at a time.
+final latestEnricherProvider = Provider<LatestEnricher>(
+  (ref) => LatestEnricher(ref.watch(animeRepositoryProvider)),
+);
+
 /// The aggregated latest-episodes feed.
 final latestFeedProvider =
     AsyncNotifierProvider<LatestFeedController, PagedResult<LatestEpisode>>(
-  LatestFeedController.new,
-);
+      LatestFeedController.new,
+    );
 
-class LatestFeedController
-    extends AsyncNotifier<PagedResult<LatestEpisode>> {
+class LatestFeedController extends AsyncNotifier<PagedResult<LatestEpisode>> {
   bool _busy = false;
 
   @override
@@ -106,11 +111,10 @@ final featuredBatchesProvider = StreamProvider<PagedResult<AnimeSummary>>(
 /// The aggregated featured feed used by the hero and suggestions.
 final featuredFeedProvider =
     AsyncNotifierProvider<FeaturedFeedController, PagedResult<AnimeSummary>>(
-  FeaturedFeedController.new,
-);
+      FeaturedFeedController.new,
+    );
 
-class FeaturedFeedController
-    extends AsyncNotifier<PagedResult<AnimeSummary>> {
+class FeaturedFeedController extends AsyncNotifier<PagedResult<AnimeSummary>> {
   bool _busy = false;
 
   @override
@@ -135,18 +139,15 @@ class FeaturedFeedController
 /// The aggregated search feed, reset on every new query or filter.
 final searchFeedProvider =
     AsyncNotifierProvider<SearchFeedController, PagedResult<AnimeSummary>>(
-  SearchFeedController.new,
-);
+      SearchFeedController.new,
+    );
 
 class SearchFeedController extends AsyncNotifier<PagedResult<AnimeSummary>> {
   bool _busy = false;
 
   @override
   Future<PagedResult<AnimeSummary>> build() async =>
-      const PagedResult(
-        items: <AnimeSummary>[],
-        hasNextPage: false,
-      );
+      const PagedResult(items: <AnimeSummary>[], hasNextPage: false);
 
   Future<void> search(String query, AnimeFilters filters) async {
     state = const AsyncLoading();
@@ -171,19 +172,23 @@ class SearchFeedController extends AsyncNotifier<PagedResult<AnimeSummary>> {
 }
 
 /// The details of one title, routed to its own catalogue.
-final animeDetailsProvider =
-    FutureProvider.family<AnimeDetails, AnimeRef>((ref, animeRef) {
+final animeDetailsProvider = FutureProvider.family<AnimeDetails, AnimeRef>((
+  ref,
+  animeRef,
+) {
   return ref.watch(animeRepositoryProvider).details(animeRef);
 });
 
 /// The episodes of one title.
-final animeEpisodesProvider =
-    FutureProvider.family<List<Episode>, AnimeRef>((ref, animeRef) {
+final animeEpisodesProvider = FutureProvider.family<List<Episode>, AnimeRef>((
+  ref,
+  animeRef,
+) {
   return ref.watch(animeRepositoryProvider).episodes(animeRef);
 });
 
 /// The mirrors of one episode.
 final episodeServersProvider =
     FutureProvider.family<List<VideoServer>, EpisodeRef>((ref, episodeRef) {
-  return ref.watch(animeRepositoryProvider).servers(episodeRef);
-});
+      return ref.watch(animeRepositoryProvider).servers(episodeRef);
+    });

@@ -24,44 +24,46 @@ class AnimeListCard extends StatefulWidget {
     required this.badge,
     this.heroTag,
     this.releasedAt,
+    this.pending = false,
     this.onTap,
     super.key,
   });
 
   AnimeListCard.episode({
     required LatestEpisode episode,
+    bool pending = false,
     VoidCallback? onTap,
     Key? key,
   }) : this._(
-          key: key,
-          variant: AnimeCardVariant.episode,
-          title: episode.animeTitle,
-          genres: episode.genres,
-          rating: episode.rating,
-          coverUrl: episode.coverUrl,
-          badge: AnimeCardBadge.episode(episode.episodeNumber),
-          releasedAt: episode.releasedAt,
-          onTap: onTap,
-        );
-
+         key: key,
+         pending: pending,
+         variant: AnimeCardVariant.episode,
+         title: episode.animeTitle,
+         genres: episode.genres,
+         rating: episode.rating,
+         coverUrl: episode.coverUrl,
+         badge: AnimeCardBadge.episode(episode.episodeNumber),
+         releasedAt: episode.releasedAt,
+         onTap: onTap,
+       );
 
   AnimeListCard.anime({
     required AnimeSummary anime,
     VoidCallback? onTap,
     Key? key,
   }) : this._(
-          key: key,
-          variant: AnimeCardVariant.anime,
-          title: anime.title,
-          genres: anime.genres,
-          rating: anime.rating,
-          coverUrl: anime.coverUrl.isEmpty
-              ? (anime.bannerUrl ?? '')
-              : anime.coverUrl,
-          badge: AnimeCardBadge.status(anime.status),
-          heroTag: anime.ref.opaque,
-          onTap: onTap,
-        );
+         key: key,
+         variant: AnimeCardVariant.anime,
+         title: anime.title,
+         genres: anime.genres,
+         rating: anime.rating,
+         coverUrl: anime.coverUrl.isEmpty
+             ? (anime.bannerUrl ?? '')
+             : anime.coverUrl,
+         badge: AnimeCardBadge.status(anime.status),
+         heroTag: anime.ref.opaque,
+         onTap: onTap,
+       );
 
   final AnimeCardVariant variant;
   final String title;
@@ -73,6 +75,10 @@ class AnimeListCard extends StatefulWidget {
 
   /// The episode's release moment, shown as a relative label under its row.
   final DateTime? releasedAt;
+
+  /// True while the extra fields are still being read: the rows they will
+  /// occupy keep their height with a small placeholder instead of collapsing.
+  final bool pending;
   final VoidCallback? onTap;
 
   @override
@@ -133,6 +139,13 @@ class _AnimeListCardState extends State<AnimeListCard> {
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
+                    ] else if (widget.pending) ...[
+                      const SizedBox(height: 6),
+                      _placeholder(
+                        scheme,
+                        width: 118,
+                        height: theme.textTheme.bodySmall?.fontSize ?? 12,
+                      ),
                     ],
                     const SizedBox(height: AppSpacing.xs),
                     Row(
@@ -149,6 +162,14 @@ class _AnimeListCardState extends State<AnimeListCard> {
                             style: theme.textTheme.labelMedium,
                           ),
                           const SizedBox(width: AppSpacing.xs),
+                        ] else if (widget.pending) ...[
+                          _placeholder(
+                            scheme,
+                            width: 30,
+                            height: 12,
+                            radius: 3,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
                         ],
                         Flexible(child: _badge(context)),
                       ],
@@ -156,6 +177,9 @@ class _AnimeListCardState extends State<AnimeListCard> {
                     if (widget.releasedAt != null) ...[
                       const SizedBox(height: AppSpacing.xxs),
                       _ReleaseTime(releasedAt: widget.releasedAt!),
+                    ] else if (widget.pending) ...[
+                      const SizedBox(height: AppSpacing.xxs),
+                      _placeholder(scheme, width: 64, height: 10, radius: 3),
                     ],
                   ],
                 ),
@@ -163,6 +187,23 @@ class _AnimeListCardState extends State<AnimeListCard> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// A quiet block the size of the value it stands in for.
+  Widget _placeholder(
+    ColorScheme scheme, {
+    required double width,
+    required double height,
+    double radius = 4,
+  }) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(radius),
       ),
     );
   }
@@ -229,7 +270,11 @@ String animeStatusLabel(AppLocalizations l10n, AnimeStatus status) =>
 
 /// The status mark shared by the list card and the grid card.
 class AnimeStatusPill extends StatelessWidget {
-  const AnimeStatusPill({required this.status, this.compact = false, super.key});
+  const AnimeStatusPill({
+    required this.status,
+    this.compact = false,
+    super.key,
+  });
 
   final AnimeStatus status;
   final bool compact;
@@ -302,9 +347,8 @@ class _ReleaseTime extends ConsumerWidget {
             relativeReleaseTime(context, l10n, releasedAt, now),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
       ],

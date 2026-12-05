@@ -14,6 +14,8 @@ import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
+import 'package:anilord/core/sources/support/feed_cache.dart';
+import 'package:anilord/core/sources/support/source_timing.dart';
 
 /// The single entry point the interface uses for every catalogue.
 ///
@@ -23,10 +25,13 @@ import 'package:anilord/core/sources/stream_resolver.dart';
 class AnimeRepository {
   AnimeRepository({
     required List<AnimeSource> sources,
+    FeedCache? feedCache,
     this.timeout = const Duration(seconds: 15),
-  }) : _sources = List<AnimeSource>.unmodifiable(sources);
+  }) : _sources = List<AnimeSource>.unmodifiable(sources),
+       _feedCache = feedCache ?? FeedCache();
 
   final List<AnimeSource> _sources;
+  final FeedCache _feedCache;
   final Duration timeout;
 
   /// The one resolver every player and download reads streams from.
@@ -50,10 +55,8 @@ class AnimeRepository {
     dateOf: (item) => item.releasedAt,
   );
 
-  _Feed<AnimeSummary> _newFeaturedFeed() => _Feed<AnimeSummary>(
-    this,
-    (source, page) => source.getFeatured(page),
-  );
+  _Feed<AnimeSummary> _newFeaturedFeed() =>
+      _Feed<AnimeSummary>(this, (source, page) => source.getFeatured(page));
 
   /// Drops every in-memory answer and page cursor, so the next request reads
   /// the catalogues afresh. Used by «مسح ذاكرة التخزين المؤقت».
@@ -73,28 +76,68 @@ class AnimeRepository {
       _latest.load(next: false);
 
   /// The newest episodes, emitted once per catalogue the moment it answers.
-  Stream<PagedResult<LatestEpisode>> latestBatches() => _latest.batches();
+  ///
+  /// The first page saved by the previous session is emitted before any
+  /// request, then replaced by the live answer, so the list paints at once.
+  Stream<PagedResult<LatestEpisode>> latestBatches() async* {
+    final PagedResult<LatestEpisode>? cached = await cachedLatest();
+    if (cached != null) yield cached;
+    yield* _latest.batches(
+      onFirstPage: (PagedResult<LatestEpisode> snapshot) =>
+          _feedCache.write('latest', <Map<String, Object?>>[
+            for (final LatestEpisode item in snapshot.items) item.toJson(),
+          ]),
+    );
+  }
+
+  /// The first page of the latest feed stored by an earlier session.
+  Future<PagedResult<LatestEpisode>?> cachedLatest() async {
+    final rows = await _feedCache.read('latest');
+    if (rows == null || rows.isEmpty) return null;
+    return PagedResult<LatestEpisode>(
+      items: <LatestEpisode>[
+        for (final row in rows) LatestEpisode.fromJson(row),
+      ],
+      hasNextPage: true,
+    );
+  }
 
   Future<PagedResult<LatestEpisode>> nextLatestEpisodes() =>
       _latest.load(next: true);
 
   bool get hasMoreLatestEpisodes => _latest.hasMore;
 
-  Future<PagedResult<AnimeSummary>> featured() =>
-      _featured.load(next: false);
+  Future<PagedResult<AnimeSummary>> featured() => _featured.load(next: false);
 
-  /// The featured titles, emitted once per catalogue the moment it answers.
-  Stream<PagedResult<AnimeSummary>> featuredBatches() => _featured.batches();
+  /// The featured titles, emitted once per catalogue the moment it answers,
+  /// after the first page saved by the previous session.
+  Stream<PagedResult<AnimeSummary>> featuredBatches() async* {
+    final PagedResult<AnimeSummary>? cached = await cachedFeatured();
+    if (cached != null) yield cached;
+    yield* _featured.batches(
+      onFirstPage: (PagedResult<AnimeSummary> snapshot) =>
+          _feedCache.write('featured', <Map<String, Object?>>[
+            for (final AnimeSummary item in snapshot.items) item.toJson(),
+          ]),
+    );
+  }
+
+  /// The first page of the featured feed stored by an earlier session.
+  Future<PagedResult<AnimeSummary>?> cachedFeatured() async {
+    final rows = await _feedCache.read('featured');
+    if (rows == null || rows.isEmpty) return null;
+    return PagedResult<AnimeSummary>(
+      items: <AnimeSummary>[for (final row in rows) AnimeSummary.fromJson(row)],
+      hasNextPage: true,
+    );
+  }
 
   Future<PagedResult<AnimeSummary>> nextFeatured() =>
       _featured.load(next: true);
 
   bool get hasMoreFeatured => _featured.hasMore;
 
-  Future<PagedResult<AnimeSummary>> search(
-    String query,
-    AnimeFilters filters,
-  ) {
+  Future<PagedResult<AnimeSummary>> search(String query, AnimeFilters filters) {
     final key = '${query.trim()}|${filters.toJson()}';
     if (key != _searchKey || _searchFeed == null) {
       _searchKey = key;
@@ -126,9 +169,7 @@ class AnimeRepository {
   Future<PagedResult<AnimeSummary>> nextSearch() {
     final feed = _searchFeed;
     if (feed == null) {
-      return Future<PagedResult<AnimeSummary>>.value(
-        const PagedResult.empty(),
-      );
+      return Future<PagedResult<AnimeSummary>>.value(const PagedResult.empty());
     }
     return feed.load(next: true);
   }
@@ -206,7 +247,7 @@ class AnimeRepository {
   ) async {
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        return await call().timeout(timeout);
+        return await timedSource(source.id, step, call).timeout(timeout);
       } on Object catch (error) {
         _log(source, step, error);
         if (attempt == 0) await _backoff();
@@ -225,7 +266,7 @@ class AnimeRepository {
     Object? error;
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        return await call().timeout(timeout);
+        return await timedSource(source.id, step, call).timeout(timeout);
       } on Object catch (failure) {
         error = failure;
         _log(source, step, failure);
@@ -243,19 +284,18 @@ class AnimeRepository {
     final right = b.best;
     if (left == null) return 1;
     if (right == null) return -1;
-    final byFormat = _formatRank(left.format).compareTo(
-      _formatRank(right.format),
-    );
+    final byFormat = _formatRank(left.format)
+        .compareTo(_formatRank(right.format));
     if (byFormat != 0) return byFormat;
     return right.qualityRank.compareTo(left.qualityRank);
   }
 
   static int _formatRank(VideoFormat format) => switch (format) {
-        VideoFormat.hls => 0,
-        VideoFormat.dash => 1,
-        VideoFormat.mp4 => 2,
-        VideoFormat.other => 3,
-      };
+    VideoFormat.hls => 0,
+    VideoFormat.dash => 1,
+    VideoFormat.mp4 => 2,
+    VideoFormat.other => 3,
+  };
 
   T? _cached<T extends Object>(String key) {
     final entry = _cache[key];
@@ -281,9 +321,7 @@ class AnimeRepository {
 
   void _log(AnimeSource source, String step, Object error) {
     if (!kDebugMode) return;
-    debugPrint(
-      '[source:${source.id}] $step failed with ${error.runtimeType}',
-    );
+    debugPrint('[source:${source.id}] $step failed with ${error.runtimeType}');
   }
 }
 
@@ -296,12 +334,7 @@ class _CacheEntry {
 
 /// Keeps one independent page cursor per catalogue and merges the results.
 class _Feed<T extends Object> {
-  _Feed(
-    this._repository,
-    this._fetch, {
-    this.latest = false,
-    this.dateOf,
-  });
+  _Feed(this._repository, this._fetch, {this.latest = false, this.dateOf});
 
   final AnimeRepository _repository;
   final Future<PagedResult<T>> Function(AnimeSource source, int page) _fetch;
@@ -336,7 +369,9 @@ class _Feed<T extends Object> {
   /// Reads the first page from every catalogue in parallel and emits the
   /// merged list each time one of them answers, so a slow or failing
   /// catalogue never holds back the others.
-  Stream<PagedResult<T>> batches() {
+  Stream<PagedResult<T>> batches({
+    Future<void> Function(PagedResult<T> snapshot)? onFirstPage,
+  }) {
     final controller = StreamController<PagedResult<T>>();
     final int total = _repository.sources.length;
     if (total == 0) {
@@ -350,8 +385,13 @@ class _Feed<T extends Object> {
           remaining--;
           if (controller.isClosed) return;
           _hasMoreAny = _hasMore.values.any((value) => value);
-          controller.add(_snapshot());
-          if (remaining == 0) unawaited(controller.close());
+          final PagedResult<T> snapshot = _snapshot();
+          controller.add(snapshot);
+          if (remaining == 0) {
+            final persist = onFirstPage;
+            if (persist != null) unawaited(persist(snapshot));
+            unawaited(controller.close());
+          }
         }),
       );
     }

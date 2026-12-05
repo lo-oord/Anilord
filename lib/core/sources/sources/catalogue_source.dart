@@ -321,14 +321,33 @@ class CatalogueSource implements AnimeSource {
     final itemId =
         hit.str('anime_id') ?? hit.str('objectID') ?? hit.str('name');
     if (itemId == null) throw const NotFoundFailure();
+    // Artwork is published at several sizes; the widest one is kept.
     final cover =
-        hit.str('cover_uri') ??
-        hit.str('poster_uri') ??
         poster.str('large') ??
-        poster.str('medium') ??
         hit.str('aniList_poster') ??
         hit.str('poster_url_aniList') ??
+        hit.str('cover_uri') ??
+        hit.str('poster_uri') ??
+        poster.str('medium') ??
         '';
+    final banner =
+        hit.str('banner_uri') ??
+        hit.str('aniList_banner') ??
+        hit.str('banner_url_aniList') ??
+        poster.str('banner') ??
+        (cover.isEmpty ? null : cover);
+    // The index nests the score as `{rate, totalRatingsCount}`; some mirrors
+    // keep a plain number beside it.
+    final rating = _ratingOf(hit);
+    final episodes =
+        details.integer('eps_num') ??
+        details.integer('episodes') ??
+        hit.integer('episodes');
+    final alternative =
+        details.str('english_title') ??
+        hit.str('english_title') ??
+        hit.obj('alternative_titles').str('en') ??
+        hit.list('other_names').asStringList().firstOrNull;
 
     return AnimeSummary(
       ref: AnimeRef(
@@ -341,15 +360,15 @@ class CatalogueSource implements AnimeSource {
           hit.str('english_title') ??
           details.str('english_title') ??
           itemId,
-      alternativeTitle:
-          hit.str('english_title') ?? hit.obj('alternative_titles').str('en'),
+      alternativeTitle: alternative,
       coverUrl: cover,
-      bannerUrl: cover.isEmpty ? null : cover,
+      bannerUrl: banner,
       genres: hit.list('tags').asStringList(),
-      rating: _saneRating(hit.dbl('rating')),
+      rating: _saneRating(rating),
       status: AnimeStatus.fromRaw(details.str('state') ?? hit.str('status')),
       type: AnimeType.fromRaw(details.str('type') ?? hit.str('type')),
       year: details.integer('year') ?? hit.integer('year'),
+      totalEpisodes: episodes,
     );
   }
 
@@ -359,7 +378,10 @@ class CatalogueSource implements AnimeSource {
     final synopsis = cleanHtml(
       hit.str('story') ?? details.str('description') ?? summary.title,
     );
-    final episodes = details.integer('episodes') ?? hit.integer('episodes');
+    final episodes =
+        details.integer('eps_num') ??
+        details.integer('episodes') ??
+        hit.integer('episodes');
     final minutes = details.integer('duration') ?? hit.integer('duration');
     final studio = details.list('studio').asStringList();
 
@@ -367,7 +389,7 @@ class CatalogueSource implements AnimeSource {
       summary: summary,
       synopsis: synopsis,
       studio: studio.isEmpty ? null : studio.first,
-      season: details.str('season'),
+      season: details.str('season_name') ?? details.str('season'),
       episodeDuration: minutes == null ? null : Duration(minutes: minutes),
       totalEpisodes: episodes,
     );
@@ -494,6 +516,17 @@ class CatalogueSource implements AnimeSource {
     return clean.isEmpty ? 'anime_list/$key' : clean;
   }
 
+  /// The score a hit publishes, from the nested map or the flat field.
+  static double? _ratingOf(Map<String, dynamic> hit) {
+    final raw = hit['rating'];
+    if (raw is Map) {
+      final rate = raw['rate'];
+      if (rate is num) return rate.toDouble();
+    }
+    if (raw is num) return raw.toDouble();
+    return hit.dbl('average_rate');
+  }
+
   static double? _saneRating(double? rating) {
     if (rating == null || rating <= 0) return null;
     if (rating > 10) return (rating / 10).clamp(0, 10).toDouble();
@@ -574,10 +607,17 @@ List<Map<String, Object?>> _parseEpisodeDocuments(Map<String, Object?> args) {
       title: rawTitle,
       thumbnailUrl:
           document.str('image_url') ??
-          document.str('image') ??
+          document.str('image_uri') ??
           document.str('thumbnail') ??
+          document.str('thumb_uri') ??
+          document.str('image') ??
           document.str('cover_uri'),
-      releasedAt: DateTime.tryParse(document.str('created_at') ?? ''),
+      releasedAt: DateTime.tryParse(
+        document.str('created_at') ??
+            document.str('released_at') ??
+            document.str('date') ??
+            '',
+      ),
     );
     episodes.add(episode.toJson());
   }

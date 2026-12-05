@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 
 /// The browser identity every ported source expects.
 const String kSourceUserAgent =
@@ -34,33 +37,51 @@ abstract final class SourceHttp {
   );
 
   /// Client used by the video extractors: short timeouts, redirects followed.
-  static Dio mediaClient() => Dio(
-    BaseOptions(
-      connectTimeout: mediaConnectTimeout,
-      receiveTimeout: mediaReceiveTimeout,
-      followRedirects: true,
-      maxRedirects: 5,
-      headers: <String, String>{'User-Agent': kSourceUserAgent},
-      responseType: ResponseType.plain,
-      validateStatus: (int? status) => status != null && status < 400,
+  static Dio mediaClient() => _tuned(
+    Dio(
+      BaseOptions(
+        connectTimeout: mediaConnectTimeout,
+        receiveTimeout: mediaReceiveTimeout,
+        followRedirects: true,
+        maxRedirects: 5,
+        headers: <String, String>{'User-Agent': kSourceUserAgent},
+        responseType: ResponseType.plain,
+        validateStatus: (int? status) => status != null && status < 400,
+      ),
     ),
   );
+
+  /// Keeps the socket open between calls and lets the platform inflate gzip,
+  /// so repeated catalogue requests skip a handshake and a re-download.
+  static Dio _tuned(Dio dio) {
+    dio.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: () {
+        final HttpClient client = HttpClient();
+        client.autoUncompress = true;
+        client.idleTimeout = const Duration(seconds: 20);
+        return client;
+      },
+    );
+    return dio;
+  }
 
   static Dio _build(
     ResponseType responseType, {
     required Map<String, String> headers,
-  }) => Dio(
-    BaseOptions(
-      connectTimeout: connectTimeout,
-      sendTimeout: sendTimeout,
-      receiveTimeout: receiveTimeout,
-      headers: <String, String>{
-        'User-Agent': kSourceUserAgent,
-        'Accept-Language': 'ar,en;q=0.8',
-        ...headers,
-      },
-      responseType: responseType,
-      validateStatus: (int? status) => status != null && status < 500,
+  }) => _tuned(
+    Dio(
+      BaseOptions(
+        connectTimeout: connectTimeout,
+        sendTimeout: sendTimeout,
+        receiveTimeout: receiveTimeout,
+        headers: <String, String>{
+          'User-Agent': kSourceUserAgent,
+          'Accept-Language': 'ar,en;q=0.8',
+          ...headers,
+        },
+        responseType: responseType,
+        validateStatus: (int? status) => status != null && status < 500,
+      ),
     ),
   );
 }

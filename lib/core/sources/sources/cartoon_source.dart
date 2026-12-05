@@ -125,8 +125,19 @@ class CartoonSource implements AnimeSource {
             animeKey: animeId,
             key: episodeId,
           ),
-          episodeNumber: map.integer('number') ?? 0,
+          episodeNumber: resolveEpisodeNumber(
+            declared: map.integer('number'),
+            title: map.str('pref') ?? map.str('title'),
+            key: episodeId,
+            fallbackIndex: items.length + 1,
+          ),
           coverUrl: map.str('cover_full_path') ?? '',
+          releasedAt: DateTime.tryParse(
+            map.str('created_at') ??
+                map.str('publish_date') ??
+                map.str('date') ??
+                '',
+          ),
         ),
       );
     }
@@ -269,7 +280,16 @@ class CartoonSource implements AnimeSource {
             fallbackIndex: episodes.length + 1,
           ),
           title: title,
-          thumbnailUrl: thumbnail,
+          thumbnailUrl:
+              thumbnail ??
+              _asset(map.str('thumb'), 'thumbnails') ??
+              map.str('cover_full_path'),
+          releasedAt: DateTime.tryParse(
+            map.str('created_at') ??
+                map.str('publish_date') ??
+                map.str('date') ??
+                '',
+          ),
         ),
       );
     }
@@ -692,9 +712,19 @@ class CartoonSource implements AnimeSource {
               ? AnimeStatus.ongoing
               : AnimeStatus.completed);
 
+    final alternative =
+        show.str('english_title') ??
+        show.str('title_en') ??
+        show.str('english_name');
+    final episodes = catalogue == CartoonCatalogue.spaceToonGo
+        ? show.integer('ep_count')
+        : show.integer('episodes_count');
+
     return AnimeSummary(
       ref: AnimeRef(sourceId: id, key: animeId, path: animeId),
       title: title,
+      alternativeTitle: alternative,
+      totalEpisodes: episodes,
       coverUrl: poster ?? '',
       bannerUrl:
           (catalogue == CartoonCatalogue.spaceToonGo

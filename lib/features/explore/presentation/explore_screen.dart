@@ -39,6 +39,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final FocusNode _searchFocus = FocusNode();
 
   Timer? _debounce;
+  bool _prefetching = false;
 
   String _query = '';
   AnimeFilters _filters = const AnimeFilters();
@@ -106,9 +107,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   void _runRecent(String query) {
     _searchController.text = query;
-    _searchController.selection = TextSelection.collapsed(
-      offset: query.length,
-    );
+    _searchController.selection = TextSelection.collapsed(offset: query.length);
     _onSubmitted(query);
   }
 
@@ -171,23 +170,25 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       final Completer<List<AnimeSummary>> first =
           Completer<List<AnimeSummary>>();
       await _resultsBatch?.cancel();
-      _resultsBatch = repository.searchBatches(query, filters).listen(
-        (PagedResult<AnimeSummary> batch) {
-          if (key != _resultsKey) return;
-          _resultsMore = batch.hasNextPage;
-          if (first.isCompleted) {
-            _appendBatch(_results, batch.items, key: key);
-          } else {
-            first.complete(batch.items);
-          }
-        },
-        onError: (Object error, StackTrace stack) {
-          if (!first.isCompleted) first.completeError(error, stack);
-        },
-        onDone: () {
-          if (!first.isCompleted) first.complete(const <AnimeSummary>[]);
-        },
-      );
+      _resultsBatch = repository
+          .searchBatches(query, filters)
+          .listen(
+            (PagedResult<AnimeSummary> batch) {
+              if (key != _resultsKey) return;
+              _resultsMore = batch.hasNextPage;
+              if (first.isCompleted) {
+                _appendBatch(_results, batch.items, key: key);
+              } else {
+                first.complete(batch.items);
+              }
+            },
+            onError: (Object error, StackTrace stack) {
+              if (!first.isCompleted) first.completeError(error, stack);
+            },
+            onDone: () {
+              if (!first.isCompleted) first.complete(const <AnimeSummary>[]);
+            },
+          );
       return first.future;
     }
 
@@ -207,10 +208,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   void _onChanged(String value) {
     _debounce?.cancel();
-    _debounce = Timer(
-      const Duration(milliseconds: 450),
-      () => _apply(value),
-    );
+    _debounce = Timer(const Duration(milliseconds: 450), () => _apply(value));
   }
 
   void _onSubmitted(String value) {
@@ -234,6 +232,13 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final String query = raw.trim();
     final bool idle = query.isEmpty && !_filters.isActive;
 
+    // One letter matches nearly everything and costs a request per keystroke;
+    // a filter alone still searches.
+    if (!idle && !_filters.isActive && query.runes.length < 2) {
+      if (_query != query) setState(() => _query = query);
+      return;
+    }
+
     if (idle) {
       if (_query.isEmpty && _results == null) {
         setState(() => _query = query);
@@ -254,12 +259,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final AnimeFilters filters = _filters;
     final PagingController<int, AnimeSummary> controller =
         PagingController<int, AnimeSummary>(
-      getNextPageKey: (PagingState<int, AnimeSummary> state) {
-        if (!_resultsMore) return null;
-        return state.keys.isEmpty ? 0 : state.keys.last + 1;
-      },
-      fetchPage: (int pageKey) => _fetchResults(pageKey, query, filters),
-    );
+          getNextPageKey: (PagingState<int, AnimeSummary> state) {
+            if (!_resultsMore) return null;
+            return state.keys.isEmpty ? 0 : state.keys.last + 1;
+          },
+          fetchPage: (int pageKey) => _fetchResults(pageKey, query, filters),
+        );
     setState(() {
       _query = query;
       _resultsKey = key;
@@ -297,8 +302,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         if (seen.add(item.ref.opaque)) item,
     ];
     if (extra.isEmpty) return;
-    final List<List<AnimeSummary>> pages =
-        state.pages.map(List<AnimeSummary>.of).toList();
+    final List<List<AnimeSummary>> pages = state.pages
+        .map(List<AnimeSummary>.of)
+        .toList();
     pages[pages.length - 1] = <AnimeSummary>[...pages.last, ...extra];
     controller.value = PagingState<int, AnimeSummary>(
       pages: pages,
@@ -321,8 +327,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   Future<void> _openFilters() async {
     _searchFocus.unfocus();
-    final AnimeFilters? chosen =
-        await showFiltersSheet(context, filters: _filters);
+    final AnimeFilters? chosen = await showFiltersSheet(
+      context,
+      filters: _filters,
+    );
     if (chosen == null || !mounted) return;
     _setFilters(chosen);
   }
@@ -368,9 +376,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
                 child: Text(
                   l10n.exploreTab,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               Padding(
@@ -523,9 +530,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           ),
           child: Text(
             l10n.suggestionsTitle,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
         Expanded(
@@ -533,40 +539,41 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             layout == AnimeCardLayout.grid
                 ? _suggestionsGrid(l10n)
                 : PagedListView<int, AnimeSummary>(
-              state: _suggestions.value,
-              fetchNextPage: _suggestions.fetchNextPage,
-              padding: EdgeInsets.zero,
-              builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
-                itemBuilder: (
-                  BuildContext context,
-                  AnimeSummary item,
-                  int index,
-                ) =>
-                    _suggestionCard(item, index),
-                firstPageProgressIndicatorBuilder: (BuildContext context) =>
-                    const CardsSkeleton(),
-                firstPageErrorIndicatorBuilder:
-                    (BuildContext context, Object error) => AppErrorState(
-                  icon: PhosphorIconsRegular.wifiSlash,
-                  message: l10n.errorLoad,
-                  retryLabel: l10n.retry,
-                  onRetry: _suggestions.refresh,
-                ),
-                noItemsFoundIndicatorBuilder: (BuildContext context) =>
-                    AppEmptyState(
-                  icon: PhosphorIconsRegular.sparkle,
-                  message: l10n.emptySuggestions,
-                ),
-                newPageProgressIndicatorBuilder: (BuildContext context) =>
-                    const PagingFooter(),
-                newPageErrorIndicatorBuilder:
-                    (BuildContext context, Object error) => PagingErrorRow(
-                  message: l10n.errorUnexpected,
-                  retryLabel: l10n.retry,
-                  onRetry: _suggestions.fetchNextPage,
-                ),
-              ),
-            ),
+                    state: _suggestions.value,
+                    fetchNextPage: _suggestions.fetchNextPage,
+                    padding: EdgeInsets.zero,
+                    builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
+                      itemBuilder: (
+                        BuildContext context,
+                        AnimeSummary item,
+                        int index,
+                      ) => _suggestionCard(item, index),
+                      firstPageProgressIndicatorBuilder: (
+                        BuildContext context,
+                      ) => const CardsSkeleton(),
+                      firstPageErrorIndicatorBuilder:
+                          (BuildContext context, Object error) => AppErrorState(
+                            icon: PhosphorIconsRegular.wifiSlash,
+                            message: l10n.errorLoad,
+                            retryLabel: l10n.retry,
+                            onRetry: _suggestions.refresh,
+                          ),
+                      noItemsFoundIndicatorBuilder: (BuildContext context) =>
+                          AppEmptyState(
+                            icon: PhosphorIconsRegular.sparkle,
+                            message: l10n.emptySuggestions,
+                          ),
+                      newPageProgressIndicatorBuilder: (BuildContext context) =>
+                          const PagingFooter(),
+                      newPageErrorIndicatorBuilder:
+                          (BuildContext context, Object error) =>
+                              PagingErrorRow(
+                                message: l10n.errorUnexpected,
+                                retryLabel: l10n.retry,
+                                onRetry: _suggestions.fetchNextPage,
+                              ),
+                    ),
+                  ),
           ),
         ),
       ],
@@ -580,21 +587,40 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     );
     return Column(
       children: [
-        AnimeListCard.anime(
-          anime: item,
-          onTap: () => _openDetails(item),
-        ),
+        AnimeListCard.anime(anime: item, onTap: () => _openDetails(item)),
         if (index != loaded - 1) const AppCardDivider(),
       ],
     );
   }
 
-  EdgeInsetsDirectional get _gridPadding => const EdgeInsetsDirectional.fromSTEB(
-    AppSpacing.md,
-    0,
-    AppSpacing.md,
-    AppSpacing.lg,
-  );
+  EdgeInsetsDirectional get _gridPadding =>
+      const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.lg,
+      );
+
+  /// Asks for the next page a few cards before the end.
+  void _prefetchNear(
+    PagingController<int, AnimeSummary> controller,
+    int index,
+  ) {
+    final PagingState<int, AnimeSummary> state = controller.value;
+    final int total = state.pages.fold<int>(
+      0,
+      (int sum, List<AnimeSummary> page) => sum + page.length,
+    );
+    if (index < total - 3 || !state.hasNextPage || _prefetching) return;
+    _prefetching = true;
+    controller.fetchNextPage();
+    unawaited(
+      Future<void>.delayed(
+        const Duration(seconds: 2),
+        () => _prefetching = false,
+      ),
+    );
+  }
 
   Widget _suggestionsGrid(AppLocalizations l10n) {
     return PagedGridView<int, AnimeSummary>(
@@ -603,17 +629,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       padding: _gridPadding,
       gridDelegate: animeGridDelegate,
       builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
-        itemBuilder: (BuildContext context, AnimeSummary item, int index) =>
-            AnimeGridCard(anime: item, onTap: () => _openDetails(item)),
+        itemBuilder: (BuildContext context, AnimeSummary item, int index) {
+          _prefetchNear(_suggestions, index);
+          return AnimeGridCard(anime: item, onTap: () => _openDetails(item));
+        },
         firstPageProgressIndicatorBuilder: (BuildContext context) =>
             const CardsSkeleton(),
-        firstPageErrorIndicatorBuilder:
-            (BuildContext context, Object error) => AppErrorState(
-          icon: PhosphorIconsRegular.wifiSlash,
-          message: l10n.errorLoad,
-          retryLabel: l10n.retry,
-          onRetry: _suggestions.refresh,
-        ),
+        firstPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
+            AppErrorState(
+              icon: PhosphorIconsRegular.wifiSlash,
+              message: l10n.errorLoad,
+              retryLabel: l10n.retry,
+              onRetry: _suggestions.refresh,
+            ),
         noItemsFoundIndicatorBuilder: (BuildContext context) => AppEmptyState(
           icon: PhosphorIconsRegular.sparkle,
           message: l10n.emptySuggestions,
@@ -622,10 +650,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             const PagingFooter(),
         newPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
             PagingErrorRow(
-          message: l10n.errorUnexpected,
-          retryLabel: l10n.retry,
-          onRetry: _suggestions.fetchNextPage,
-        ),
+              message: l10n.errorUnexpected,
+              retryLabel: l10n.retry,
+              onRetry: _suggestions.fetchNextPage,
+            ),
       ),
     );
   }
@@ -641,17 +669,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       padding: _gridPadding,
       gridDelegate: animeGridDelegate,
       builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
-        itemBuilder: (BuildContext context, AnimeSummary item, int index) =>
-            AnimeGridCard(anime: item, onTap: () => _openDetails(item)),
+        itemBuilder: (BuildContext context, AnimeSummary item, int index) {
+          _prefetchNear(results, index);
+          return AnimeGridCard(anime: item, onTap: () => _openDetails(item));
+        },
         firstPageProgressIndicatorBuilder: (BuildContext context) =>
             const CardsSkeleton(),
-        firstPageErrorIndicatorBuilder:
-            (BuildContext context, Object error) => AppErrorState(
-          icon: PhosphorIconsRegular.wifiSlash,
-          message: l10n.errorLoad,
-          retryLabel: l10n.retry,
-          onRetry: _retryResults,
-        ),
+        firstPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
+            AppErrorState(
+              icon: PhosphorIconsRegular.wifiSlash,
+              message: l10n.errorLoad,
+              retryLabel: l10n.retry,
+              onRetry: _retryResults,
+            ),
         noItemsFoundIndicatorBuilder: (BuildContext context) => AppEmptyState(
           icon: PhosphorIconsRegular.magnifyingGlass,
           message: l10n.emptySearch,
@@ -660,10 +690,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             const PagingFooter(),
         newPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
             PagingErrorRow(
-          message: l10n.errorUnexpected,
-          retryLabel: l10n.retry,
-          onRetry: results.fetchNextPage,
-        ),
+              message: l10n.errorUnexpected,
+              retryLabel: l10n.retry,
+              onRetry: results.fetchNextPage,
+            ),
       ),
     );
   }
@@ -702,23 +732,23 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               const CardsSkeleton(),
           firstPageErrorIndicatorBuilder:
               (BuildContext context, Object error) => AppErrorState(
-            icon: PhosphorIconsRegular.wifiSlash,
-            message: l10n.errorLoad,
-            retryLabel: l10n.retry,
-            onRetry: _retryResults,
-          ),
+                icon: PhosphorIconsRegular.wifiSlash,
+                message: l10n.errorLoad,
+                retryLabel: l10n.retry,
+                onRetry: _retryResults,
+              ),
           noItemsFoundIndicatorBuilder: (BuildContext context) => AppEmptyState(
             icon: PhosphorIconsRegular.magnifyingGlass,
             message: l10n.emptySearch,
           ),
           newPageProgressIndicatorBuilder: (BuildContext context) =>
               const PagingFooter(),
-          newPageErrorIndicatorBuilder:
-              (BuildContext context, Object error) => PagingErrorRow(
-            message: l10n.errorUnexpected,
-            retryLabel: l10n.retry,
-            onRetry: results.fetchNextPage,
-          ),
+          newPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
+              PagingErrorRow(
+                message: l10n.errorUnexpected,
+                retryLabel: l10n.retry,
+                onRetry: results.fetchNextPage,
+              ),
         ),
       ),
     );
@@ -741,22 +771,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final ColorScheme scheme = theme.colorScheme;
 
     InputChip chip(String label, VoidCallback onDeleted) => InputChip(
-          label: Text(label),
-          onDeleted: onDeleted,
-          deleteIconColor: scheme.onSurfaceVariant,
-          backgroundColor: scheme.surfaceContainerHighest,
-          side: BorderSide.none,
-          shape: const RoundedRectangleBorder(
-            borderRadius: AppRadii.pillShape,
-          ),
-          visualDensity: VisualDensity.compact,
-          labelStyle: theme.textTheme.labelSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-          labelPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xxs,
-          ),
-        );
+      label: Text(label),
+      onDeleted: onDeleted,
+      deleteIconColor: scheme.onSurfaceVariant,
+      backgroundColor: scheme.surfaceContainerHighest,
+      side: BorderSide.none,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
+      visualDensity: VisualDensity.compact,
+      labelStyle: theme.textTheme.labelSmall?.copyWith(
+        color: scheme.onSurfaceVariant,
+      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+    );
 
     return SizedBox(
       height: 40,
@@ -810,9 +836,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
               child: chip(
                 _sortLabel(l10n, _filters.sort),
-                () => _setFilters(
-                  _filters.copyWith(sort: AnimeSort.newest),
-                ),
+                () => _setFilters(_filters.copyWith(sort: AnimeSort.newest)),
               ),
             ),
           ActionChip(

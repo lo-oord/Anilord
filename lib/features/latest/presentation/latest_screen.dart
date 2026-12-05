@@ -10,6 +10,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
+import 'package:anilord/core/sources/latest_enricher.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
@@ -38,7 +39,12 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
 
   late final PagingController<int, LatestEpisode> _controller;
   final Set<String> _entered = <String>{};
+
+  /// Episodes whose background read finished, so their placeholder rows can
+  /// collapse into real values or disappear.
+  final Set<String> _settled = <String>{};
   bool _more = true;
+  bool _prefetching = false;
 
   // The live batch stream of the newest episodes; refreshed on pull instead
   // of waiting for every catalogue to answer before the first card shows.
@@ -88,20 +94,105 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
           if (!first.isCompleted) first.complete(const <LatestEpisode>[]);
         },
       );
-      return first.future;
+      final List<LatestEpisode> items = await first.future;
+      _enrich(items);
+      return items;
     }
 
     final Set<String> known = <String>{
       for (final List<LatestEpisode> page in _controller.value.pages)
         for (final LatestEpisode item in page) item.episodeRef.opaque,
     };
-    final PagedResult<LatestEpisode> next =
-        await repository.nextLatestEpisodes();
+    final PagedResult<LatestEpisode> next = await repository
+        .nextLatestEpisodes();
     _more = next.hasNextPage;
-    return <LatestEpisode>[
+    final List<LatestEpisode> fresh = <LatestEpisode>[
       for (final LatestEpisode item in next.items)
         if (!known.contains(item.episodeRef.opaque)) item,
     ];
+    _enrich(fresh);
+    return fresh;
+  }
+
+  /// Reads the missing fields of [items] behind the list, then updates each
+  /// card in place. The list is never held back waiting for it.
+  void _enrich(List<LatestEpisode> items) {
+    final LatestEnricher enricher = ref.read(latestEnricherProvider);
+    for (final LatestEpisode item in items) {
+      final String key = item.episodeRef.opaque;
+      final bool complete =
+          item.rating != null &&
+          item.genres.isNotEmpty &&
+          item.releasedAt != null;
+      if (complete) {
+        _settled.add(key);
+        continue;
+      }
+      unawaited(
+        enricher
+            .enrich(item)
+            .then((LatestEpisode updated) {
+              if (!mounted) return;
+              final bool wasSettled = _settled.contains(key);
+              _settled.add(key);
+              if (updated != item) {
+                _replace(updated);
+              } else if (!wasSettled) {
+                setState(() {});
+              }
+            })
+            .catchError((Object _) {
+              if (!mounted) return;
+              setState(() => _settled.add(key));
+            }),
+      );
+    }
+  }
+
+  /// Swaps one episode for its enriched copy without moving it.
+  void _replace(LatestEpisode updated) {
+    final PagingState<int, LatestEpisode> state = _controller.value;
+    if (state.pages.isEmpty) return;
+    var changed = false;
+    final List<List<LatestEpisode>> pages = <List<LatestEpisode>>[];
+    for (final List<LatestEpisode> page in state.pages) {
+      final List<LatestEpisode> copy = <LatestEpisode>[];
+      for (final LatestEpisode item in page) {
+        if (item.episodeRef.opaque == updated.episodeRef.opaque) {
+          copy.add(updated);
+          changed = true;
+        } else {
+          copy.add(item);
+        }
+      }
+      pages.add(copy);
+    }
+    if (!changed) return;
+    _controller.value = PagingState<int, LatestEpisode>(
+      pages: pages,
+      keys: state.keys.toList(),
+      hasNextPage: state.hasNextPage,
+    );
+  }
+
+  /// Asks for the next page a few cards before the end.
+  void _prefetchIfNear(int index) {
+    final PagingState<int, LatestEpisode> state = _controller.value;
+    final int total = state.pages.fold<int>(
+      0,
+      (int sum, List<LatestEpisode> page) => sum + page.length,
+    );
+    if (index < total - 3 || !_more || _prefetching) return;
+    _prefetching = true;
+    _controller.fetchNextPage();
+    // The page controller reports completion through its own state, so the
+    // guard is released after the request has had time to land.
+    unawaited(
+      Future<void>.delayed(
+        const Duration(seconds: 2),
+        () => _prefetching = false,
+      ),
+    );
   }
 
   Future<void> _refresh() async {
@@ -125,9 +216,11 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         if (seen.add(item.episodeRef.opaque)) item,
     ];
     if (extra.isEmpty) return;
-    final List<List<LatestEpisode>> pages =
-        state.pages.map(List<LatestEpisode>.of).toList();
+    final List<List<LatestEpisode>> pages = state.pages
+        .map(List<LatestEpisode>.of)
+        .toList();
     pages[pages.length - 1] = <LatestEpisode>[...pages.last, ...extra];
+    _enrich(extra);
     _controller.value = PagingState<int, LatestEpisode>(
       pages: pages,
       keys: state.keys.toList(),
@@ -140,8 +233,9 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final AsyncValue<PagedResult<AnimeSummary>> featured =
-        ref.watch(featuredBatchesProvider);
+    final AsyncValue<PagedResult<AnimeSummary>> featured = ref.watch(
+      featuredBatchesProvider,
+    );
 
     return Scaffold(
       body: RefreshIndicator(
@@ -156,9 +250,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
               bottom: false,
               sliver: SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    top: AppSpacing.xs,
-                  ),
+                  padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
                   child: _hero(featured, l10n),
                 ),
               ),
@@ -170,40 +262,39 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
             ),
             SliverPadding(
               padding: EdgeInsetsDirectional.only(
-                bottom:
-                    FloatingNavBar.reservedHeight(context) + AppSpacing.md,
+                bottom: FloatingNavBar.reservedHeight(context) + AppSpacing.md,
               ),
               sliver: PagedSliverList<int, LatestEpisode>(
                 state: _controller.value,
                 fetchNextPage: _controller.fetchNextPage,
                 builderDelegate: PagedChildBuilderDelegate<LatestEpisode>(
-                  itemBuilder:
-                      (BuildContext context, LatestEpisode item, int index) =>
-                          _card(context, item),
-                  firstPageProgressIndicatorBuilder: (
+                  itemBuilder: (
                     BuildContext context,
-                  ) =>
+                    LatestEpisode item,
+                    int index,
+                  ) => _card(context, item, index),
+                  firstPageProgressIndicatorBuilder: (BuildContext context) =>
                       const CardsSkeleton(),
                   firstPageErrorIndicatorBuilder:
                       (BuildContext context, Object error) => AppErrorState(
-                    icon: PhosphorIconsRegular.wifiSlash,
-                    message: l10n.errorLoad,
-                    retryLabel: l10n.retry,
-                    onRetry: _controller.refresh,
-                  ),
+                        icon: PhosphorIconsRegular.wifiSlash,
+                        message: l10n.errorLoad,
+                        retryLabel: l10n.retry,
+                        onRetry: _controller.refresh,
+                      ),
                   noItemsFoundIndicatorBuilder: (BuildContext context) =>
                       AppEmptyState(
-                    icon: PhosphorIconsRegular.television,
-                    message: l10n.emptyLatest,
-                  ),
+                        icon: PhosphorIconsRegular.television,
+                        message: l10n.emptyLatest,
+                      ),
                   newPageProgressIndicatorBuilder: (BuildContext context) =>
                       const PagingFooter(),
                   newPageErrorIndicatorBuilder:
                       (BuildContext context, Object error) => PagingErrorRow(
-                    message: l10n.errorUnexpected,
-                    retryLabel: l10n.retry,
-                    onRetry: _controller.fetchNextPage,
-                  ),
+                        message: l10n.errorUnexpected,
+                        retryLabel: l10n.retry,
+                        onRetry: _controller.fetchNextPage,
+                      ),
                 ),
               ),
             ),
@@ -230,23 +321,23 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         ),
       ),
       data: (PagedResult<AnimeSummary> value) {
-        final List<AnimeSummary> items =
-            value.items.take(_heroLimit).toList(growable: false);
+        final List<AnimeSummary> items = value.items
+            .take(_heroLimit)
+            .toList(growable: false);
         if (items.isEmpty) return const SizedBox.shrink();
         return HeroCarousel(items: items);
       },
     );
   }
 
-  Widget _card(BuildContext context, LatestEpisode item) {
+  Widget _card(BuildContext context, LatestEpisode item, int index) {
+    _prefetchIfNear(index);
     final Widget card = AnimeListCard.episode(
       episode: item,
+      pending: !_settled.contains(item.episodeRef.opaque),
       onTap: () => context.push(
         '/watch/${item.episodeRef.opaque}',
-        extra: PlayerLaunch(
-          anime: item.anime,
-          episodeRef: item.episodeRef,
-        ),
+        extra: PlayerLaunch(anime: item.anime, episodeRef: item.episodeRef),
       ),
     );
     final bool isNew = _entered.add(item.episodeRef.opaque);
@@ -265,8 +356,7 @@ class _HeroSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final double width =
-        MediaQuery.sizeOf(context).width - AppSpacing.md * 2;
+    final double width = MediaQuery.sizeOf(context).width - AppSpacing.md * 2;
     final double height = (width * 0.62).clamp(180.0, 320.0);
 
     return Padding(

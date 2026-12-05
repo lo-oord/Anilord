@@ -17,6 +17,7 @@ class AnimeSummary {
     this.status = AnimeStatus.unknown,
     this.type = AnimeType.unknown,
     this.year,
+    this.totalEpisodes,
   });
 
   final AnimeRef ref;
@@ -32,6 +33,9 @@ class AnimeSummary {
   final AnimeType type;
   final int? year;
 
+  /// Episode count when the source publishes one.
+  final int? totalEpisodes;
+
   AnimeSummary copyWith({
     AnimeRef? ref,
     String? title,
@@ -43,6 +47,7 @@ class AnimeSummary {
     AnimeStatus? status,
     AnimeType? type,
     int? year,
+    int? totalEpisodes,
   }) {
     return AnimeSummary(
       ref: ref ?? this.ref,
@@ -55,6 +60,7 @@ class AnimeSummary {
       status: status ?? this.status,
       type: type ?? this.type,
       year: year ?? this.year,
+      totalEpisodes: totalEpisodes ?? this.totalEpisodes,
     );
   }
 
@@ -69,11 +75,13 @@ class AnimeSummary {
     'status': status.toJson(),
     'type': type.toJson(),
     'year': year,
+    'totalEpisodes': totalEpisodes,
   };
 
   static AnimeSummary fromJson(Map<String, Object?> json) => AnimeSummary(
     ref: AnimeRef.fromJson(
-      (json['ref'] as Map? ?? const <String, Object?>{}).cast<String, Object?>(),
+      (json['ref'] as Map? ?? const <String, Object?>{})
+          .cast<String, Object?>(),
     ),
     title: json['title'] as String? ?? '',
     alternativeTitle: json['alternativeTitle'] as String?,
@@ -87,6 +95,7 @@ class AnimeSummary {
     status: AnimeStatus.fromJson(json['status']),
     type: AnimeType.fromJson(json['type']),
     year: (json['year'] as num?)?.toInt(),
+    totalEpisodes: (json['totalEpisodes'] as num?)?.toInt(),
   );
 
   @override
@@ -101,7 +110,8 @@ class AnimeSummary {
       other.rating == rating &&
       other.status == status &&
       other.type == type &&
-      other.year == year;
+      other.year == year &&
+      other.totalEpisodes == totalEpisodes;
 
   @override
   int get hashCode => Object.hash(
@@ -115,5 +125,6 @@ class AnimeSummary {
     status,
     type,
     year,
+    totalEpisodes,
   );
 }
