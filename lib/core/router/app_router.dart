@@ -58,6 +58,7 @@ abstract final class AppRoutes {
   static const String register = '/auth/register';
   static const String forgotPassword = '/auth/forgot-password';
   static const String verifyEmail = '/auth/verify-email';
+  static const String complete = '/auth/complete';
 
   static const String latest = '/latest';
   static const String explore = '/explore';
@@ -119,14 +120,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
         if (user.emailVerified &&
             !user.profileComplete &&
-            path != AppRoutes.profile) {
-          return AppRoutes.profile;
+            path != AppRoutes.complete) {
+          return AppRoutes.complete;
         }
       }
       // A guest may open the auth screens to turn their session into an
       // account, keeping the library and the watch progress on the device.
       if (onAuth && user != null && !user.isGuest) {
         if (path == AppRoutes.verifyEmail) return null;
+        if (path == AppRoutes.complete) return null;
         return AppRoutes.latest;
       }
       if (!onAuth && user == null) return AppRoutes.signIn;
@@ -175,6 +177,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.verifyEmail,
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _authTransition(state, const EmailVerificationScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.complete,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _authTransition(
+              state,
+              const ProgressiveRegisterScreen(resumeMode: true),
+            ),
       ),
       GoRoute(
         path: '/anime/:ref',

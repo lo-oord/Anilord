@@ -16,6 +16,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/data_saver.dart';
+import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
@@ -1822,6 +1823,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             _overlay = true;
                           }),
                           tooltip: l10n.settingsTooltip,
+                        ),
+                        _RoundIcon(
+                          icon: PhosphorIconsRegular.flag,
+                          onPressed: () {
+                            showModalBottomSheet<void>(
+                              context: context,
+                              isScrollControlled: true,
+                              builder: (BuildContext ctx) =>
+                                  ProblemReportSheet(
+                                    animeTitle: _animeSummary?.title,
+                                    episodeNumber: _currentEpisode?.number,
+                                  ),
+                            );
+                          },
+                          tooltip: 'report',
                         ),
                       ],
                     ),

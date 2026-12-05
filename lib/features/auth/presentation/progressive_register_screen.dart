@@ -13,6 +13,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
@@ -53,7 +54,14 @@ const List<_Country> _countries = <_Country>[
 ];
 
 class ProgressiveRegisterScreen extends ConsumerStatefulWidget {
-  const ProgressiveRegisterScreen({super.key});
+  const ProgressiveRegisterScreen({
+    super.key,
+    this.resumeMode = false,
+    this.googleMode = false,
+  });
+
+  final bool resumeMode;
+  final bool googleMode;
 
   @override
   ConsumerState<ProgressiveRegisterScreen> createState() =>
@@ -90,6 +98,40 @@ class _ProgressiveRegisterScreenState
   bool? _usernameAvailable;
   String? _usernameReason;
   List<String> _suggestions = const <String>[];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.resumeMode || widget.googleMode) {
+      final AppUser? user =
+          ref.read(authControllerProvider).asData?.value;
+      if (user != null) {
+        _emailCtrl.text = user.email ?? '';
+        _email = user.email ?? '';
+        _displayName = user.displayName;
+        _nameCtrl.text = user.displayName;
+        _username = user.username ?? '';
+        _usernameCtrl.text = user.username ?? '';
+        _avatarDataUrl = user.avatarUrl;
+        _countryCode = user.countryCode;
+        // Determine first missing step (start at 3 for display name).
+        int start = 3;
+        if (_displayName.trim().isNotEmpty) start = 4;
+        if (_username.trim().isNotEmpty) start = 5;
+        if (_avatarDataUrl != null) start = 6;
+        if (user.age != null) start = 7;
+        if (_countryCode != null) start = 8; // done
+        if (start > 7) start = 7;
+        _step = start;
+      } else {
+        _step = widget.googleMode ? 3 : 0;
+      }
+    }
+    if (widget.googleMode) {
+      // Google accounts skip email/password; start at display name.
+      if (_step < 3) _step = 3;
+    }
+  }
 
   @override
   void dispose() {
@@ -138,27 +180,29 @@ class _ProgressiveRegisterScreenState
           _showError(l10n.authPasswordMismatch);
           return;
         }
-        // Create account now
-        setState(() => _busy = true);
-        try {
-          await ref.read(authControllerProvider.notifier).registerWithEmail(
-                email: _email,
-                password: _password,
-              );
-        } on AuthFailure catch (failure) {
-          _showError(authFailureMessage(l10n, failure));
-          setState(() => _busy = false);
-          // email already in use -> back to step 0
-          if (failure is AuthEmailInUseFailure) {
-            setState(() => _step = 0);
+        if (!widget.resumeMode && !widget.googleMode) {
+          // Create account now
+          setState(() => _busy = true);
+          try {
+            await ref.read(authControllerProvider.notifier).registerWithEmail(
+                  email: _email,
+                  password: _password,
+                );
+          } on AuthFailure catch (failure) {
+            _showError(authFailureMessage(l10n, failure));
+            setState(() => _busy = false);
+            // email already in use -> back to step 0
+            if (failure is AuthEmailInUseFailure) {
+              setState(() => _step = 0);
+            }
+            return;
+          } catch (_) {
+            _showError(l10n.authErrorUnknown);
+            setState(() => _busy = false);
+            return;
           }
-          return;
-        } catch (_) {
-          _showError(l10n.authErrorUnknown);
           setState(() => _busy = false);
-          return;
         }
-        setState(() => _busy = false);
         break;
       case 3:
         final String? e = validateDisplayName(l10n, _nameCtrl.text);
@@ -213,7 +257,11 @@ class _ProgressiveRegisterScreenState
         profileComplete: true,
       );
       if (!mounted) return;
-      context.go(AppRoutes.verifyEmail);
+      if (widget.resumeMode || widget.googleMode) {
+        context.go(AppRoutes.latest);
+      } else {
+        context.go(AppRoutes.verifyEmail);
+      }
     } on AuthFailure catch (failure) {
       _showError(authFailureMessage(l10n, failure));
       // username taken meanwhile -> back to step 4
