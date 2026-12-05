@@ -2563,6 +2563,60 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'{count} تنزيلات قيد التشغيل'**
   String downloadsRunningTitle(int count);
+
+  /// No description provided for @sizeGb.
+  ///
+  /// In ar, this message translates to:
+  /// **'{value} ج.ب'**
+  String sizeGb(String value);
+
+  /// No description provided for @saveAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ'**
+  String get saveAction;
+
+  /// No description provided for @downloadNameLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الملف'**
+  String get downloadNameLabel;
+
+  /// No description provided for @downloadNameForAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم كل الحلقات'**
+  String get downloadNameForAll;
+
+  /// No description provided for @downloadRenameAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة تسمية'**
+  String get downloadRenameAction;
+
+  /// No description provided for @downloadApproximate.
+  ///
+  /// In ar, this message translates to:
+  /// **'≈'**
+  String get downloadApproximate;
+
+  /// No description provided for @downloadTotalLine.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإجمالي {size}'**
+  String downloadTotalLine(String size);
+
+  /// No description provided for @downloadFreeSpace.
+  ///
+  /// In ar, this message translates to:
+  /// **'متاح {free}'**
+  String downloadFreeSpace(String free);
+
+  /// No description provided for @downloadEpisodesCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =1{حلقة واحدة} =2{حلقتان} few{{count} حلقات} many{{count} حلقة} other{{count} حلقة}}'**
+  String downloadEpisodesCount(int count);
 }
 
 class _AppLocalizationsDelegate

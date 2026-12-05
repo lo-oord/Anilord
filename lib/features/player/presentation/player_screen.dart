@@ -32,6 +32,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
@@ -1187,21 +1188,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         AppToast.warning(context, l10n.downloadStartFailed);
         return;
       }
-      final DownloadService service = await ref.read(
-        downloadServiceProvider.future,
-      );
-      final DownloadStart result = await service.start(
+      await showDownloadOptionsSheet(
+        context,
         anime: anime,
-        episode: episode,
+        episodes: <Episode>[episode],
       );
-      if (!mounted) return;
-      if (result == DownloadStart.insufficientSpace) {
-        AppToast.warning(context, l10n.downloadStorageFull);
-      } else if (result == DownloadStart.failed) {
-        AppToast.error(context, l10n.downloadStartFailed);
-      } else {
-        AppToast.success(context, l10n.downloadStarted);
-      }
       return;
     }
 

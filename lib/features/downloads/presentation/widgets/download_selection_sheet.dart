@@ -8,11 +8,10 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
-import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
-import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 
 /// A full-height picker for «تنزيل الكل»: checkboxes, quick selections, a
@@ -168,20 +167,20 @@ class _SelectionSheetState extends ConsumerState<_SelectionSheet> {
 
   Future<void> _start(DownloadQuality quality) async {
     if (_selected.isEmpty || _busy) return;
-    setState(() => _busy = true);
-    final DownloadService service = await ref.read(
-      downloadServiceProvider.future,
-    );
     final List<Episode> chosen = <Episode>[
       for (final Episode episode in _episodes)
         if (_selected.contains(episode.ref.opaque)) episode,
     ];
-    await service.startMany(anime: widget.anime, episodes: chosen);
+    setState(() => _busy = true);
+    // The options popup picks the quality and names for the chosen episodes.
+    await showDownloadOptionsSheet(
+      context,
+      anime: widget.anime,
+      episodes: chosen,
+    );
     if (!mounted) return;
-    final NavigatorState navigator = Navigator.of(context);
-    final String message = AppLocalizations.of(context).downloadStarted;
-    AppToast.success(context, message);
-    navigator.pop();
+    setState(() => _busy = false);
+    Navigator.of(context).pop();
   }
 
   @override

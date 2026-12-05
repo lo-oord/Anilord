@@ -41,11 +41,15 @@ abstract class DownloadService {
   Future<DownloadStart> start({
     required AnimeSummary anime,
     required Episode episode,
+    DownloadQuality? quality,
+    String? fileName,
   });
 
   Future<void> startMany({
     required AnimeSummary anime,
     required List<Episode> episodes,
+    DownloadQuality? quality,
+    Map<String, String>? fileNames,
   });
 
   Future<void> pause(String id);
@@ -262,6 +266,8 @@ class HttpDownloadService implements DownloadService {
   Future<DownloadStart> start({
     required AnimeSummary anime,
     required Episode episode,
+    DownloadQuality? quality,
+    String? fileName,
   }) async {
     final String id = downloadIdFor(episode.ref);
     final DownloadItem? existing = _find(id);
@@ -274,13 +280,21 @@ class HttpDownloadService implements DownloadService {
       return DownloadStart.insufficientSpace;
     }
 
-    final DownloadItem item =
-        existing ??
-        newDownloadItem(
-          anime: anime,
-          episode: episode,
-          quality: _prefs.quality.resolution,
-        );
+    final DownloadQuality chosen = quality ?? _prefs.quality;
+    final String? name = (fileName ?? '').trim().isEmpty ? null : fileName!.trim();
+    final DownloadItem item = existing != null
+        ? existing.copyWith(
+            quality: chosen.resolution,
+            height: chosen.height,
+            fileName: name,
+          )
+        : newDownloadItem(
+            anime: anime,
+            episode: episode,
+            quality: chosen.resolution,
+            height: chosen.height,
+            fileName: name,
+          );
     final DownloadItem queued = item.copyWith(
       status: DownloadStatus.queued,
       speed: 0,
@@ -313,9 +327,16 @@ class HttpDownloadService implements DownloadService {
   Future<void> startMany({
     required AnimeSummary anime,
     required List<Episode> episodes,
+    DownloadQuality? quality,
+    Map<String, String>? fileNames,
   }) async {
     for (final Episode episode in episodes) {
-      await start(anime: anime, episode: episode);
+      await start(
+        anime: anime,
+        episode: episode,
+        quality: quality,
+        fileName: fileNames?[episode.ref.opaque],
+      );
     }
   }
 
@@ -608,8 +629,9 @@ class HttpDownloadService implements DownloadService {
     if (servers.isEmpty) throw _Unsupported();
 
     final DownloadPreferences prefs = _prefs;
+    // The quality picked for this episode wins over the default.
     final List<int> wanted = <int>[
-      prefs.quality.height,
+      item.height > 0 ? item.height : prefs.quality.height,
       prefs.fallbackQuality.height,
     ];
 
@@ -928,7 +950,7 @@ class HttpDownloadService implements DownloadService {
       final List<HlsVariant> variants = parseHlsVariants(text, source);
       final HlsVariant? variant = pickHlsVariant(
         variants,
-        _prefs.quality.height,
+        item.height > 0 ? item.height : _prefs.quality.height,
       );
       if (variant == null) throw _Unsupported();
       base = variant.uri;
@@ -1369,12 +1391,15 @@ class HttpDownloadService implements DownloadService {
           ? 'ts'
           : 'mp4';
       final bool isMovie = item.anime.type == AnimeType.movie;
-      final String displayName = libraryDisplayName(
-        title: item.anime.title,
-        episodeNumber: item.episodeNumber,
-        isMovie: isMovie,
-        extension: extension,
-      );
+      final String? customName = item.fileName;
+      final String displayName = customName == null || customName.trim().isEmpty
+          ? libraryDisplayName(
+              title: item.anime.title,
+              episodeNumber: item.episodeNumber,
+              isMovie: isMovie,
+              extension: extension,
+            )
+          : '${sanitizeLibraryName(customName)}.$extension';
       final String title = isMovie
           ? '${item.anime.title} 🍿'
           : '${item.anime.title} ${item.episodeNumber}';

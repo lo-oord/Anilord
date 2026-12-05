@@ -9,6 +9,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/features/downloads/data/download_probe.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
@@ -78,6 +79,15 @@ final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
   });
   ref.onDispose(service.dispose);
   return service;
+});
+
+/// Reads what an episode will cost before it is queued.
+final downloadProbeProvider = Provider<DownloadProbe>((ref) {
+  final DownloadProbe probe = DownloadProbe(
+    repository: ref.watch(animeRepositoryProvider),
+  );
+  ref.onDispose(probe.clear);
+  return probe;
 });
 
 /// Every download, live.

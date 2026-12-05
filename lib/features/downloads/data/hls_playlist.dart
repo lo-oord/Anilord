@@ -26,6 +26,7 @@ class HlsMedia {
     required this.keyForSegment,
     required this.initSegment,
     required this.targetDuration,
+    this.duration = Duration.zero,
     this.hasByteRanges = false,
   });
 
@@ -36,6 +37,9 @@ class HlsMedia {
   final List<HlsKey> keys;
   final Uri? initSegment;
   final double targetDuration;
+
+  /// The summed `#EXTINF` of every segment, zero when the playlist omits it.
+  final Duration duration;
 
   /// Byte-range playlists need the segments re-indexed; they are declined.
   final bool hasByteRanges;
@@ -115,11 +119,18 @@ HlsMedia parseHlsMedia(String text, Uri base) {
   int currentKey = -1;
   Uri? initSegment;
   double targetDuration = 4;
+  double totalSeconds = 0;
   bool byteRanges = false;
 
   for (final String raw in text.split('\n')) {
     final String line = raw.trim();
     if (line.isEmpty) continue;
+
+    if (line.startsWith('#EXTINF:')) {
+      final String value = line.substring(8).split(',').first;
+      totalSeconds += double.tryParse(value.trim()) ?? 0;
+      continue;
+    }
 
     if (line.startsWith('#EXT-X-TARGETDURATION:')) {
       targetDuration =
@@ -167,6 +178,7 @@ HlsMedia parseHlsMedia(String text, Uri base) {
     keyForSegment: keyForSegment,
     initSegment: initSegment,
     targetDuration: math.max(1, targetDuration),
+    duration: Duration(seconds: totalSeconds.round()),
     hasByteRanges: byteRanges,
   );
 }

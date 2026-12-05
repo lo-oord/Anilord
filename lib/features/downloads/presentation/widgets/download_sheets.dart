@@ -14,6 +14,7 @@ import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_selection_sheet.dart';
 
 Future<T?> _sheet<T>(
@@ -290,22 +291,18 @@ Future<void> showDownloadAllRange(
   unawaited(_enqueue(context, anime, episodes));
 }
 
+/// Opens the download options of the chosen episodes; the popup itself queues
+/// them with the quality and names the user confirms.
 Future<void> _enqueue(
   BuildContext context,
   AnimeSummary anime,
   List<Episode> episodes,
 ) async {
-  final ProviderContainer container = ProviderScope.containerOf(
+  await showDownloadOptionsSheet(
     context,
-    listen: false,
+    anime: anime,
+    episodes: episodes,
   );
-  final AppLocalizations l10n = AppLocalizations.of(context);
-  final DownloadService service = await container.read(
-    downloadServiceProvider.future,
-  );
-  await service.startMany(anime: anime, episodes: episodes);
-  if (!context.mounted) return;
-  AppToast.success(context, l10n.downloadStarted);
 }
 
 /// Deletes one download and offers a short undo that restores it.

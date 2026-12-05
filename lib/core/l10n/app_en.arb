@@ -679,5 +679,42 @@
   "contentCartoons": "Cartoons and classics",
   "privacyTitle": "Privacy and security",
   "termsTitle": "Terms and conditions",
-  "settingsApply": "Apply"
+  "settingsApply": "Apply",
+  "sizeGb": "{value} GB",
+  "@sizeGb": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "saveAction": "Save",
+  "downloadNameLabel": "File name",
+  "downloadNameForAll": "Name for all episodes",
+  "downloadRenameAction": "Rename",
+  "downloadApproximate": "≈",
+  "downloadTotalLine": "Total {size}",
+  "@downloadTotalLine": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadFreeSpace": "{free} free",
+  "@downloadFreeSpace": {
+    "placeholders": {
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadEpisodesCount": "{count, plural, =1{1 episode} other{{count} episodes}}",
+  "@downloadEpisodesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

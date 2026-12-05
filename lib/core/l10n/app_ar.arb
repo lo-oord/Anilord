@@ -759,5 +759,42 @@
         "type": "int"
       }
     }
+  },
+  "sizeGb": "{value} ج.ب",
+  "@sizeGb": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "saveAction": "حفظ",
+  "downloadNameLabel": "اسم الملف",
+  "downloadNameForAll": "اسم كل الحلقات",
+  "downloadRenameAction": "إعادة تسمية",
+  "downloadApproximate": "≈",
+  "downloadTotalLine": "الإجمالي {size}",
+  "@downloadTotalLine": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadFreeSpace": "متاح {free}",
+  "@downloadFreeSpace": {
+    "placeholders": {
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadEpisodesCount": "{count, plural, =1{حلقة واحدة} =2{حلقتان} few{{count} حلقات} many{{count} حلقة} other{{count} حلقة}}",
+  "@downloadEpisodesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

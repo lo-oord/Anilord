@@ -40,6 +40,8 @@ class DownloadItem {
     required this.episodeTitle,
     required this.quality,
     required this.status,
+    this.height = 0,
+    this.fileName,
     this.progress = 0,
     this.downloadedBytes = 0,
     this.totalBytes = 0,
@@ -60,6 +62,12 @@ class DownloadItem {
   /// The resolution actually downloaded, e.g. `720p`.
   final String quality;
   final DownloadStatus status;
+
+  /// The height chosen for this episode, `0` to follow the default quality.
+  final int height;
+
+  /// The name the user gave the file, empty for the generated one.
+  final String? fileName;
 
   /// `0..1` for the interface.
   final double progress;
@@ -85,6 +93,8 @@ class DownloadItem {
   DownloadItem copyWith({
     String? quality,
     DownloadStatus? status,
+    int? height,
+    String? fileName,
     double? progress,
     int? downloadedBytes,
     int? totalBytes,
@@ -103,6 +113,8 @@ class DownloadItem {
       episodeTitle: episodeTitle,
       quality: quality ?? this.quality,
       status: status ?? this.status,
+      height: height ?? this.height,
+      fileName: fileName ?? this.fileName,
       progress: progress ?? this.progress,
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       totalBytes: totalBytes ?? this.totalBytes,
@@ -122,6 +134,8 @@ class DownloadItem {
     'episodeTitle': episodeTitle,
     'quality': quality,
     'status': status.name,
+    'height': height,
+    'fileName': fileName,
     'progress': progress,
     'downloadedBytes': downloadedBytes,
     'totalBytes': totalBytes,
@@ -151,6 +165,8 @@ class DownloadItem {
       episodeNumber: (json['episodeNumber'] as num?)?.toInt() ?? 0,
       episodeTitle: json['episodeTitle'] as String?,
       quality: json['quality'] as String? ?? '',
+      height: (json['height'] as num?)?.toInt() ?? 0,
+      fileName: json['fileName'] as String?,
       status: DownloadStatus.values.firstWhere(
         (DownloadStatus value) => value.name == json['status'],
         orElse: () => DownloadStatus.paused,
@@ -182,6 +198,8 @@ DownloadItem newDownloadItem({
   required AnimeSummary anime,
   required Episode episode,
   required String quality,
+  int height = 0,
+  String? fileName,
 }) {
   return DownloadItem(
     id: downloadIdFor(episode.ref),
@@ -191,6 +209,8 @@ DownloadItem newDownloadItem({
     episodeTitle: episode.title,
     quality: quality,
     status: DownloadStatus.queued,
+    height: height,
+    fileName: fileName,
     createdAt: DateTime.now(),
   );
 }

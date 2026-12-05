@@ -1407,4 +1407,48 @@ class AppLocalizationsAr extends AppLocalizations {
   String downloadsRunningTitle(int count) {
     return '$count تنزيلات قيد التشغيل';
   }
+
+  @override
+  String sizeGb(String value) {
+    return '$value ج.ب';
+  }
+
+  @override
+  String get saveAction => 'حفظ';
+
+  @override
+  String get downloadNameLabel => 'اسم الملف';
+
+  @override
+  String get downloadNameForAll => 'اسم كل الحلقات';
+
+  @override
+  String get downloadRenameAction => 'إعادة تسمية';
+
+  @override
+  String get downloadApproximate => '≈';
+
+  @override
+  String downloadTotalLine(String size) {
+    return 'الإجمالي $size';
+  }
+
+  @override
+  String downloadFreeSpace(String free) {
+    return 'متاح $free';
+  }
+
+  @override
+  String downloadEpisodesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count حلقة',
+      many: '$count حلقة',
+      few: '$count حلقات',
+      two: 'حلقتان',
+      one: 'حلقة واحدة',
+    );
+    return '$_temp0';
+  }
 }

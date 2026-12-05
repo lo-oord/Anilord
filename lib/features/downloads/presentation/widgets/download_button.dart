@@ -7,10 +7,10 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_sheets.dart';
 
 /// The trailing button of an episode tile. It morphs between the download
@@ -35,22 +35,11 @@ class DownloadButton extends ConsumerWidget {
   }
 
   Future<void> _start(BuildContext context, WidgetRef ref) async {
-    final DownloadService service = await ref.read(
-      downloadServiceProvider.future,
-    );
-    final DownloadStart result = await service.start(
+    await showDownloadOptionsSheet(
+      context,
       anime: anime,
-      episode: episode,
+      episodes: <Episode>[episode],
     );
-    if (!context.mounted) return;
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    if (result == DownloadStart.exists) {
-      AppToast.show(context, l10n.downloadStarted);
-    } else if (result == DownloadStart.insufficientSpace) {
-      AppToast.show(context, l10n.downloadStorageFull);
-    } else if (result == DownloadStart.failed) {
-      AppToast.show(context, l10n.downloadStartFailed);
-    }
   }
 
   @override
