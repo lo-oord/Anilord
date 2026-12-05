@@ -103,7 +103,11 @@ Widget _option(
       ),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 19, color: destructive ? scheme.error : scheme.primary),
+          Icon(
+            icon,
+            size: 19,
+            color: destructive ? scheme.error : scheme.onSurfaceVariant,
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(

@@ -20,6 +20,7 @@ import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/section_header.dart';
+import 'package:anilord/features/latest/presentation/widgets/continue_watching_row.dart';
 import 'package:anilord/features/latest/presentation/widgets/hero_carousel.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 
@@ -162,6 +163,8 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
                 ),
               ),
             ),
+            const SliverToBoxAdapter(child: ContinueWatchingRow()),
+            const SliverToBoxAdapter(child: ContinueWatchingRow()),
             SliverToBoxAdapter(
               child: SectionHeader(title: l10n.latestEpisodesSection),
             ),

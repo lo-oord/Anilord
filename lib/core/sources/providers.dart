@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/anime_source.dart';
+import 'package:anilord/core/sources/config/source_config.dart';
+import 'package:anilord/core/sources/config/source_config_provider.dart';
 import 'package:anilord/core/sources/extractors/video_extractors.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
@@ -17,32 +19,55 @@ import 'package:anilord/core/sources/sources/catalogue_source.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
 import 'package:anilord/core/sources/support/source_http.dart';
 
-/// Builds the aggregated repository. It takes no Riverpod state, so the
-/// notification worker can build the same engine inside its own isolate.
-AnimeRepository buildAnimeRepository() {
+/// Builds the aggregated repository from [config]: a disabled source is not
+/// constructed at all, and a source with a base URL and mirrors is built
+/// against them. The notification worker calls this with the bundled config
+/// inside its own isolate.
+AnimeRepository buildAnimeRepository({
+  SourceConfig config = SourceConfig.bundled,
+}) {
   final extraction = VideoExtraction(SourceHttp.mediaClient());
   final firestore = FirestoreClient(SourceHttp.jsonClient());
   final index = SearchIndexClient(SourceHttp.jsonClient(), firestore);
 
-  return AnimeRepository(
-    sources: List<AnimeSource>.unmodifiable(<AnimeSource>[
-      CatalogueSource(index, firestore, extraction),
+  final sources = <AnimeSource>[];
+  if (config.isEnabled('catalogue')) {
+    sources.add(CatalogueSource(index, firestore, extraction));
+  }
+
+  void addCartoon(String id, CartoonCatalogue catalogue) {
+    if (!config.isEnabled(id)) return;
+    final SourceOverride? override = config.overrideFor(id);
+    final List<String> bases = <String>[
+      if (override?.baseUrl != null) override!.baseUrl!,
+      ...?override?.mirrors,
+    ];
+    final Map<String, String> headers = <String, String>{
+      ...?override?.headers,
+      if (override?.userAgent != null) 'User-Agent': override!.userAgent!,
+    };
+    sources.add(
       CartoonSource(
-        SourceHttp.textClient(),
-        catalogue: CartoonCatalogue.spaceToonGo,
+        SourceHttp.textClient(headers: headers),
+        catalogue: catalogue,
+        bases: bases,
+        headers: headers,
       ),
-      CartoonSource(
-        SourceHttp.textClient(),
-        catalogue: CartoonCatalogue.classic,
-      ),
-    ]),
-  );
+    );
+  }
+
+  addCartoon('cartoon-sp', CartoonCatalogue.spaceToonGo);
+  addCartoon('cartoon-tg', CartoonCatalogue.classic);
+
+  return AnimeRepository(sources: List<AnimeSource>.unmodifiable(sources));
 }
 
-/// The single repository every screen reads from.
-final animeRepositoryProvider = Provider<AnimeRepository>(
-  (ref) => buildAnimeRepository(),
-);
+/// The single repository every screen reads from. It is rebuilt when the
+/// remote configuration changes, so a new domain applies without a restart.
+final animeRepositoryProvider = Provider<AnimeRepository>((ref) {
+  final SourceConfig config = ref.watch(sourceConfigProvider);
+  return buildAnimeRepository(config: config);
+});
 
 /// The aggregated latest-episodes feed.
 final latestFeedProvider =

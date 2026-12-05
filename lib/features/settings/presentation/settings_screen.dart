@@ -23,9 +23,9 @@ class SettingsScreen extends StatelessWidget {
         bottom: false,
         child: ListView(
           padding: EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.lg,
+            AppSpacing.md,
             AppSpacing.xl,
-            AppSpacing.lg,
+            AppSpacing.md,
             FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
           ),
           children: <Widget>[

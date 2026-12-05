@@ -19,6 +19,12 @@ abstract final class AppRadii {
   static const double extraLarge = 24;
   static const double pill = 999;
 
+  static const BorderRadius smallShape = BorderRadius.all(
+    Radius.circular(small),
+  );
+  static const BorderRadius mediumShape = BorderRadius.all(
+    Radius.circular(medium),
+  );
   static const BorderRadius largeShape = BorderRadius.all(Radius.circular(large));
   static const BorderRadius extraLargeShape = BorderRadius.all(
     Radius.circular(extraLarge),

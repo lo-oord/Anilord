@@ -1427,7 +1427,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateAvailableTitle.
   ///
   /// In ar, this message translates to:
-  /// **'إصدار جديد {version}'**
+  /// **'إصدار جديد متاح'**
   String updateAvailableTitle(String version);
 
   /// No description provided for @updateDownload.
@@ -2023,6 +2023,144 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك.'**
   String get guestProfileBody;
+
+  /// No description provided for @continueWatchingSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'تابع المشاهدة'**
+  String get continueWatchingSection;
+
+  /// No description provided for @continueNextEpisode.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة التالية {number}'**
+  String continueNextEpisode(int number);
+
+  /// No description provided for @continueEpisodeRemaining.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة {number} • متبقٍ {minutes} د'**
+  String continueEpisodeRemaining(int number, int minutes);
+
+  /// No description provided for @continueRemove.
+  ///
+  /// In ar, this message translates to:
+  /// **'إزالة من تابع المشاهدة'**
+  String get continueRemove;
+
+  /// No description provided for @markWatchedAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعليم كمُشاهدة'**
+  String get markWatchedAction;
+
+  /// No description provided for @librarySearchHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث في مكتبتك'**
+  String get librarySearchHint;
+
+  /// No description provided for @librarySearchEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا شيء يطابق بحثك'**
+  String get librarySearchEmpty;
+
+  /// No description provided for @sortByTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'ترتيب'**
+  String get sortByTitle;
+
+  /// No description provided for @sortLastUpdated.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر تحديث'**
+  String get sortLastUpdated;
+
+  /// No description provided for @sortDateAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الإضافة'**
+  String get sortDateAdded;
+
+  /// No description provided for @sortAlphabeticalLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'أبجدياً'**
+  String get sortAlphabeticalLabel;
+
+  /// No description provided for @sortTopRatedLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأعلى تقييماً'**
+  String get sortTopRatedLabel;
+
+  /// No description provided for @sortAscending.
+  ///
+  /// In ar, this message translates to:
+  /// **'تصاعدي'**
+  String get sortAscending;
+
+  /// No description provided for @sortDescending.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنازلي'**
+  String get sortDescending;
+
+  /// No description provided for @recentSearchesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'عمليات البحث الأخيرة'**
+  String get recentSearchesTitle;
+
+  /// No description provided for @clearAllSearches.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح الكل'**
+  String get clearAllSearches;
+
+  /// No description provided for @removeSearchAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إزالة'**
+  String get removeSearchAction;
+
+  /// No description provided for @updateAvailableBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنيلورد {version} جاهز بإصلاحات وتحسينات.'**
+  String updateAvailableBody(String version);
+
+  /// No description provided for @updateRequiredTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'التحديث مطلوب'**
+  String get updateRequiredTitle;
+
+  /// No description provided for @updateRequiredBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الإصدار لم يعد قادراً على تحميل المحتوى. حدّث إلى أنيلورد {version} للمتابعة.'**
+  String updateRequiredBody(String version);
+
+  /// No description provided for @updateNowAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديث'**
+  String get updateNowAction;
+
+  /// No description provided for @updateLaterAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقاً'**
+  String get updateLaterAction;
+
+  /// No description provided for @newVersionTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إصدار جديد متاح'**
+  String get newVersionTitle;
 }
 
 class _AppLocalizationsDelegate

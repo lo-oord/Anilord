@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
-/// The person's picture in a circle, ringed in the brand red at low opacity.
-/// Without a picture it falls back to a tinted user mark.
+/// The person's picture in a circle, ringed in a neutral hairline.
+/// Without a picture it falls back to a neutral user mark.
 class AppAvatar extends StatelessWidget {
   const AppAvatar({this.avatarUrl, this.size = 88, super.key});
 
@@ -23,8 +23,8 @@ class AppAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: scheme.primary.withValues(alpha: 0.28),
-          width: 1.5,
+          color: scheme.onSurface.withValues(alpha: 0.12),
+          width: 1.2,
         ),
       ),
       child: ClipOval(
@@ -45,12 +45,12 @@ class AppAvatar extends StatelessWidget {
 
   Widget _fallback(ColorScheme scheme, double size) {
     return ColoredBox(
-      color: scheme.primary.withValues(alpha: 0.12),
+      color: scheme.surfaceContainerHighest,
       child: Center(
         child: Icon(
           PhosphorIconsRegular.user,
           size: size * 0.42,
-          color: scheme.primary,
+          color: scheme.onSurfaceVariant,
         ),
       ),
     );

@@ -54,17 +54,29 @@ enum CartoonCatalogue {
 /// streams. Two instances exist, one per public catalogue, so each behaves
 /// as an independent catalogue in the app.
 class CartoonSource implements AnimeSource {
-  CartoonSource(this._dio, {required this.catalogue});
+  CartoonSource(
+    this._dio, {
+    required this.catalogue,
+    List<String> bases = defaultBases,
+    Map<String, String> headers = const <String, String>{},
+  }) : _bases = bases.isEmpty ? defaultBases : List<String>.of(bases),
+       _headers = Map<String, String>.unmodifiable(headers);
 
-  /// Primary host. The site also answers on its previous domain, used as a
-  /// fallback when the primary host refuses a request.
-  static const String baseUrl = 'https://cartoony.net';
+  /// Hosts used when the remote configuration does not name any.
+  static const List<String> defaultBases = <String>[
+    'https://cartoony.net',
+    'https://carateen.tv',
+  ];
 
-  static const List<String> _bases = <String>[baseUrl, 'https://carateen.tv'];
   static const int _pageSize = 24;
 
   final Dio _dio;
   final CartoonCatalogue catalogue;
+
+  /// Host order: the configured base first, then its mirrors. The host that
+  /// answered last is moved to the front for every following request.
+  final List<String> _bases;
+  final Map<String, String> _headers;
 
   List<Map<String, dynamic>>? _shows;
   Future<List<Map<String, dynamic>>>? _pending;
@@ -72,7 +84,7 @@ class CartoonSource implements AnimeSource {
 
   /// Host that answered the last request; its referer is required by the
   /// stream host before it serves playlists or segments.
-  String _lastBase = baseUrl;
+  late String _lastBase = _bases.first;
 
   @override
   String get id => 'cartoon-${catalogue.slug}';
@@ -277,6 +289,7 @@ class CartoonSource implements AnimeSource {
     }
 
     final headers = <String, String>{
+      ..._headers,
       'Referer': '$_lastBase/',
       'Origin': _lastBase,
       'Accept': 'application/vnd.apple.mpegurl, application/x-mpegURL, */*',
@@ -323,6 +336,7 @@ class CartoonSource implements AnimeSource {
         options: Options(
           responseType: ResponseType.plain,
           headers: <String, String>{
+            ..._headers,
             'Referer': '$_lastBase/',
             'Accept': '*/*',
           },
@@ -424,6 +438,7 @@ class CartoonSource implements AnimeSource {
               responseType: ResponseType.plain,
               contentType: body == null ? null : Headers.jsonContentType,
               headers: <String, String>{
+                ..._headers,
                 'Referer': '$base/',
                 'Accept': 'application/json, text/plain, */*',
               },
@@ -440,6 +455,13 @@ class CartoonSource implements AnimeSource {
             break;
           }
           _lastBase = base;
+          // Remember the host that answered so later requests skip the dead
+          // one, and its referer matches the stream host's expectation.
+          if (_bases.first != base) {
+            _bases
+              ..remove(base)
+              ..insert(0, base);
+          }
           return CartoonyCrypto.decode(text);
         } on DioException catch (error) {
           failure = error;
@@ -561,7 +583,7 @@ class CartoonSource implements AnimeSource {
   String? _asset(String? name, String folder) {
     if (name == null || name.isEmpty) return null;
     if (name.startsWith('http')) return name;
-    return '$baseUrl/assets/img/$folder/$name';
+    return '${_bases.first}/assets/img/$folder/$name';
   }
 
   AnimeSummary _mapShow(Map<String, dynamic> show) {

@@ -20,6 +20,7 @@ import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/features/explore/data/recent_searches.dart';
 import 'package:anilord/features/explore/domain/explore_request.dart';
 import 'package:anilord/features/explore/presentation/widgets/explore_search_field.dart';
 import 'package:anilord/features/explore/presentation/widgets/filters_sheet.dart';
@@ -63,8 +64,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       },
       fetchPage: _fetchSuggestions,
     );
+    _searchFocus.addListener(_onFocusChanged);
     _suggestions.fetchNextPage();
     WidgetsBinding.instance.addPostFrameCallback((_) => _takeRequest());
+  }
+
+  /// Rebuilds so the recent searches appear as soon as the field is focused.
+  void _onFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   void _takeRequest() {
@@ -83,9 +90,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     _suggestionsBatch?.cancel();
     _suggestions.dispose();
     _results?.dispose();
+    _searchFocus.removeListener(_onFocusChanged);
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
+  }
+
+  /// True while the field is focused, empty and no filter is narrowing the
+  /// results: the recent searches take the place of the suggestions.
+  bool get _showRecents {
+    return _searchFocus.hasFocus &&
+        _searchController.text.trim().isEmpty &&
+        !_filters.isActive;
+  }
+
+  void _runRecent(String query) {
+    _searchController.text = query;
+    _searchController.selection = TextSelection.collapsed(
+      offset: query.length,
+    );
+    _onSubmitted(query);
   }
 
   bool get _idle => _query.isEmpty && !_filters.isActive;
@@ -191,6 +215,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   void _onSubmitted(String value) {
     _debounce?.cancel();
+    final String query = value.trim();
+    if (query.isNotEmpty) {
+      unawaited(ref.read(recentSearchesProvider.notifier).record(query));
+    }
     _apply(value);
   }
 
@@ -299,10 +327,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     _setFilters(chosen);
   }
 
-  void _openDetails(AnimeSummary item) => context.push(
-    '/anime/${item.ref.opaque}',
-    extra: item,
-  );
+  void _openDetails(AnimeSummary item) {
+    // Opening a result is a strong signal that the query was useful.
+    final String query = _searchController.text.trim();
+    if (query.isNotEmpty) {
+      unawaited(ref.read(recentSearchesProvider.notifier).record(query));
+    }
+    context.push('/anime/${item.ref.opaque}', extra: item);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +362,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(
                   AppSpacing.md,
-                  AppSpacing.xs,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Text(
+                  l10n.exploreTab,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
                   AppSpacing.md,
                   AppSpacing.xs,
                 ),
@@ -355,7 +401,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   duration: AppDurations.normal,
                   switchInCurve: AppCurves.standard,
                   switchOutCurve: AppCurves.standard,
-                  child: _idle
+                  child: _showRecents
+                      ? KeyedSubtree(
+                          key: const ValueKey<String>('recents'),
+                          child: _recentSearchesView(l10n),
+                        )
+                      : _idle
                       ? KeyedSubtree(
                           key: const ValueKey<String>('suggestions'),
                           child: _suggestionsView(l10n, layout),
@@ -370,6 +421,92 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _recentSearchesView(AppLocalizations l10n) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final List<String> recent = ref.watch(recentSearchesProvider);
+    if (recent.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.xs,
+            0,
+          ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  l10n.recentSearchesTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () =>
+                    ref.read(recentSearchesProvider.notifier).clear(),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: AppSpacing.sm,
+                  ),
+                  textStyle: theme.textTheme.labelMedium,
+                  foregroundColor: scheme.onSurfaceVariant,
+                ),
+                child: Text(l10n.clearAllSearches),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xl),
+            itemCount: recent.length,
+            itemBuilder: (BuildContext context, int index) {
+              final String query = recent[index];
+              return ListTile(
+                onTap: () => _runRecent(query),
+                contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.xs,
+                  0,
+                ),
+                leading: Icon(
+                  PhosphorIconsRegular.clockCounterClockwise,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: Text(
+                  query,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                trailing: IconButton(
+                  onPressed: () =>
+                      ref.read(recentSearchesProvider.notifier).remove(query),
+                  tooltip: l10n.removeSearchAction,
+                  icon: Icon(
+                    PhosphorIconsRegular.x,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

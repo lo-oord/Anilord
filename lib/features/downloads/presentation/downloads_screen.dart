@@ -137,9 +137,9 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
             const _StorageSummary(),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.lg,
+                AppSpacing.md,
                 AppSpacing.sm,
-                AppSpacing.lg,
+                AppSpacing.md,
                 AppSpacing.md,
               ),
               child: _Segments(
@@ -196,9 +196,9 @@ class _StorageSummary extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.lg,
+        AppSpacing.md,
         AppSpacing.xs,
-        AppSpacing.lg,
+        AppSpacing.md,
         AppSpacing.xs,
       ),
       child: Container(
@@ -220,7 +220,7 @@ class _StorageSummary extends ConsumerWidget {
                 Icon(
                   PhosphorIconsRegular.hardDrives,
                   size: 17,
-                  color: scheme.primary,
+                  color: scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -335,9 +335,9 @@ class _ActiveList extends ConsumerWidget {
     }
     return ListView.separated(
       padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.lg,
+        AppSpacing.md,
         0,
-        AppSpacing.lg,
+        AppSpacing.md,
         AppSpacing.xl,
       ),
       itemCount: items.length,
@@ -504,9 +504,9 @@ class _CompletedList extends ConsumerWidget {
 
     return ListView.builder(
       padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.lg,
+        AppSpacing.md,
         0,
-        AppSpacing.lg,
+        AppSpacing.md,
         AppSpacing.xl,
       ),
       itemCount: keys.length,

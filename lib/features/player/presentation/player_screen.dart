@@ -640,6 +640,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final bool watched = _duration > Duration.zero &&
         _position.inMilliseconds >= _duration.inMilliseconds * 0.9;
 
+    final Episode? next = _nextEpisode();
     await ref.read(watchProgressRepositoryProvider).save(
           WatchProgress(
             animeRef: _animeRef,
@@ -649,6 +650,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             durationMs: _duration.inMilliseconds,
             isWatched: watched,
             updatedAt: DateTime.now(),
+            animeTitle: _launch?.anime.title ?? '',
+            coverUrl: _launch?.anime.coverUrl ?? '',
+            nextEpisodeRef: next?.ref,
+            nextEpisodeNumber: next?.number,
           ),
         );
 

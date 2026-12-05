@@ -385,9 +385,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         bottom: false,
         child: ListView(
           padding: EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.lg,
             AppSpacing.md,
-            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.md,
             FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
           ),
           children: <Widget>[
@@ -535,7 +535,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 Icon(
                   PhosphorIconsFill.checkCircle,
                   size: 15,
-                  color: scheme.primary,
+                  color: scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: AppSpacing.xxs),
                 Text(
@@ -588,7 +588,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     end: 2,
                     bottom: 2,
                     child: Material(
-                      color: scheme.primary,
+                      color: scheme.surfaceContainerHighest,
                       shape: const CircleBorder(),
                       child: InkWell(
                         onTap: _busy ? null : _openAvatarSheet,
@@ -598,7 +598,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           child: Icon(
                             PhosphorIconsRegular.camera,
                             size: 17,
-                            color: scheme.onPrimary,
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -706,10 +706,10 @@ class _AvatarSheet extends StatelessWidget {
             height: 34,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.12),
+              color: scheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(AppRadii.small),
             ),
-            child: Icon(icon, size: 18, color: scheme.primary),
+            child: Icon(icon, size: 18, color: scheme.onSurfaceVariant),
           ),
           title: Text(label, style: theme.textTheme.bodyLarge),
         );
@@ -803,9 +803,9 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpacing.lg,
+          AppSpacing.md,
           AppSpacing.sm,
-          AppSpacing.lg,
+          AppSpacing.md,
           AppSpacing.xl,
         ),
         child: Form(
@@ -888,9 +888,9 @@ class _AgeSheetState extends State<_AgeSheet> {
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.lg,
+        AppSpacing.md,
         AppSpacing.sm,
-        AppSpacing.lg,
+        AppSpacing.md,
         AppSpacing.xl,
       ),
       child: Column(
@@ -1015,9 +1015,9 @@ class _CountrySheetState extends State<_CountrySheet> {
           children: <Widget>[
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.lg,
+                AppSpacing.md,
                 AppSpacing.sm,
-                AppSpacing.lg,
+                AppSpacing.md,
                 AppSpacing.xs,
               ),
               child: Column(
@@ -1163,9 +1163,9 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpacing.lg,
+          AppSpacing.md,
           AppSpacing.sm,
-          AppSpacing.lg,
+          AppSpacing.md,
           AppSpacing.xl,
         ),
         child: Form(

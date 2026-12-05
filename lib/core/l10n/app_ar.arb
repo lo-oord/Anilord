@@ -370,7 +370,7 @@
       }
     }
   },
-  "updateAvailableTitle": "إصدار جديد {version}",
+  "updateAvailableTitle": "إصدار جديد متاح",
   "@updateAvailableTitle": {
     "placeholders": {
       "version": {
@@ -554,5 +554,59 @@
   "chooseFromGallery": "اختيار من المعرض",
   "removePhoto": "إزالة الصورة",
   "photoRemoved": "تمت إزالة الصورة",
-  "guestProfileBody": "سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك."
+  "guestProfileBody": "سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك.",
+  "continueWatchingSection": "تابع المشاهدة",
+  "continueNextEpisode": "الحلقة التالية {number}",
+  "@continueNextEpisode": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "continueEpisodeRemaining": "الحلقة {number} • متبقٍ {minutes} د",
+  "@continueEpisodeRemaining": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "continueRemove": "إزالة من تابع المشاهدة",
+  "markWatchedAction": "تعليم كمُشاهدة",
+  "librarySearchHint": "ابحث في مكتبتك",
+  "librarySearchEmpty": "لا شيء يطابق بحثك",
+  "sortByTitle": "ترتيب",
+  "sortLastUpdated": "آخر تحديث",
+  "sortDateAdded": "تاريخ الإضافة",
+  "sortAlphabeticalLabel": "أبجدياً",
+  "sortTopRatedLabel": "الأعلى تقييماً",
+  "sortAscending": "تصاعدي",
+  "sortDescending": "تنازلي",
+  "recentSearchesTitle": "عمليات البحث الأخيرة",
+  "clearAllSearches": "مسح الكل",
+  "removeSearchAction": "إزالة",
+  "updateAvailableBody": "أنيلورد {version} جاهز بإصلاحات وتحسينات.",
+  "@updateAvailableBody": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateRequiredTitle": "التحديث مطلوب",
+  "updateRequiredBody": "هذا الإصدار لم يعد قادراً على تحميل المحتوى. حدّث إلى أنيلورد {version} للمتابعة.",
+  "@updateRequiredBody": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateNowAction": "تحديث",
+  "updateLaterAction": "لاحقاً",
+  "newVersionTitle": "إصدار جديد متاح"
 }

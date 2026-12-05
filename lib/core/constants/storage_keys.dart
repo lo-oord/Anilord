@@ -19,4 +19,14 @@ abstract final class StorageKeys {
   static const String notificationPrimed = 'notifications.primed';
   static const String notificationQueue = 'notifications.queue';
   static const String libraryAlertIndex = 'notifications.libraryIndex';
+
+  static const String sourceConfig = 'sources.config';
+  static const String sourceConfigFetchedAt = 'sources.fetchedAt';
+
+  static const String librarySort = 'library.sort';
+  static const String librarySortAscending = 'library.sortAscending';
+  static const String continueWatchingHidden = 'library.continueHidden';
+  static const String recentSearches = 'explore.recentSearches';
+
+  static const String updateDismissedVersion = 'app.updateDismissed';
 }

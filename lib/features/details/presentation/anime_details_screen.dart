@@ -1329,9 +1329,9 @@ class _StatusPill extends StatelessWidget {
 
     final Color color = switch (status) {
       AnimeStatus.ongoing => const Color(0xFF3FA45B),
-      AnimeStatus.completed => scheme.primary,
+      AnimeStatus.completed => scheme.onSurfaceVariant,
       AnimeStatus.upcoming => const Color(0xFF3E7BFA),
-      AnimeStatus.paused => scheme.onSurfaceVariant,
+      AnimeStatus.paused => const Color(0xFFF5B301),
       AnimeStatus.unknown => scheme.onSurfaceVariant,
     };
     final String label = switch (status) {

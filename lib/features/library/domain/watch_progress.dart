@@ -19,6 +19,10 @@ class WatchProgress {
     required this.durationMs,
     required this.isWatched,
     required this.updatedAt,
+    this.animeTitle = '',
+    this.coverUrl = '',
+    this.nextEpisodeRef,
+    this.nextEpisodeNumber,
   });
 
   final AnimeRef animeRef;
@@ -28,6 +32,25 @@ class WatchProgress {
   final int durationMs;
   final bool isWatched;
   final DateTime updatedAt;
+
+  /// Snapshot of the title, so «تابع المشاهدة» never needs a network call to
+  /// label an entry or to hand the player its first frame.
+  final String animeTitle;
+  final String coverUrl;
+
+  /// The episode after [episodeRef], recorded while the player had the full
+  /// list in memory, so a finished episode can offer the next one.
+  final EpisodeRef? nextEpisodeRef;
+  final int? nextEpisodeNumber;
+
+  bool get isFinished => isWatched || fraction >= 0.9;
+
+  /// The share of the episode still ahead, in whole minutes.
+  int get remainingMinutes {
+    if (durationMs <= 0) return 0;
+    final int left = durationMs - positionMs;
+    return (left / 60000).ceil().clamp(0, 10000);
+  }
 
   /// The watched share of the episode, `0` when the duration is unknown.
   double get fraction {
@@ -49,6 +72,10 @@ class WatchProgress {
       durationMs: durationMs ?? this.durationMs,
       isWatched: isWatched ?? this.isWatched,
       updatedAt: updatedAt ?? this.updatedAt,
+      animeTitle: animeTitle,
+      coverUrl: coverUrl,
+      nextEpisodeRef: nextEpisodeRef,
+      nextEpisodeNumber: nextEpisodeNumber,
     );
   }
 
@@ -60,6 +87,10 @@ class WatchProgress {
     'durationMs': durationMs,
     'isWatched': isWatched,
     'updatedAt': updatedAt.toIso8601String(),
+    'animeTitle': animeTitle,
+    'coverUrl': coverUrl,
+    if (nextEpisodeRef != null) 'nextEpisodeRef': nextEpisodeRef!.toJson(),
+    if (nextEpisodeNumber != null) 'nextEpisodeNumber': nextEpisodeNumber,
   };
 
   static WatchProgress fromJson(Map<String, Object?> json) => WatchProgress(
@@ -71,6 +102,12 @@ class WatchProgress {
     isWatched: json['isWatched'] == true,
     updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
         DateTime.now(),
+    animeTitle: json['animeTitle'] as String? ?? '',
+    coverUrl: json['coverUrl'] as String? ?? '',
+    nextEpisodeRef: json['nextEpisodeRef'] is Map
+        ? EpisodeRef.fromJson(_asMap(json['nextEpisodeRef']))
+        : null,
+    nextEpisodeNumber: (json['nextEpisodeNumber'] as num?)?.toInt(),
   );
 
   @override

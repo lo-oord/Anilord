@@ -15,10 +15,10 @@ class SectionHeader extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
         AppSpacing.xl,
-        AppSpacing.lg,
-        AppSpacing.xl,
-        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.sm,
       ),
       child: Row(
         children: [

@@ -90,6 +90,59 @@ android/                   Gradle, manifest, R8 keep rules
 Features are layered `domain/ → data/ → presentation/`. State is held in
 Riverpod providers; persistence uses `shared_preferences` and `hive_ce` boxes.
 
+## Remote source configuration
+
+The catalogue domains and availability are read from a remote JSON document, so
+a moved domain never needs a new APK. The URL lives in exactly one place:
+`kSourceConfigUrl` in `lib/core/sources/config/source_config.dart`.
+
+A ready example sits in [`config/sources.json`](config/sources.json). Publish it
+on any public HTTPS host, for instance:
+
+- **GitHub raw** — commit the file and use
+  `https://raw.githubusercontent.com/<owner>/<repo>/main/config/sources.json`
+  (the app's current constant). Raw URLs are cached by GitHub for a few
+  minutes, which is fine for a configuration that changes rarely.
+- **GitHub Pages** — enable Pages for the repository and use
+  `https://<owner>.github.io/<repo>/sources.json`.
+
+Schema:
+
+```json
+{
+  "version": 2,
+  "minAppVersion": "1.0.0",
+  "latestAppVersion": "1.0.2",
+  "releaseUrl": "https://github.com/lo-oord/Anilord/releases/latest",
+  "sources": {
+    "catalogue":   { "enabled": true, "headers": {} },
+    "cartoon-sp":  { "enabled": true, "baseUrl": "https://cartoony.net",
+                     "mirrors": ["https://carateen.tv"], "headers": {},
+                     "userAgent": "" },
+    "cartoon-tg":  { "enabled": true, "baseUrl": "https://cartoony.net",
+                     "mirrors": ["https://carateen.tv"] }
+  }
+}
+```
+
+Rules the app enforces:
+
+- Only `https://` URLs are accepted; unknown fields are ignored.
+- `version` must increase for a document to replace the cached one.
+- `enabled: false` removes that catalogue from every request.
+- `baseUrl` replaces the host; `mirrors` are tried in order after it, and the
+  host that answers is remembered for the following requests.
+- `minAppVersion` above the installed version opens a non-dismissible update
+  sheet; `latestAppVersion` above it opens a dismissible one once per version.
+- The app loads the last accepted document from local storage at start-up, then
+  refreshes in the background with a 4 s timeout and again on resume when the
+  cached copy is older than 6 hours. Remote → cached → bundled, in that order;
+  an invalid document is discarded and the previous one stays active.
+
+Editing it: change the JSON, bump `version`, commit, and update the constant if
+you host it somewhere else. Nothing from the document is ever surfaced in the
+interface or logged in release builds.
+
 ## Downloads
 
 `DownloadService` (Riverpod) is the only entry point. It picks the preferred

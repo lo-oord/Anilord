@@ -754,7 +754,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateAvailableTitle(String version) {
-    return 'New version $version';
+    return 'A new version is available';
   }
 
   @override
@@ -1082,4 +1082,81 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get guestProfileBody =>
       'Sign in to keep your library and your anime on all your devices.';
+
+  @override
+  String get continueWatchingSection => 'Continue watching';
+
+  @override
+  String continueNextEpisode(int number) {
+    return 'Next episode $number';
+  }
+
+  @override
+  String continueEpisodeRemaining(int number, int minutes) {
+    return 'Episode $number • $minutes min left';
+  }
+
+  @override
+  String get continueRemove => 'Remove from continue watching';
+
+  @override
+  String get markWatchedAction => 'Mark as watched';
+
+  @override
+  String get librarySearchHint => 'Search your library';
+
+  @override
+  String get librarySearchEmpty => 'Nothing matches your search';
+
+  @override
+  String get sortByTitle => 'Sort';
+
+  @override
+  String get sortLastUpdated => 'Last updated';
+
+  @override
+  String get sortDateAdded => 'Date added';
+
+  @override
+  String get sortAlphabeticalLabel => 'Alphabetical';
+
+  @override
+  String get sortTopRatedLabel => 'Top rated';
+
+  @override
+  String get sortAscending => 'Ascending';
+
+  @override
+  String get sortDescending => 'Descending';
+
+  @override
+  String get recentSearchesTitle => 'Recent searches';
+
+  @override
+  String get clearAllSearches => 'Clear all';
+
+  @override
+  String get removeSearchAction => 'Remove';
+
+  @override
+  String updateAvailableBody(String version) {
+    return 'Anilord $version is ready with fixes and improvements.';
+  }
+
+  @override
+  String get updateRequiredTitle => 'Update required';
+
+  @override
+  String updateRequiredBody(String version) {
+    return 'This version can no longer load content. Update to Anilord $version to continue.';
+  }
+
+  @override
+  String get updateNowAction => 'Update';
+
+  @override
+  String get updateLaterAction => 'Later';
+
+  @override
+  String get newVersionTitle => 'New version available';
 }

@@ -761,7 +761,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String updateAvailableTitle(String version) {
-    return 'إصدار جديد $version';
+    return 'إصدار جديد متاح';
   }
 
   @override
@@ -1092,4 +1092,81 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get guestProfileBody =>
       'سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك.';
+
+  @override
+  String get continueWatchingSection => 'تابع المشاهدة';
+
+  @override
+  String continueNextEpisode(int number) {
+    return 'الحلقة التالية $number';
+  }
+
+  @override
+  String continueEpisodeRemaining(int number, int minutes) {
+    return 'الحلقة $number • متبقٍ $minutes د';
+  }
+
+  @override
+  String get continueRemove => 'إزالة من تابع المشاهدة';
+
+  @override
+  String get markWatchedAction => 'تعليم كمُشاهدة';
+
+  @override
+  String get librarySearchHint => 'ابحث في مكتبتك';
+
+  @override
+  String get librarySearchEmpty => 'لا شيء يطابق بحثك';
+
+  @override
+  String get sortByTitle => 'ترتيب';
+
+  @override
+  String get sortLastUpdated => 'آخر تحديث';
+
+  @override
+  String get sortDateAdded => 'تاريخ الإضافة';
+
+  @override
+  String get sortAlphabeticalLabel => 'أبجدياً';
+
+  @override
+  String get sortTopRatedLabel => 'الأعلى تقييماً';
+
+  @override
+  String get sortAscending => 'تصاعدي';
+
+  @override
+  String get sortDescending => 'تنازلي';
+
+  @override
+  String get recentSearchesTitle => 'عمليات البحث الأخيرة';
+
+  @override
+  String get clearAllSearches => 'مسح الكل';
+
+  @override
+  String get removeSearchAction => 'إزالة';
+
+  @override
+  String updateAvailableBody(String version) {
+    return 'أنيلورد $version جاهز بإصلاحات وتحسينات.';
+  }
+
+  @override
+  String get updateRequiredTitle => 'التحديث مطلوب';
+
+  @override
+  String updateRequiredBody(String version) {
+    return 'هذا الإصدار لم يعد قادراً على تحميل المحتوى. حدّث إلى أنيلورد $version للمتابعة.';
+  }
+
+  @override
+  String get updateNowAction => 'تحديث';
+
+  @override
+  String get updateLaterAction => 'لاحقاً';
+
+  @override
+  String get newVersionTitle => 'إصدار جديد متاح';
 }

@@ -314,7 +314,7 @@
   "settingsChangelog": "Changelog",
   "settingsLicenses": "Licenses",
   "versionLabel": "Version {version}",
-  "updateAvailableTitle": "New version {version}",
+  "updateAvailableTitle": "A new version is available",
   "updateDownload": "Download",
   "upToDate": "You're on the latest version",
   "updateCheckFailed": "Couldn't check for updates right now.",
@@ -491,5 +491,59 @@
   "chooseFromGallery": "Choose from gallery",
   "removePhoto": "Remove photo",
   "photoRemoved": "Photo removed",
-  "guestProfileBody": "Sign in to keep your library and your anime on all your devices."
+  "guestProfileBody": "Sign in to keep your library and your anime on all your devices.",
+  "continueWatchingSection": "Continue watching",
+  "continueNextEpisode": "Next episode {number}",
+  "@continueNextEpisode": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "continueEpisodeRemaining": "Episode {number} • {minutes} min left",
+  "@continueEpisodeRemaining": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "continueRemove": "Remove from continue watching",
+  "markWatchedAction": "Mark as watched",
+  "librarySearchHint": "Search your library",
+  "librarySearchEmpty": "Nothing matches your search",
+  "sortByTitle": "Sort",
+  "sortLastUpdated": "Last updated",
+  "sortDateAdded": "Date added",
+  "sortAlphabeticalLabel": "Alphabetical",
+  "sortTopRatedLabel": "Top rated",
+  "sortAscending": "Ascending",
+  "sortDescending": "Descending",
+  "recentSearchesTitle": "Recent searches",
+  "clearAllSearches": "Clear all",
+  "removeSearchAction": "Remove",
+  "updateAvailableBody": "Anilord {version} is ready with fixes and improvements.",
+  "@updateAvailableBody": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateRequiredTitle": "Update required",
+  "updateRequiredBody": "This version can no longer load content. Update to Anilord {version} to continue.",
+  "@updateRequiredBody": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateNowAction": "Update",
+  "updateLaterAction": "Later",
+  "newVersionTitle": "New version available"
 }

@@ -212,9 +212,9 @@ const Color _amber = Color(0xFFF5B301);
 Color animeStatusColor(AnimeStatus status, ColorScheme scheme) =>
     switch (status) {
       AnimeStatus.ongoing => const Color(0xFF3FA45B),
-      AnimeStatus.completed => scheme.primary,
+      AnimeStatus.completed => scheme.onSurfaceVariant,
       AnimeStatus.upcoming => const Color(0xFF3E7BFA),
-      AnimeStatus.paused => scheme.onSurfaceVariant,
+      AnimeStatus.paused => _amber,
       AnimeStatus.unknown => scheme.onSurfaceVariant,
     };
 

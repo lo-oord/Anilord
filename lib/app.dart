@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
+import 'package:anilord/core/sources/config/source_config_provider.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
+import 'package:anilord/core/updates/app_update.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_scroll_behavior.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
@@ -25,6 +27,10 @@ class AnilordApp extends ConsumerStatefulWidget {
 }
 
 class _AnilordAppState extends ConsumerState<AnilordApp> {
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onResume: () => ref.read(sourceConfigProvider.notifier).refreshIfStale(),
+  );
+
   @override
   void initState() {
     super.initState();
@@ -38,6 +44,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     notificationIntent.removeListener(_openNotification);
     super.dispose();
   }
@@ -91,7 +98,9 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(settings.textScale.factor),
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: AppUpdateGate(
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );

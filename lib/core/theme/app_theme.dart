@@ -6,24 +6,39 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/app_typography.dart';
 
 /// Material 3 themes for the three Anilord appearances: light, dark and black.
+///
+/// Surfaces are pure neutral in all three: the brand red never tints a
+/// background, a card, a sheet, a dialog or the navigation bar.
 abstract final class AppTheme {
   static final ThemeData light = _finish(_lightBase());
-  static final ThemeData dark = _finish(_darkBase(true));
-  static final ThemeData black = _finish(_darkBase(false));
+  static final ThemeData dark = _finish(_darkBase(charcoal: true));
+  static final ThemeData black = _finish(_darkBase(charcoal: false));
+
+  /// Neutral canvases: white cards on an off-white page, charcoal or true
+  /// black on the two dark appearances.
+  static const Color lightSurface = Color(0xFFFFFFFF);
+  static const Color lightScaffold = Color(0xFFF6F6F7);
+
+  static const Color hairlineAlpha = Color(0x14000000);
 
   static const FlexSubThemesData _subThemes = FlexSubThemesData(
     interactionEffects: true,
     blendOnColors: false,
-    blendOnLevel: 10,
+    blendOnLevel: 0,
     defaultRadius: AppRadii.medium,
+    inputDecoratorBorderType: FlexInputBorderType.outline,
+    tabBarIndicatorSize: TabBarIndicatorSize.tab,
+    tabBarIndicatorWeight: 2,
   );
 
   static ThemeData _lightBase() => FlexThemeData.light(
     scheme: FlexScheme.custom,
     colors: AppColors.lightScheme,
-    surfaceMode: FlexSurfaceMode.highSurfaceLowScaffold,
-    blendLevel: 6,
-    appBarStyle: FlexAppBarStyle.surface,
+    surface: lightSurface,
+    scaffoldBackground: lightScaffold,
+    surfaceMode: FlexSurfaceMode.level,
+    blendLevel: 0,
+    appBarStyle: FlexAppBarStyle.scaffoldBackground,
     transparentStatusBar: true,
     useMaterial3: true,
     visualDensity: VisualDensity.standard,
@@ -33,16 +48,14 @@ abstract final class AppTheme {
 
   /// [charcoal] keeps a deep charcoal canvas; the black appearance uses the
   /// same palette on a true black canvas for AMOLED screens.
-  static ThemeData _darkBase(bool charcoal) => FlexThemeData.dark(
+  static ThemeData _darkBase({required bool charcoal}) => FlexThemeData.dark(
     scheme: FlexScheme.custom,
     colors: AppColors.darkScheme,
-    surface: charcoal ? AppColors.charcoalSurface : null,
-    scaffoldBackground: charcoal
-        ? AppColors.charcoalScaffold
-        : Colors.black,
+    surface: charcoal ? AppColors.charcoalSurface : Colors.black,
+    scaffoldBackground: charcoal ? AppColors.charcoalScaffold : Colors.black,
     surfaceMode: FlexSurfaceMode.level,
-    blendLevel: charcoal ? 5 : 0,
-    appBarStyle: FlexAppBarStyle.surface,
+    blendLevel: 0,
+    appBarStyle: FlexAppBarStyle.scaffoldBackground,
     transparentStatusBar: true,
     useMaterial3: true,
     visualDensity: VisualDensity.standard,
@@ -52,16 +65,28 @@ abstract final class AppTheme {
   );
 
   static ThemeData _finish(ThemeData base) {
-    final ColorScheme scheme = base.colorScheme;
+    // M3's elevation tint paints every raised surface from the primary
+    // colour; a transparent tint keeps cards, menus and sheets neutral.
+    final ColorScheme scheme = base
+        .colorScheme
+        .copyWith(surfaceTint: Colors.transparent);
     final TextTheme textTheme = AppTypography.apply(base.textTheme, scheme);
     final bool isDark = base.brightness == Brightness.dark;
+    final Color hairline = scheme.onSurface.withValues(alpha: 0.08);
+    final RoundedRectangleBorder sheetShape = const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppRadii.extraLarge),
+      ),
+    );
 
     return base.copyWith(
+      colorScheme: scheme,
       textTheme: textTheme,
       primaryTextTheme: textTheme.apply(
         bodyColor: scheme.onPrimary,
         displayColor: scheme.onPrimary,
       ),
+      canvasColor: base.scaffoldBackgroundColor,
       appBarTheme: AppBarTheme(
         backgroundColor: base.scaffoldBackgroundColor,
         foregroundColor: scheme.onSurface,
@@ -72,17 +97,90 @@ abstract final class AppTheme {
         titleSpacing: AppSpacing.xl,
         toolbarHeight: AppAppBar.height,
         titleTextStyle: textTheme.headlineMedium,
+        iconTheme: IconThemeData(size: 24, color: scheme.onSurface),
+        actionsIconTheme: IconThemeData(size: 24, color: scheme.onSurface),
       ),
-      dividerTheme: DividerThemeData(
-        color: scheme.outlineVariant.withValues(alpha: isDark ? 0.32 : 0.48),
-        space: 1,
-        thickness: 1,
+      cardTheme: CardThemeData(
+        color: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.largeShape,
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: isDark
+            ? scheme.surfaceContainerHigh
+            : scheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadii.extraLargeShape,
+        ),
+        titleTextStyle: textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+          height: 1.6,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: isDark
+            ? scheme.surfaceContainerHigh
+            : scheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: isDark
+            ? scheme.surfaceContainerHigh
+            : scheme.surfaceContainerLowest,
+        modalBarrierColor: Colors.black.withValues(alpha: 0.45),
+        elevation: 0,
+        shape: sheetShape,
+        dragHandleColor: scheme.onSurfaceVariant.withValues(alpha: 0.3),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: isDark
+            ? scheme.surfaceContainerHigh
+            : scheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.largeShape),
+        textStyle: textTheme.bodyMedium,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: isDark
+            ? scheme.surfaceContainerHighest
+            : const Color(0xFF23201F),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
+        behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.mediumShape),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: base.scaffoldBackgroundColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: scheme.primary.withValues(alpha: 0.14),
+      ),
+      tabBarTheme: TabBarThemeData(
+        indicatorColor: scheme.primary,
+        labelColor: scheme.primary,
+        unselectedLabelColor: scheme.onSurfaceVariant,
+        dividerColor: Colors.transparent,
+      ),
+      dividerTheme: DividerThemeData(color: hairline, space: 0.5, thickness: 0.5),
+      listTileTheme: ListTileThemeData(
+        iconColor: scheme.onSurfaceVariant,
+        textColor: scheme.onSurface,
       ),
       shadowColor: isDark
           ? Colors.transparent
           : Colors.black.withValues(alpha: 0.24),
-      highlightColor: scheme.primary.withValues(alpha: 0.04),
-      splashColor: scheme.primary.withValues(alpha: 0.08),
+      highlightColor: scheme.onSurface.withValues(alpha: 0.04),
+      splashColor: scheme.onSurface.withValues(alpha: 0.06),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith<Color?>(
           (Set<WidgetState> states) => states.contains(WidgetState.selected)
@@ -99,6 +197,18 @@ abstract final class AppTheme {
               ? Colors.transparent
               : scheme.outlineVariant,
         ),
+      ),
+      chipTheme: base.chipTheme.copyWith(
+        selectedColor: scheme.primary.withValues(alpha: 0.16),
+        checkmarkColor: scheme.primary,
+        backgroundColor: scheme.surfaceContainerHighest,
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: scheme.primary,
+        linearTrackColor: scheme.surfaceContainerHighest,
+        circularTrackColor: Colors.transparent,
       ),
     );
   }

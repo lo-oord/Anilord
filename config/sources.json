@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "minAppVersion": "1.0.0",
+  "latestAppVersion": "1.0.0",
+  "releaseUrl": "https://github.com/lo-oord/Anilord/releases/latest",
+  "sources": {
+    "catalogue": {
+      "enabled": true,
+      "headers": {}
+    },
+    "cartoon-sp": {
+      "enabled": true,
+      "baseUrl": "https://cartoony.net",
+      "mirrors": ["https://carateen.tv"],
+      "headers": {},
+      "userAgent": ""
+    },
+    "cartoon-tg": {
+      "enabled": true,
+      "baseUrl": "https://cartoony.net",
+      "mirrors": ["https://carateen.tv"],
+      "headers": {}
+    }
+  }
+}

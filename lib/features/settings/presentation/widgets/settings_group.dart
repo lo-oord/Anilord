@@ -130,7 +130,12 @@ class SettingsRow extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final bool showChevron = onTap != null && trailing == null;
-    final Color accent = destructive ? scheme.error : scheme.primary;
+    // Icon tiles are neutral; only a destructive action borrows the error
+    // red. The brand red is reserved for active states, never for chrome.
+    final Color accent = destructive ? scheme.error : scheme.onSurfaceVariant;
+    final Color tile = destructive
+        ? scheme.error.withValues(alpha: 0.12)
+        : scheme.surfaceContainerHighest;
 
     return InkWell(
       onTap: enabled ? onTap : null,
@@ -150,7 +155,7 @@ class SettingsRow extends StatelessWidget {
                 height: 32,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
+                  color: tile,
                   borderRadius: BorderRadius.circular(AppRadii.small),
                 ),
                 child: Icon(icon, size: 18, color: accent),
