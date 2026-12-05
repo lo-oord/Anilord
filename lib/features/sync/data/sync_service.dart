@@ -252,6 +252,7 @@ class SyncService {
         'values': _preferences.getKeys().fold<Map<String, Object?>>(
           <String, Object?>{},
           (Map<String, Object?> acc, String key) {
+            if (!_isSyncedKey(key)) return acc;
             final Object? v = _preferences.get(key);
             if (v != null) acc[key] = v;
             return acc;
@@ -293,6 +294,7 @@ class SyncService {
       if (values is! Map) return;
       for (final MapEntry<dynamic, dynamic> e in values.entries) {
         final String key = e.key.toString();
+        if (!_isSyncedKey(key)) continue;
         final Object? v = e.value;
         if (v is bool) {
           await _preferences.setBool(key, v);
@@ -312,6 +314,18 @@ class SyncService {
     } catch (_) {
       // Best-effort.
     }
+  }
+
+  /// Keys that must never leave the device.
+  static bool _isSyncedKey(String key) {
+    if (key.startsWith('auth.')) return false;
+    if (key.startsWith('notifications.')) return false;
+    if (key.startsWith('downloads.')) return false;
+    if (key == 'settings.dataSaverMode') return false;
+    if (key.startsWith('sources.')) return false;
+    if (key == 'app.updateDismissed') return false;
+    if (key == 'sync_outbox') return false;
+    return true;
   }
 
   Future<void> flushOutbox() async {
