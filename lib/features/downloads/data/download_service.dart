@@ -22,8 +22,6 @@ import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/data/hls_playlist.dart';
 import 'package:anilord/features/downloads/data/media_library.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
-import 'package:anilord/features/notifications/data/notification_store.dart';
-import 'package:anilord/features/notifications/domain/app_notification.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
 
@@ -336,6 +334,7 @@ class HttpDownloadService implements DownloadService {
             body: <String>[
               _episodeLabel(queued),
               l10n.downloadPreparing,
+              '0%',
             ].join(' • '),
             percent: 0,
             coverUrl: queued.anime.coverUrl,
@@ -396,7 +395,7 @@ class HttpDownloadService implements DownloadService {
       _notifications.paused(
         downloadId: paused.id,
         title: paused.anime.title,
-        body: l10n.downloadPausedNotification,
+        body: '${l10n.downloadPausedNotification} • ${(paused.progress * 100).clamp(0, 100).round()}%',
         percent: (paused.progress * 100).clamp(0, 100).round(),
         coverUrl: paused.anime.coverUrl,
         resumeLabel: l10n.downloadResume,
@@ -636,19 +635,6 @@ class HttpDownloadService implements DownloadService {
           ),
         );
         _notifyFailed(_localize().downloadFailed, item: item);
-        unawaited(
-          _record(
-            AppNotification(
-              id: 'dl:${item.id}:failed:${DateTime.now().millisecondsSinceEpoch ~/ 60000}',
-              kind: AppNotificationKind.downloadFailed,
-              title: item.anime.title,
-              body: _localize().notificationsDownloadFailed(item.episodeNumber),
-              coverUrl: item.anime.coverUrl,
-              route: '/downloads',
-              createdAt: DateTime.now(),
-            ),
-          ),
-        );
       }
     } finally {
       _tokens.remove(id);
@@ -1427,19 +1413,6 @@ class HttpDownloadService implements DownloadService {
         ),
       );
     }
-    unawaited(
-      _record(
-        AppNotification(
-          id: 'dl:${item.id}:done',
-          kind: AppNotificationKind.downloadDone,
-          title: item.anime.title,
-          body: l10n.downloadCompleteBody(item.episodeNumber),
-          coverUrl: item.anime.coverUrl,
-          route: '/downloads',
-          createdAt: DateTime.now(),
-        ),
-      ),
-    );
   }
 
   /// Copies the finished file into `Movies/Anilord/<title>/` and returns its
@@ -1448,17 +1421,6 @@ class HttpDownloadService implements DownloadService {
   Future<LibraryFile?> _publishToLibrary(DownloadItem item, String path) async {
     try {
       if (!await _mediaLibrary.requestAccess()) {
-        _record(
-          AppNotification(
-            id: 'dl:${item.id}:gallery',
-            kind: AppNotificationKind.downloadFailed,
-            title: item.anime.title,
-            body: _localize().downloadGalleryDenied,
-            coverUrl: item.anime.coverUrl,
-            route: '/downloads',
-            createdAt: DateTime.now(),
-          ),
-        );
         return null;
       }
 
@@ -1527,11 +1489,6 @@ class HttpDownloadService implements DownloadService {
     );
   }
 
-  Future<void> _record(AppNotification notification) async {
-    final NotificationStore? store = NotificationStore.instance;
-    if (store == null) return;
-    await store.add(notification);
-  }
 
   @override
   void dispose() {

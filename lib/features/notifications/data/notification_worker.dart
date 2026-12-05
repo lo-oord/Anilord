@@ -14,7 +14,6 @@ import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
-import 'package:anilord/features/notifications/domain/app_notification.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
 
 const String _checkTask = 'anilord_episode_check';
@@ -143,6 +142,7 @@ abstract final class NotificationRunner {
       await NotificationService.instance.initialize(
         episodesChannelName: l10n.notificationNewEpisodesChannel,
         libraryChannelName: l10n.notificationLibraryChannel,
+        downloadsChannelName: l10n.downloadNotificationChannel,
       );
     } on Object {
       // Notifications stay off for this run.
@@ -299,9 +299,6 @@ abstract final class NotificationRunner {
 
     final AppLocalizations l10n = _localizations(preferences);
 
-    // The centre records them whether or not the system allows a banner.
-    await _record(preferences, l10n, targets);
-
     if (targets.length > 3) {
       await NotificationService.instance.showDigest(
         title: l10n.notificationsEpisodeGroup(targets.length),
@@ -332,38 +329,4 @@ abstract final class NotificationRunner {
     }
   }
 
-  /// Appends to the small inbox the app folds into its Hive store.
-  static Future<void> _record(
-    SharedPreferences preferences,
-    AppLocalizations l10n,
-    List<LatestEpisode> items,
-  ) async {
-    final List<String> inbox = <String>[
-      ...?preferences.getStringList(StorageKeys.notificationInbox),
-    ];
-    final DateTime now = DateTime.now();
-    final Set<String> library = <String>{
-      ...?preferences.getStringList(StorageKeys.libraryAlertIndex),
-    };
-    for (final LatestEpisode item in items.take(50)) {
-      final bool inLibrary = library.contains(item.animeRef.opaque);
-      final AppNotification entry = AppNotification(
-        id: 'ep:${item.episodeRef.opaque}',
-        kind: AppNotificationKind.episode,
-        title: item.animeTitle,
-        body: inLibrary
-            ? '${l10n.episodeAvailableBanner(item.episodeNumber)} • '
-                  '${l10n.notificationFromLibrary}'
-            : l10n.episodeAvailableBanner(item.episodeNumber),
-        coverUrl: item.coverUrl,
-        route: '/watch/${item.episodeRef.opaque}',
-        createdAt: now,
-      );
-      inbox.add(jsonEncode(entry.toJson()));
-    }
-    await preferences.setStringList(
-      StorageKeys.notificationInbox,
-      inbox.length > 60 ? inbox.sublist(inbox.length - 60) : inbox,
-    );
-  }
 }

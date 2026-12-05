@@ -18,6 +18,8 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_error_fallback.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
+import 'package:anilord/features/library/domain/library_entry.dart';
+import 'package:anilord/features/notifications/data/library_alert_index.dart';
 import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/notifications/data/notification_worker.dart';
@@ -109,6 +111,27 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
     await NotificationScheduler.initialize();
     await NotificationScheduler.sync(NotificationPreferences.load(preferences));
     await NotificationRunner.flushIfDue(preferences);
+    // The library index is written by the app once its entries load, which
+    // happens after this point; read the box directly so the first check
+    // already knows which titles are in «أُشاهده» / «سأشاهده قريباً».
+    try {
+      if (Hive.isBoxOpen('library_entries')) {
+        final Box<dynamic> libraryBox = Hive.box<dynamic>('library_entries');
+        final List<LibraryEntry> entries = <LibraryEntry>[
+          for (final Object? value in libraryBox.values)
+            if (value is Map)
+              LibraryEntry.fromJson(
+                value.map<String, Object?>(
+                  (Object? key, Object? value) =>
+                      MapEntry<String, Object?>(key.toString(), value),
+                ),
+              ),
+        ];
+        await updateLibraryAlertIndex(preferences, entries);
+      }
+    } on Object {
+      // The index is refreshed again when the library loads.
+    }
     // The newest episodes reach the shade as the app opens; waiting for the
     // periodic check would leave a fresh launch silent.
     unawaited(NotificationRunner.checkNow(preferences));
