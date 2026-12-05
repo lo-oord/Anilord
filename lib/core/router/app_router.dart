@@ -131,6 +131,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (onAuth && user != null && !user.isGuest) {
         if (path == AppRoutes.verifyEmail) return null;
         if (path == AppRoutes.complete) return null;
+        if (path == AppRoutes.register) return null;
         return AppRoutes.latest;
       }
       if (!onAuth && user == null) return AppRoutes.signIn;

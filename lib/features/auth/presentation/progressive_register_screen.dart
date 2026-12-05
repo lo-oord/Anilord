@@ -617,7 +617,7 @@ class _ProgressiveRegisterScreenState
                       )
                     else if (_usernameAvailable == true)
                       Icon(PhosphorIconsRegular.check,
-                          size: 14, color: scheme.primary)
+                          size: 14, color: const Color(0xFF3FA45B))
                     else
                       Icon(PhosphorIconsRegular.x,
                           size: 14, color: scheme.error),
@@ -633,8 +633,9 @@ class _ProgressiveRegisterScreenState
                                     : 'مأخوذ')),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: _usernameAvailable == true
-                              ? scheme.primary
+                              ? const Color(0xFF3FA45B)
                               : scheme.error,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -652,7 +653,15 @@ class _ProgressiveRegisterScreenState
                   children: <Widget>[
                     for (final String s in _suggestions)
                       ActionChip(
-                        label: Text(s),
+                        label: Text(
+                          s,
+                          style: const TextStyle(
+                            color: Color(0xFF3E7BFA),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        backgroundColor: const Color(0xFF3E7BFA).withValues(alpha: 0.12),
+                        side: const BorderSide(color: Color(0xFF3E7BFA)),
                         onPressed: () {
                           _usernameCtrl.text = s;
                           _onUsernameChanged(s);

@@ -940,7 +940,7 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
                         )
                       else if (_usernameAvailable == true)
                         Icon(PhosphorIconsRegular.check,
-                            size: 14, color: scheme.primary)
+                            size: 14, color: const Color(0xFF3FA45B))
                       else
                         Icon(PhosphorIconsRegular.x,
                             size: 14, color: scheme.error),
@@ -954,8 +954,9 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
                                   : (_usernameReason ?? 'مأخوذ')),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: _usernameAvailable == true
-                                ? scheme.primary
+                                ? const Color(0xFF3FA45B)
                                 : scheme.error,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),

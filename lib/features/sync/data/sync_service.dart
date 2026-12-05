@@ -41,11 +41,8 @@ class SyncService {
 
   StreamSubscription<List<LibraryEntry>>? _localLibrarySub;
   StreamSubscription<List<WatchProgress>>? _localProgressSub;
-  DateTime? _lastProgressPush;
-  static const Duration _progressThrottle = Duration(seconds: 60);
   StreamSubscription<List<DailyWatchStats>>? _localStatsSub;
-  DateTime? _lastStatsPush;
-  static const Duration _statsThrottle = Duration(minutes: 5);
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteStatsSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteLibrarySub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteProgressSub;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
@@ -70,6 +67,12 @@ class SyncService {
         .collection('users/$uid/progress')
         .snapshots()
         .listen(_onRemoteProgress, onError: (_) {});
+    if (_stats != null) {
+      _remoteStatsSub = _firestore
+          .collection('users/$uid/stats')
+          .snapshots()
+          .listen(_onRemoteStats, onError: (_) {});
+    }
 
     _localLibrarySub = _library.watchAll().listen((List<LibraryEntry> entries) {
       if (_applyingRemote || _uid == null) return;
@@ -82,7 +85,7 @@ class SyncService {
 
     if (_stats != null) {
       _localStatsSub = _stats.watchDaily().listen((List<DailyWatchStats> items) {
-        if (_uid == null) return;
+        if (_uid == null || _applyingRemote) return;
         unawaited(_pushStats(items));
       });
     }
@@ -93,7 +96,7 @@ class SyncService {
 
     // Settings sync: pull remote, then push local periodically.
     unawaited(_pullSettings());
-    _settingsTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+    _settingsTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(_pushSettings());
     });
     _remoteSettingsSub = _firestore
@@ -121,6 +124,7 @@ class SyncService {
     await _localStatsSub?.cancel();
     await _remoteLibrarySub?.cancel();
     await _remoteProgressSub?.cancel();
+    await _remoteStatsSub?.cancel();
     await _connectivitySub?.cancel();
     _settingsTimer?.cancel();
     _settingsTimer = null;
@@ -131,6 +135,7 @@ class SyncService {
     _localStatsSub = null;
     _remoteLibrarySub = null;
     _remoteProgressSub = null;
+    _remoteStatsSub = null;
     _connectivitySub = null;
     _uid = null;
     _enabled = false;
@@ -155,13 +160,6 @@ class SyncService {
   Future<void> _pushProgress(List<WatchProgress> items) async {
     final String? uid = _uid;
     if (uid == null) return;
-    // Throttle progress pushes to at most once per 60s while playing.
-    final DateTime now = DateTime.now();
-    if (_lastProgressPush != null &&
-        now.difference(_lastProgressPush!) < _progressThrottle) {
-      return;
-    }
-    _lastProgressPush = now;
     for (final WatchProgress progress in items) {
       await _enqueueOrRun('progress', progress.episodeRef.opaque, () async {
         await _firestore
@@ -209,6 +207,27 @@ class SyncService {
       }
     } catch (_) {
       // Remote merge is best-effort.
+    } finally {
+      _applyingRemote = false;
+    }
+  }
+
+  Future<void> _onRemoteStats(
+    QuerySnapshot<Map<String, dynamic>> snap,
+  ) async {
+    final String? uid = _uid;
+    if (uid == null || _stats == null) return;
+    _applyingRemote = true;
+    try {
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
+        try {
+          final DailyWatchStats remote =
+              DailyWatchStats.fromJson(doc.data());
+          await _stats.importRemote(remote);
+        } catch (_) {
+          // Best-effort.
+        }
+      }
     } finally {
       _applyingRemote = false;
     }
@@ -359,7 +378,6 @@ class SyncService {
   /// Immediate progress push (pause, episode change, exit, background),
   /// bypassing the 60s throttle.
   Future<void> flushProgress() async {
-    _lastProgressPush = null;
     final String? uid = _uid;
     if (uid == null || !_enabled) return;
     try {
@@ -376,12 +394,6 @@ class SyncService {
   Future<void> _pushStats(List<DailyWatchStats> items) async {
     final String? uid = _uid;
     if (uid == null || _stats == null) return;
-    final DateTime now = DateTime.now();
-    if (_lastStatsPush != null &&
-        now.difference(_lastStatsPush!) < _statsThrottle) {
-      return;
-    }
-    _lastStatsPush = now;
     for (final DailyWatchStats day in items) {
       try {
         await _firestore
@@ -396,7 +408,6 @@ class SyncService {
 
   /// Immediate stats push (background), bypassing the 5-min throttle.
   Future<void> flushStats() async {
-    _lastStatsPush = null;
     final String? uid = _uid;
     if (uid == null || _stats == null || !_enabled) return;
     try {

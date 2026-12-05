@@ -176,6 +176,74 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
   }
 
   @override
+  Future<void> importRemote(DailyWatchStats remote) async {
+    final String key = _dayKey(remote.date);
+    final DailyWatchStats? existing = _daily[key];
+    if (existing != null && existing.watchedSeconds >= remote.watchedSeconds) {
+      return;
+    }
+    _daily[key] = remote;
+    _recomputeTotalsFromDaily();
+    await _persist();
+    _emit();
+  }
+
+  void _recomputeTotalsFromDaily() {
+    int totalSeconds = 0;
+    final Map<String, AnimeWatchTime> anime = <String, AnimeWatchTime>{};
+    final Map<String, int> genres = <String, int>{};
+    final List<int> hours = List<int>.filled(24, 0);
+    for (final DailyWatchStats day in _daily.values) {
+      totalSeconds += day.watchedSeconds;
+      for (final MapEntry<String, AnimeWatchTime> e in day.animeSeconds.entries) {
+        final AnimeWatchTime prev = anime[e.key] ??
+            AnimeWatchTime(
+              animeRef: e.value.animeRef,
+              title: e.value.title,
+              coverUrl: e.value.coverUrl,
+            );
+        anime[e.key] = prev.copyWith(seconds: prev.seconds + e.value.seconds);
+      }
+      for (final MapEntry<String, int> e in day.genreSeconds.entries) {
+        genres[e.key] = (genres[e.key] ?? 0) + e.value;
+      }
+      for (int h = 0; h < 24; h++) {
+        if (h < day.hourSeconds.length) hours[h] += day.hourSeconds[h];
+      }
+    }
+    // Streak from days with >= 5 minutes.
+    final List<DateTime> qualifying = _daily.values
+        .where((DailyWatchStats d) => d.watchedSeconds >= _streakThresholdSeconds)
+        .map((DailyWatchStats d) => DateTime(d.date.year, d.date.month, d.date.day))
+        .toList()
+      ..sort();
+    int currentStreak = 0;
+    int longestStreak = _totals.longestStreak;
+    DateTime? lastDay;
+    if (qualifying.isNotEmpty) {
+      lastDay = qualifying.last;
+      currentStreak = 1;
+      for (int i = qualifying.length - 2; i >= 0; i--) {
+        if (qualifying[i + 1].difference(qualifying[i]).inDays == 1) {
+          currentStreak++;
+        } else {
+          break;
+        }
+      }
+      if (currentStreak > longestStreak) longestStreak = currentStreak;
+    }
+    _totals = _totals.copyWith(
+      totalWatchedSeconds: totalSeconds,
+      animeSeconds: anime,
+      genreSeconds: genres,
+      hourSeconds: hours,
+      currentStreak: qualifying.isEmpty ? 0 : currentStreak,
+      longestStreak: longestStreak,
+      lastWatchDay: lastDay,
+    );
+  }
+
+  @override
   Future<void> backfillFromProgress(
     List<Map<String, Object?>> progressEntries,
   ) async {

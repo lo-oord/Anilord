@@ -202,7 +202,9 @@ final animeDetailsProvider = FutureProvider.family<AnimeDetails, AnimeRef>((
   ref,
   animeRef,
 ) {
-  return ref.watch(animeRepositoryProvider).details(animeRef);
+  // Read the repository instead of watching it so transient source-config
+  // changes (e.g. settings sync) do not refetch and flicker the page.
+  return ref.read(animeRepositoryProvider).details(animeRef);
 });
 
 /// The episodes of one title.
@@ -210,11 +212,11 @@ final animeEpisodesProvider = FutureProvider.family<List<Episode>, AnimeRef>((
   ref,
   animeRef,
 ) {
-  return ref.watch(animeRepositoryProvider).episodes(animeRef);
+  return ref.read(animeRepositoryProvider).episodes(animeRef);
 });
 
 /// The mirrors of one episode.
 final episodeServersProvider =
     FutureProvider.family<List<VideoServer>, EpisodeRef>((ref, episodeRef) {
-      return ref.watch(animeRepositoryProvider).servers(episodeRef);
+      return ref.read(animeRepositoryProvider).servers(episodeRef);
     });

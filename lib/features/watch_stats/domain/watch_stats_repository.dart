@@ -5,6 +5,9 @@ import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
 abstract interface class WatchStatsRepository {
   Stream<List<DailyWatchStats>> watchDaily();
 
+  /// Merge a remote daily record into the local store.
+  Future<void> importRemote(DailyWatchStats remote);
+
   Stream<WatchStatsTotals> watchTotals();
 
   Future<void> recordSeconds({
