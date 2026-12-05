@@ -20,6 +20,7 @@ import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/utils/motion.dart';
@@ -430,6 +431,21 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 ),
               ),
         ),
+        actions: <Widget>[
+          IconButton(
+            onPressed: () {
+              showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (BuildContext ctx) => ProblemReportSheet(
+                  animeTitle: summary.title,
+                ),
+              );
+            },
+            icon: const Icon(PhosphorIconsRegular.flag),
+            tooltip: 'الإبلاغ عن مشكلة',
+          ),
+        ],
       ),
       body: CustomScrollView(
         controller: _scroll,
