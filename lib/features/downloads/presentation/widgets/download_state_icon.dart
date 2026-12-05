@@ -1,0 +1,249 @@
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:percent_indicator/percent_indicator.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/features/downloads/domain/download_item.dart';
+
+/// The one download state mark of the app.
+///
+/// Every place that shows where an episode stands — the episode tile, the
+/// player, the details page — draws this widget, so a state always looks the
+/// same and always changes with the same scale-and-fade.
+class DownloadStateIcon extends StatelessWidget {
+  const DownloadStateIcon({
+    required this.item,
+    this.size = 34,
+    this.idleTooltip,
+    this.busyTooltip,
+    this.completedTooltip,
+    this.pausedTooltip,
+    this.waitingTooltip,
+    this.failedTooltip,
+    this.onIdle,
+    this.onTap,
+    this.onRetry,
+    this.baseColor,
+    this.completedColor,
+    this.failedColor,
+    this.trackColor,
+    super.key,
+  });
+
+  final DownloadItem? item;
+  final double size;
+  final String? idleTooltip;
+  final String? busyTooltip;
+  final String? completedTooltip;
+  final String? pausedTooltip;
+  final String? waitingTooltip;
+  final String? failedTooltip;
+
+  /// Tapping the plain download mark.
+  final VoidCallback? onIdle;
+
+  /// Tapping any state that has a menu behind it: running, paused, waiting for
+  /// Wi-Fi or finished.
+  final VoidCallback? onTap;
+
+  /// Tapping a failed mark retries the episode.
+  final VoidCallback? onRetry;
+
+  /// The neutral colour of the idle mark; defaults to the muted surface ink.
+  final Color? baseColor;
+
+  /// The colour of the finished mark; defaults to the brand accent.
+  final Color? completedColor;
+
+  final Color? failedColor;
+  final Color? trackColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color base = baseColor ?? scheme.onSurfaceVariant;
+    final Color done = completedColor ?? scheme.primary;
+    final Color failed = failedColor ?? scheme.error;
+    final Color track = trackColor ?? base.withValues(alpha: 0.18);
+
+    final DownloadItem? value = item;
+    final Widget child = switch (value?.status) {
+      null => _button(
+        icon: PhosphorIconsRegular.downloadSimple,
+        tooltip: idleTooltip,
+        color: base,
+        onPressed: onIdle,
+      ),
+      DownloadStatus.queued => _tap(
+        tooltip: busyTooltip,
+        child: Icon(
+          PhosphorIconsRegular.clock,
+          size: size * 0.5,
+          color: base,
+        ).animate(onPlay: (AnimationController c) => c.repeat()).scaleXY(
+          begin: 0.86,
+          end: 1,
+          duration: const Duration(milliseconds: 900),
+          curve: Curves.easeInOut,
+        ),
+      ),
+      DownloadStatus.preparing => _tap(
+        tooltip: busyTooltip,
+        child: SizedBox(
+          width: size * 0.5,
+          height: size * 0.5,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: base,
+            backgroundColor: track,
+          ),
+        ),
+      ),
+      DownloadStatus.downloading => _tap(
+        tooltip: busyTooltip,
+        child: _ring(
+          value!.progress,
+          paused: false,
+          progressColor: done,
+          track: track,
+        ),
+      ),
+      DownloadStatus.paused => _tap(
+        tooltip: pausedTooltip,
+        child: _ring(
+          value!.progress,
+          paused: true,
+          progressColor: base,
+          track: track,
+        ),
+      ),
+      DownloadStatus.waitingForWifi => _tap(
+        tooltip: waitingTooltip,
+        child: Icon(
+          PhosphorIconsRegular.wifiSlash,
+          size: size * 0.5,
+          color: base,
+        ),
+      ),
+      DownloadStatus.completed => _button(
+        icon: PhosphorIconsFill.checkCircle,
+        tooltip: completedTooltip,
+        color: done,
+        onPressed: onTap,
+      ),
+      DownloadStatus.failed || DownloadStatus.cancelled => _button(
+        icon: PhosphorIconsRegular.warning,
+        tooltip: failedTooltip,
+        color: failed,
+        onPressed: onRetry ?? onTap,
+      ),
+    };
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: AppCurves.standard,
+        switchOutCurve: AppCurves.standard,
+        transitionBuilder: (Widget child, Animation<double> animation) =>
+            FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.82, end: 1).animate(
+                  CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
+                ),
+                child: child,
+              ),
+            ),
+        child: KeyedSubtree(
+          key: ValueKey<String>(
+            'download:${value?.status.name}:${(value?.progress ?? 0).toStringAsFixed(2)}',
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _button({
+    required IconData icon,
+    required String? tooltip,
+    required Color color,
+    required VoidCallback? onPressed,
+  }) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      padding: EdgeInsets.zero,
+      constraints: BoxConstraints.tightFor(width: size, height: size),
+      iconSize: size * 0.53,
+      icon: Icon(icon, color: color),
+    );
+  }
+
+  Widget _tap({required String? tooltip, required Widget child}) {
+    return Tooltip(
+      message: tooltip ?? '',
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+
+  Widget _ring(
+    double progress, {
+    required bool paused,
+    required Color progressColor,
+    required Color track,
+  }) {
+    final int percent = (progress * 100).clamp(0, 100).round();
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          SizedBox(
+            width: size - 4,
+            height: size - 4,
+            child: CircularPercentIndicator(
+              radius: (size - 4) / 2,
+              lineWidth: 2.4,
+              percent: progress.clamp(0.0, 1.0),
+              animation: true,
+              animationDuration: 300,
+              circularStrokeCap: CircularStrokeCap.round,
+              progressColor: progressColor,
+              backgroundColor: track,
+            ),
+          ),
+          if (paused)
+            Icon(
+              PhosphorIconsFill.pause,
+              size: size * 0.29,
+              color: progressColor,
+            )
+          else
+            Text(
+              '$percent',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                fontSize: size * 0.235,
+                height: 1,
+                fontWeight: FontWeight.w700,
+                color: progressColor,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

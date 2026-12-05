@@ -9,7 +9,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:percent_indicator/percent_indicator.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
@@ -33,6 +32,7 @@ import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_state_icon.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
@@ -1946,108 +1946,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// tools: a ring while it downloads, a check once it is ready.
   Widget _downloadButton(AppLocalizations l10n) {
     final DownloadItem? item = _downloadItem;
-    final int percent = ((item?.progress ?? 0) * 100).clamp(0, 100).round();
-    final Widget child;
-
-    if (item == null) {
-      child = IconButton(
-        key: const ValueKey<String>('download-none'),
-        onPressed: () => _onDownloadTap(null),
-        tooltip: l10n.downloadAction,
-        iconSize: 20,
-        color: Colors.white,
-        icon: const Icon(PhosphorIconsRegular.downloadSimple),
-      );
-    } else if (item.status == DownloadStatus.completed) {
-      child = IconButton(
-        key: const ValueKey<String>('download-done'),
-        onPressed: () => _onDownloadTap(item),
-        tooltip: l10n.downloadOfflineReady,
-        iconSize: 20,
-        color: Colors.white,
-        icon: const Icon(PhosphorIconsFill.checkCircle),
-      );
-    } else if (item.status == DownloadStatus.failed ||
-        item.status == DownloadStatus.cancelled) {
-      child = IconButton(
-        key: const ValueKey<String>('download-failed'),
-        onPressed: () => _onDownloadTap(item),
-        tooltip: l10n.downloadRetry,
-        iconSize: 20,
-        color: Colors.white,
-        icon: const Icon(PhosphorIconsRegular.arrowClockwise),
-      );
-    } else {
-      final bool paused = item.status == DownloadStatus.paused;
-      child = GestureDetector(
-        key: ValueKey<String>('download-${item.status.name}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _onDownloadTap(item),
-        child: Tooltip(
-          message: paused ? l10n.downloadResume : l10n.downloadPause,
-          child: SizedBox(
-            width: 32,
-            height: 32,
-            child: Stack(
-              alignment: Alignment.center,
-              children: <Widget>[
-                SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularPercentIndicator(
-                    radius: 14,
-                    lineWidth: 2.2,
-                    percent: item.progress.clamp(0, 1),
-                    animation: true,
-                    animationDuration: 300,
-                    circularStrokeCap: CircularStrokeCap.round,
-                    progressColor: Colors.white,
-                    backgroundColor: Colors.white24,
-                  ),
-                ),
-                if (paused)
-                  const Icon(
-                    PhosphorIconsFill.pause,
-                    size: 11,
-                    color: Colors.white,
-                  )
-                else if (item.status == DownloadStatus.queued ||
-                    item.status == DownloadStatus.preparing)
-                  const SizedBox(
-                    width: 10,
-                    height: 10,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 1.6,
-                      color: Colors.white,
-                    ),
-                  )
-                else
-                  Text(
-                    '$percent',
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(
-                      fontSize: 8,
-                      height: 1,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
     return SizedBox(
       width: 40,
       height: 40,
       child: Center(
-        child: AnimatedSwitcher(
-          duration: AppDurations.fast,
-          switchInCurve: AppCurves.standard,
-          switchOutCurve: AppCurves.standard,
-          child: child,
+        child: DownloadStateIcon(
+          item: item,
+          size: 32,
+          baseColor: Colors.white,
+          completedColor: Colors.white,
+          failedColor: Colors.white,
+          trackColor: Colors.white24,
+          idleTooltip: l10n.downloadAction,
+          busyTooltip: l10n.downloadPreparing,
+          completedTooltip: l10n.downloadOfflineReady,
+          pausedTooltip: l10n.downloadPaused,
+          waitingTooltip: l10n.downloadWaitingWifi,
+          failedTooltip: l10n.downloadRetry,
+          onIdle: () => _onDownloadTap(null),
+          onTap: () => _onDownloadTap(item),
+          onRetry: () => _onDownloadTap(item),
         ),
       ),
     );
