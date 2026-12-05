@@ -14,6 +14,7 @@ String authFailureMessage(AppLocalizations l10n, AuthFailure failure) =>
       AuthNetworkFailure() => l10n.authErrorNetwork,
       AuthUserNotFoundFailure() => l10n.authErrorUserNotFound,
       AuthUnknownFailure() => l10n.authErrorUnknown,
+      AuthGoogleSignInFailure() => l10n.authErrorGoogleSignIn,
     };
 
 /// Shows a small floating message above the form, using the active theme.

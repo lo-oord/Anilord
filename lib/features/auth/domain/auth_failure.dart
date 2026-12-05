@@ -38,3 +38,8 @@ final class AuthUserNotFoundFailure extends AuthFailure {
 final class AuthUnknownFailure extends AuthFailure {
   const AuthUnknownFailure();
 }
+
+/// Google sign-in failed (not an email/password problem).
+final class AuthGoogleSignInFailure extends AuthFailure {
+  const AuthGoogleSignInFailure();
+}

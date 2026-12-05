@@ -885,5 +885,11 @@
   "reportProblemAction": "الإبلاغ عن مشكلة",
   "reportProblemSuccess": "شكراً، وصلنا بلاغك",
   "reportProblemLimitReached": "لقد وصلت للحد اليومي (5 بلاغات).",
-  "reportProblemSignInRequired": "سجّل الدخول للإبلاغ عن مشكلة."
+  "reportProblemSignInRequired": "سجّل الدخول للإبلاغ عن مشكلة.",
+  "usernameTooShort": "قصير (3 أحرف على الأقل)",
+  "usernameTooLong": "طويل (20 حرفًا كحد أقصى)",
+  "usernameMustStartWithLetter": "يجب أن يبدأ بحرف",
+  "usernameInvalidChars": "أحرف غير مسموح بها",
+  "usernameReserved": "اسم محجوز",
+  "authErrorGoogleSignIn": "تعذر تسجيل الدخول بجوجل. حاول مجددًا."
 }

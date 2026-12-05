@@ -1685,4 +1685,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reportProblemSignInRequired => 'Sign in to report a problem.';
+
+  @override
+  String get usernameTooShort => 'too short (at least 3 characters)';
+
+  @override
+  String get usernameTooLong => 'too long (max 20 characters)';
+
+  @override
+  String get usernameMustStartWithLetter => 'must start with a letter';
+
+  @override
+  String get usernameInvalidChars => 'invalid characters';
+
+  @override
+  String get usernameReserved => 'reserved name';
+
+  @override
+  String get authErrorGoogleSignIn =>
+      'Google sign-in failed. Please try again.';
 }

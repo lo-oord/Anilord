@@ -1,6 +1,30 @@
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
 
+/// Localizes a [usernameInvalidReason] result (or 'taken' for an unavailable
+/// username) into the active language.
+String usernameReasonMessage(AppLocalizations l10n, String reason) {
+  switch (reason) {
+    case 'empty':
+      return l10n.authUsernameRequired;
+    case 'tooShort':
+      return l10n.usernameTooShort;
+    case 'tooLong':
+      return l10n.usernameTooLong;
+    case 'mustStartWithLetter':
+      return l10n.usernameMustStartWithLetter;
+    case 'invalidChars':
+      return l10n.usernameInvalidChars;
+    case 'reserved':
+      return l10n.usernameReserved;
+    case 'taken':
+    case 'مأخوذ':
+      return l10n.usernameTaken;
+    default:
+      return reason;
+  }
+}
+
 final RegExp _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 String? validateEmail(AppLocalizations l10n, String? value) {
   final String text = value?.trim() ?? '';

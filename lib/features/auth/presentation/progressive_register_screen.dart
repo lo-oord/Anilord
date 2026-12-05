@@ -636,7 +636,7 @@ class _ProgressiveRegisterScreenState
                             : (_usernameAvailable == true
                                 ? l10n.usernameAvailable
                                 : (_usernameReason != null
-                                    ? _usernameReason!
+                                    ? usernameReasonMessage(l10n, _usernameReason!)
                                     : l10n.usernameTaken)),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: _usernameAvailable == true

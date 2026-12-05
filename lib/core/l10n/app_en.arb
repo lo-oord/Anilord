@@ -805,5 +805,11 @@
   "reportProblemAction": "Report a problem",
   "reportProblemSuccess": "Thanks, we received your report.",
   "reportProblemLimitReached": "You reached the daily limit (5 reports).",
-  "reportProblemSignInRequired": "Sign in to report a problem."
+  "reportProblemSignInRequired": "Sign in to report a problem.",
+  "usernameTooShort": "too short (at least 3 characters)",
+  "usernameTooLong": "too long (max 20 characters)",
+  "usernameMustStartWithLetter": "must start with a letter",
+  "usernameInvalidChars": "invalid characters",
+  "usernameReserved": "reserved name",
+  "authErrorGoogleSignIn": "Google sign-in failed. Please try again."
 }

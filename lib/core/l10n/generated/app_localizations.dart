@@ -3049,6 +3049,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'سجّل الدخول للإبلاغ عن مشكلة.'**
   String get reportProblemSignInRequired;
+
+  /// No description provided for @usernameTooShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'قصير (3 أحرف على الأقل)'**
+  String get usernameTooShort;
+
+  /// No description provided for @usernameTooLong.
+  ///
+  /// In ar, this message translates to:
+  /// **'طويل (20 حرفًا كحد أقصى)'**
+  String get usernameTooLong;
+
+  /// No description provided for @usernameMustStartWithLetter.
+  ///
+  /// In ar, this message translates to:
+  /// **'يجب أن يبدأ بحرف'**
+  String get usernameMustStartWithLetter;
+
+  /// No description provided for @usernameInvalidChars.
+  ///
+  /// In ar, this message translates to:
+  /// **'أحرف غير مسموح بها'**
+  String get usernameInvalidChars;
+
+  /// No description provided for @usernameReserved.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم محجوز'**
+  String get usernameReserved;
+
+  /// No description provided for @authErrorGoogleSignIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر تسجيل الدخول بجوجل. حاول مجددًا.'**
+  String get authErrorGoogleSignIn;
 }
 
 class _AppLocalizationsDelegate

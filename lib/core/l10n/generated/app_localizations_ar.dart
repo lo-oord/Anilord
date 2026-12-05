@@ -1705,4 +1705,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get reportProblemSignInRequired => 'سجّل الدخول للإبلاغ عن مشكلة.';
+
+  @override
+  String get usernameTooShort => 'قصير (3 أحرف على الأقل)';
+
+  @override
+  String get usernameTooLong => 'طويل (20 حرفًا كحد أقصى)';
+
+  @override
+  String get usernameMustStartWithLetter => 'يجب أن يبدأ بحرف';
+
+  @override
+  String get usernameInvalidChars => 'أحرف غير مسموح بها';
+
+  @override
+  String get usernameReserved => 'اسم محجوز';
+
+  @override
+  String get authErrorGoogleSignIn => 'تعذر تسجيل الدخول بجوجل. حاول مجددًا.';
 }

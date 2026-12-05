@@ -220,17 +220,14 @@ class FirebaseAuthRepository implements AuthRepository {
         });
       }
       return await _loadUser(user);
-    } on FirebaseAuthException catch (error) {
-      throw _mapAuthError(error);
-    } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.canceled) {
-        throw const AuthInvalidCredentialsFailure();
-      }
-      throw const AuthUnknownFailure();
+    } on FirebaseAuthException catch (_) {
+      throw const AuthGoogleSignInFailure();
+    } on GoogleSignInException catch (_) {
+      throw const AuthGoogleSignInFailure();
     } on AuthFailure {
       rethrow;
     } catch (_) {
-      throw const AuthUnknownFailure();
+      throw const AuthGoogleSignInFailure();
     }
   }
 

@@ -851,7 +851,7 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
         setState(() {
           _checkingUsername = false;
           _usernameAvailable = available;
-          _usernameReason = available ? null : 'مأخوذ';
+          _usernameReason = available ? null : 'taken';
         });
       } catch (_) {
         if (!mounted) return;
@@ -951,7 +951,9 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
                               ? l10n.usernameChecking
                               : (_usernameAvailable == true
                                   ? l10n.usernameAvailable
-                                  : (_usernameReason ?? l10n.usernameTaken)),
+                                  : (_usernameReason != null
+                                      ? usernameReasonMessage(l10n, _usernameReason!)
+                                      : l10n.usernameTaken)),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: _usernameAvailable == true
                                 ? const Color(0xFF3FA45B)

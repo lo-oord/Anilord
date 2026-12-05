@@ -80,6 +80,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     setState(() => _pending = _Action.guest);
     try {
       await ref.read(authControllerProvider.notifier).continueAsGuest();
+      if (mounted) context.go(AppRoutes.latest);
     } on AuthFailure catch (failure) {
       _show(failure);
     } finally {
