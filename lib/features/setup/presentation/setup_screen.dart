@@ -386,6 +386,18 @@ class _ContentPage extends ConsumerWidget {
     );
     final bool all = prefs.kinds.length == ContentKind.values.length;
 
+    void selectKind(ContentKind kind) {
+      if (all) {
+        controller.select(<ContentKind>{kind});
+      } else if (prefs.kinds.contains(kind)) {
+        final Set<ContentKind> next = <ContentKind>{...prefs.kinds}..remove(kind);
+        if (next.isEmpty) return;
+        controller.select(next);
+      } else {
+        controller.select(<ContentKind>{...prefs.kinds, kind});
+      }
+    }
+
     return _PageFrame(
       title: l10n.setupContentTitle,
       child: Column(
@@ -400,20 +412,20 @@ class _ContentPage extends ConsumerWidget {
           _ChoiceCard(
             label: l10n.contentAnime,
             icon: PhosphorIconsRegular.television,
-            selected: prefs.kinds.contains(ContentKind.anime) && !all,
-            onTap: () => controller.toggle(ContentKind.anime),
+            selected: prefs.kinds.contains(ContentKind.anime),
+            onTap: () => selectKind(ContentKind.anime),
           ),
           _ChoiceCard(
             label: l10n.contentDubbed,
             icon: PhosphorIconsRegular.translate,
-            selected: prefs.kinds.contains(ContentKind.dubbed) && !all,
-            onTap: () => controller.toggle(ContentKind.dubbed),
+            selected: prefs.kinds.contains(ContentKind.dubbed),
+            onTap: () => selectKind(ContentKind.dubbed),
           ),
           _ChoiceCard(
             label: l10n.contentCartoons,
             icon: PhosphorIconsRegular.paintBrush,
-            selected: prefs.kinds.contains(ContentKind.cartoons) && !all,
-            onTap: () => controller.toggle(ContentKind.cartoons),
+            selected: prefs.kinds.contains(ContentKind.cartoons),
+            onTap: () => selectKind(ContentKind.cartoons),
           ),
         ],
       ),

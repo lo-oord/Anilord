@@ -334,8 +334,11 @@ class SyncService {
     try {
       final Map<String, dynamic>? data = snap.data();
       if (data == null) return;
-      final Timestamp? remote = data['updatedAt'] as Timestamp?;
-      if (remote == null) return;
+      final dynamic rawUpdatedAt = data['updatedAt'];
+      final DateTime? remoteTime = rawUpdatedAt is Timestamp
+          ? rawUpdatedAt.toDate()
+          : (rawUpdatedAt is String ? DateTime.tryParse(rawUpdatedAt) : null);
+      if (remoteTime == null) return;
       final Object? values = data['values'];
       if (values is! Map) return;
       for (final MapEntry<dynamic, dynamic> e in values.entries) {
