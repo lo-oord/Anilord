@@ -1,14 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:anilord/core/utils/preferences.dart';
-import 'package:anilord/features/auth/data/local_auth_repository.dart';
+import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
 
 /// The authentication backend used by every screen. Swapping this provider's
 /// implementation for Firebase is the only change the screens ever need.
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  final repository = LocalAuthRepository(ref.watch(sharedPreferencesProvider));
+  final repository = FirebaseAuthRepository();
   ref.onDispose(repository.dispose);
   return repository;
 });

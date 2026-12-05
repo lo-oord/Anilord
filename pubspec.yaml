@@ -52,12 +52,21 @@ dependencies:
   percent_indicator: ^4.2.5
   smooth_sheets: ^1.4.0
   toastification: ^3.2.2
+  firebase_core: ^4.2.1
+  firebase_auth: ^6.1.2
+  cloud_firestore: ^6.1.0
+  google_sign_in: ^7.2.0
+  firebase_crashlytics: ^5.0.5
+  image_cropper: ^11.0.0
+  flutter_image_compress: ^2.4.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
   flutter_native_splash: ^2.4.8
+  fake_cloud_firestore: ^4.0.1
+  firebase_auth_mocks: ^0.15.1
 
 flutter:
   uses-material-design: true

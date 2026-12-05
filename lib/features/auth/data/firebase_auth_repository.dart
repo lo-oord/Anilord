@@ -1,0 +1,450 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import 'package:anilord/features/auth/domain/app_user.dart';
+import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:anilord/features/auth/domain/auth_repository.dart';
+
+class FirebaseAuthRepository implements AuthRepository {
+  FirebaseAuthRepository();
+
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+
+  bool _googleInitialized = false;
+
+  Future<void> _ensureGoogle() async {
+    if (_googleInitialized) return;
+    await _googleSignIn.initialize();
+    _googleInitialized = true;
+  }
+
+  @override
+  Stream<AppUser?> authStateChanges() async* {
+    await for (final User? user in _auth.authStateChanges()) {
+      if (user == null) {
+        yield null;
+        continue;
+      }
+      yield await _loadUser(user);
+    }
+  }
+
+  Future<AppUser> _loadUser(User firebaseUser) async {
+    final DocumentSnapshot<Map<String, dynamic>> snap =
+        await _firestore.collection('users').doc(firebaseUser.uid).get();
+    final Map<String, dynamic>? data = snap.data();
+    final List<String> providers = firebaseUser.providerData
+        .map((UserInfo info) => info.providerId)
+        .map(_mapProvider)
+        .where((String value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    return AppUser(
+      id: firebaseUser.uid,
+      displayName: (data?['displayName'] as String?) ??
+          firebaseUser.displayName ??
+          '',
+      username: data?['username'] as String?,
+      email: firebaseUser.email,
+      avatarUrl: data?['avatarUrl'] as String?,
+      isGuest: false,
+      age: (data?['age'] as num?)?.toInt(),
+      countryCode: data?['country'] as String?,
+      preferredLanguage: data?['preferredLanguage'] as String?,
+      joinedAt: _asDate(data?['createdAt']),
+      providers: providers.isEmpty
+          ? (data?['providers'] is List
+              ? (data!['providers'] as List).whereType<String>().toList()
+              : const <String>[])
+          : providers,
+      syncEnabled: data?['syncEnabled'] as bool? ?? true,
+      emailVerified: firebaseUser.emailVerified,
+    );
+  }
+
+  String _mapProvider(String providerId) {
+    switch (providerId) {
+      case 'password':
+        return 'email';
+      case 'google.com':
+        return 'google';
+      default:
+        return providerId;
+    }
+  }
+
+  DateTime? _asDate(Object? value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is String) return DateTime.tryParse(value);
+    return null;
+  }
+
+  @override
+  Future<AppUser> signInWithEmail(String email, String password) async {
+    try {
+      final UserCredential credential =
+          await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final User user = credential.user!;
+      await user.reload();
+      return await _loadUser(user);
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<AppUser> registerWithEmail({
+    required String displayName,
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final UserCredential credential =
+          await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final User user = credential.user!;
+      await user.updateDisplayName(displayName.trim());
+      await user.sendEmailVerification();
+      final String normalizedUsername = username.trim().toLowerCase();
+      await _firestore.runTransaction((Transaction transaction) async {
+        final DocumentReference<Map<String, dynamic>> usernameRef =
+            _firestore.collection('usernames').doc(normalizedUsername);
+        final DocumentSnapshot<Map<String, dynamic>> existing =
+            await transaction.get(usernameRef);
+        if (existing.exists) {
+          throw const AuthUsernameTakenFailure();
+        }
+        transaction.set(usernameRef, <String, Object?>{
+          'uid': user.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        transaction.set(_firestore.collection('users').doc(user.uid),
+            <String, Object?>{
+          'displayName': displayName.trim(),
+          'username': normalizedUsername,
+          'email': email.trim().toLowerCase(),
+          'providers': <String>['email'],
+          'syncEnabled': true,
+          'profileComplete': true,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+      return await _loadUser(user);
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } on AuthFailure {
+      rethrow;
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<AppUser> signInWithGoogle() async {
+    try {
+      await _ensureGoogle();
+      final GoogleSignInAccount googleUser =
+          await _googleSignIn.authenticate();
+      final GoogleSignInAuthentication googleAuth =
+          googleUser.authentication;
+      final OAuthCredential credential = GoogleAuthProvider.credential(
+        idToken: googleAuth.idToken,
+      );
+      final UserCredential userCredential =
+          await _auth.signInWithCredential(credential);
+      final User user = userCredential.user!;
+      // Create a minimal profile doc for a brand-new Google user.
+      final DocumentReference<Map<String, dynamic>> userRef =
+          _firestore.collection('users').doc(user.uid);
+      final DocumentSnapshot<Map<String, dynamic>> snap = await userRef.get();
+      if (!snap.exists) {
+        final String username = _suggestUsername(user);
+        await _firestore.runTransaction((Transaction transaction) async {
+          transaction.set(userRef, <String, Object?>{
+            'displayName': user.displayName ?? '',
+            'username': username,
+            'email': user.email,
+            'providers': <String>['google'],
+            'syncEnabled': true,
+            'profileComplete': false,
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+          transaction.set(
+            _firestore.collection('usernames').doc(username),
+            <String, Object?>{
+              'uid': user.uid,
+              'createdAt': FieldValue.serverTimestamp(),
+            },
+          );
+        });
+      }
+      return await _loadUser(user);
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  String _suggestUsername(User user) {
+    final String base = (user.displayName ?? user.email ?? 'user')
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final String seed = base.isEmpty ? 'user' : base;
+    return seed.length > 20 ? seed.substring(0, 20) : seed;
+  }
+
+  @override
+  Future<AppUser> continueAsGuest() async {
+    return const AppUser.guest();
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<AppUser> updateProfile({
+    required String displayName,
+    required String username,
+    String? avatarUrl,
+    bool clearAvatar = false,
+  }) async {
+    final User? firebaseUser = _auth.currentUser;
+    if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
+    try {
+      final String normalizedUsername = username.trim().toLowerCase();
+      await firebaseUser.updateDisplayName(displayName.trim());
+      final String? currentUsername = (await _firestore
+              .collection('users')
+              .doc(firebaseUser.uid)
+              .get())
+          .data()?['username'] as String?;
+      await _firestore.runTransaction((Transaction transaction) async {
+        if (currentUsername != null &&
+            currentUsername.isNotEmpty &&
+            currentUsername != normalizedUsername) {
+          transaction.delete(
+            _firestore.collection('usernames').doc(currentUsername),
+          );
+        }
+        if (currentUsername != normalizedUsername) {
+          final DocumentSnapshot<Map<String, dynamic>> existing =
+              await transaction.get(
+            _firestore.collection('usernames').doc(normalizedUsername),
+          );
+          if (existing.exists) throw const AuthUsernameTakenFailure();
+          transaction.set(
+            _firestore.collection('usernames').doc(normalizedUsername),
+            <String, Object?>{
+              'uid': firebaseUser.uid,
+              'createdAt': FieldValue.serverTimestamp(),
+            },
+          );
+        }
+        final Map<String, Object?> updates = <String, Object?>{
+          'displayName': displayName.trim(),
+          'username': normalizedUsername,
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        if (clearAvatar) {
+          updates['avatarUrl'] = FieldValue.delete();
+        } else if (avatarUrl != null) {
+          updates['avatarUrl'] = avatarUrl;
+        }
+        transaction.update(
+          _firestore.collection('users').doc(firebaseUser.uid),
+          updates,
+        );
+      });
+      return await _loadUser(firebaseUser);
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } on AuthFailure {
+      rethrow;
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<AppUser> updateDetails({
+    int? age,
+    String? countryCode,
+    String? preferredLanguage,
+    bool? syncEnabled,
+  }) async {
+    final User? firebaseUser = _auth.currentUser;
+    if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
+    try {
+      final Map<String, Object?> updates = <String, Object?>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (age != null) updates['age'] = age;
+      if (countryCode != null) updates['country'] = countryCode;
+      if (preferredLanguage != null) {
+        updates['preferredLanguage'] = preferredLanguage;
+      }
+      if (syncEnabled != null) updates['syncEnabled'] = syncEnabled;
+      await _firestore
+          .collection('users')
+          .doc(firebaseUser.uid)
+          .set(updates, SetOptions(merge: true));
+      return await _loadUser(firebaseUser);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final User? firebaseUser = _auth.currentUser;
+    if (firebaseUser == null || firebaseUser.email == null) {
+      throw const AuthInvalidCredentialsFailure();
+    }
+    try {
+      final AuthCredential credential = EmailAuthProvider.credential(
+        email: firebaseUser.email!,
+        password: currentPassword,
+      );
+      await firebaseUser.reauthenticateWithCredential(credential);
+      await firebaseUser.updatePassword(newPassword);
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<AppUser> linkProvider(String provider) async {
+    final User? firebaseUser = _auth.currentUser;
+    if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
+    try {
+      if (provider == 'google') {
+        await _ensureGoogle();
+        final GoogleSignInAccount googleUser =
+            await _googleSignIn.authenticate();
+        final GoogleSignInAuthentication googleAuth =
+            googleUser.authentication;
+        final AuthCredential credential = GoogleAuthProvider.credential(
+          idToken: googleAuth.idToken,
+        );
+        await firebaseUser.linkWithCredential(credential);
+      } else if (provider == 'email') {
+        // Email/password linking requires a password; handled by callers
+        // through a dedicated flow. No-op here.
+      }
+      await _firestore.collection('users').doc(firebaseUser.uid).set(
+        <String, Object?>{
+          'providers': FieldValue.arrayUnion(<String>[provider]),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+      return await _loadUser(firebaseUser);
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
+    await _auth.signOut();
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final User? firebaseUser = _auth.currentUser;
+    if (firebaseUser == null) return;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> userSnap =
+          await _firestore.collection('users').doc(firebaseUser.uid).get();
+      final String? username = userSnap.data()?['username'] as String?;
+      // Delete subcollections in batches.
+      await _deleteSubcollections(firebaseUser.uid);
+      if (username != null && username.isNotEmpty) {
+        await _firestore.collection('usernames').doc(username).delete();
+      }
+      await _firestore.collection('users').doc(firebaseUser.uid).delete();
+      await firebaseUser.delete();
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  Future<void> _deleteSubcollections(String uid) async {
+    const List<String> collections = <String>[
+      'library',
+      'progress',
+      'settings',
+      'stats',
+    ];
+    for (final String name in collections) {
+      final QuerySnapshot<Map<String, dynamic>> snap =
+          await _firestore.collection('users/$uid/$name').get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
+        await doc.reference.delete();
+      }
+    }
+    // avatar doc
+    try {
+      await _firestore.doc('users/$uid/meta/avatar').delete();
+    } catch (_) {}
+  }
+
+  AuthFailure _mapAuthError(FirebaseAuthException error) {
+    switch (error.code) {
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return const AuthInvalidCredentialsFailure();
+      case 'email-already-in-use':
+        return const AuthEmailInUseFailure();
+      case 'weak-password':
+        return const AuthWeakPasswordFailure();
+      case 'user-disabled':
+      case 'too-many-requests':
+        return const AuthUnknownFailure();
+      case 'network-request-failed':
+        return const AuthNetworkFailure();
+      default:
+        return const AuthUnknownFailure();
+    }
+  }
+
+  void dispose() {}
+}
+

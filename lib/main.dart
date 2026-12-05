@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -33,15 +36,26 @@ Future<void> main() async {
   ErrorWidget.builder = (FlutterErrorDetails details) =>
       const AppErrorFallback();
 
-  FlutterError.onError = (FlutterErrorDetails details) {
-    FlutterError.presentError(details);
-  };
-  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-    // Reporting is silent in release; the interface keeps working.
-    return true;
-  };
+  if (kReleaseMode) {
+    FlutterError.onError = (FlutterErrorDetails details) {
+      FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+      FlutterError.presentError(details);
+    };
+    PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
+  } else {
+    FlutterError.onError = (FlutterErrorDetails details) {
+      FlutterError.presentError(details);
+    };
+    PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+      return true;
+    };
+  }
 
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   // The diagnostics log runs in release too; it only holds internal ids.
   await DiagnosticsLog.instance.initialize();
   await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[

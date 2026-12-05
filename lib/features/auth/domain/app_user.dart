@@ -16,6 +16,7 @@ class AppUser {
     this.joinedAt,
     this.providers = const <String>[],
     this.syncEnabled = true,
+    this.emailVerified = true,
   });
 
   /// The guest session. Guests can use the whole app and upgrade later.
@@ -31,7 +32,8 @@ class AppUser {
       preferredLanguage = null,
       joinedAt = null,
       providers = const <String>[],
-      syncEnabled = false;
+      syncEnabled = false,
+      emailVerified = true;
 
   final String id;
   final String displayName;
@@ -56,6 +58,9 @@ class AppUser {
   /// Stored now; the cloud sync arrives with the real backend.
   final bool syncEnabled;
 
+  /// Whether the account's email address has been verified.
+  final bool emailVerified;
+
   bool hasProvider(String provider) => providers.contains(provider);
 
   AppUser copyWith({
@@ -72,6 +77,7 @@ class AppUser {
     DateTime? joinedAt,
     List<String>? providers,
     bool? syncEnabled,
+    bool? emailVerified,
   }) {
     return AppUser(
       id: id ?? this.id,
@@ -86,6 +92,7 @@ class AppUser {
       joinedAt: joinedAt ?? this.joinedAt,
       providers: providers ?? this.providers,
       syncEnabled: syncEnabled ?? this.syncEnabled,
+      emailVerified: emailVerified ?? this.emailVerified,
     );
   }
 
@@ -102,6 +109,7 @@ class AppUser {
     'joinedAt': joinedAt?.toIso8601String(),
     'providers': providers,
     'syncEnabled': syncEnabled,
+    'emailVerified': emailVerified,
   };
 
   static AppUser fromJson(Map<String, Object?> json) => AppUser(
@@ -121,6 +129,7 @@ class AppUser {
         if (provider is String) provider,
     ],
     syncEnabled: json['syncEnabled'] as bool? ?? true,
+    emailVerified: json['emailVerified'] as bool? ?? true,
   );
 
   @override
@@ -137,6 +146,7 @@ class AppUser {
       other.preferredLanguage == preferredLanguage &&
       other.joinedAt == joinedAt &&
       other.syncEnabled == syncEnabled &&
+      other.emailVerified == emailVerified &&
       listEquals(other.providers, providers);
 
   @override
@@ -152,6 +162,7 @@ class AppUser {
     preferredLanguage,
     joinedAt,
     syncEnabled,
+    emailVerified,
     Object.hashAll(providers),
   );
 }
