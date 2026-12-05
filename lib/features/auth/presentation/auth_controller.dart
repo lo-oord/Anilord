@@ -138,6 +138,10 @@ class AuthController extends AsyncNotifier<AppUser?> {
 
   Future<void> signOut() async {
     try {
+      await ref.read(syncServiceProvider).flushProgress();
+      await ref.read(syncServiceProvider).flushStats();
+    } catch (_) {}
+    try {
       await ref.read(syncServiceProvider).detach();
     } catch (_) {}
     // Clear the account's synced data (downloads stay).

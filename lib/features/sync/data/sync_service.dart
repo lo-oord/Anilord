@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
+import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
+import 'package:anilord/features/watch_stats/domain/watch_stats_repository.dart';
 
 /// Keeps the local library and watch progress in step with Firestore for a
 /// signed-in account. Writes are queued in an outbox when the network is
@@ -20,12 +22,14 @@ class SyncService {
     required this._library,
     required this._progress,
     required this._preferences,
+    this._stats,
   });
 
   final FirebaseFirestore _firestore;
   final LibraryRepository _library;
   final WatchProgressRepository _progress;
   final SharedPreferences _preferences;
+  final WatchStatsRepository? _stats;
 
   static const String _outboxKey = 'sync_outbox';
 
@@ -37,6 +41,9 @@ class SyncService {
   StreamSubscription<List<WatchProgress>>? _localProgressSub;
   DateTime? _lastProgressPush;
   static const Duration _progressThrottle = Duration(seconds: 60);
+  StreamSubscription<List<DailyWatchStats>>? _localStatsSub;
+  DateTime? _lastStatsPush;
+  static const Duration _statsThrottle = Duration(minutes: 5);
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteLibrarySub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteProgressSub;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
@@ -71,6 +78,13 @@ class SyncService {
       unawaited(_pushProgress(items));
     });
 
+    if (_stats != null) {
+      _localStatsSub = _stats.watchDaily().listen((List<DailyWatchStats> items) {
+        if (_uid == null) return;
+        unawaited(_pushStats(items));
+      });
+    }
+
     _connectivitySub = Connectivity().onConnectivityChanged.listen((_) {
       unawaited(flushOutbox());
     });
@@ -102,6 +116,7 @@ class SyncService {
   Future<void> detach() async {
     await _localLibrarySub?.cancel();
     await _localProgressSub?.cancel();
+    await _localStatsSub?.cancel();
     await _remoteLibrarySub?.cancel();
     await _remoteProgressSub?.cancel();
     await _connectivitySub?.cancel();
@@ -111,6 +126,7 @@ class SyncService {
     _remoteSettingsSub = null;
     _localLibrarySub = null;
     _localProgressSub = null;
+    _localStatsSub = null;
     _remoteLibrarySub = null;
     _remoteProgressSub = null;
     _connectivitySub = null;
@@ -351,6 +367,38 @@ class SyncService {
             .doc(progress.episodeRef.opaque)
             .set(progress.toJson(), SetOptions(merge: true));
       }
+    } catch (_) {}
+  }
+
+  Future<void> _pushStats(List<DailyWatchStats> items) async {
+    final String? uid = _uid;
+    if (uid == null || _stats == null) return;
+    final DateTime now = DateTime.now();
+    if (_lastStatsPush != null &&
+        now.difference(_lastStatsPush!) < _statsThrottle) {
+      return;
+    }
+    _lastStatsPush = now;
+    for (final DailyWatchStats day in items) {
+      try {
+        await _firestore
+            .collection('users/$uid/stats')
+            .doc(day.date.toIso8601String().substring(0, 10))
+            .set(day.toJson(), SetOptions(merge: true));
+      } catch (_) {
+        // Queue? Stats are best-effort; skip outbox.
+      }
+    }
+  }
+
+  /// Immediate stats push (background), bypassing the 5-min throttle.
+  Future<void> flushStats() async {
+    _lastStatsPush = null;
+    final String? uid = _uid;
+    if (uid == null || _stats == null || !_enabled) return;
+    try {
+      final List<DailyWatchStats> items = await _stats.watchDaily().first;
+      await _pushStats(items);
     } catch (_) {}
   }
 
