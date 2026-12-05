@@ -179,7 +179,7 @@ Problem reports are written to the `reports` collection (one document per
 report) with these fields:
 
 - `type` — one of `app_crash`, `playback`, `sync`, `content`, `other`.
-- `note` — the user's free-text description (≤ 2000 chars).
+- `note` — the user's free-text description (≤ 500 chars).
 - `createdAt` — server timestamp.
 - Context (only when available): `appVersion`, `buildNumber`, `platform`,
   `uid`, `email`, `username`, `route`.

@@ -625,12 +625,12 @@ class _ProgressiveRegisterScreenState
                     Expanded(
                       child: Text(
                         _checkingUsername
-                            ? 'checking…'
+                            ? l10n.usernameChecking
                             : (_usernameAvailable == true
-                                ? 'متوفر'
+                                ? l10n.usernameAvailable
                                 : (_usernameReason != null
                                     ? _usernameReason!
-                                    : 'مأخوذ')),
+                                    : l10n.usernameTaken)),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: _usernameAvailable == true
                               ? const Color(0xFF3FA45B)

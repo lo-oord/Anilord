@@ -948,10 +948,10 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
                       Expanded(
                         child: Text(
                           _checkingUsername
-                              ? 'checking…'
+                              ? l10n.usernameChecking
                               : (_usernameAvailable == true
-                                  ? 'متوفر'
-                                  : (_usernameReason ?? 'مأخوذ')),
+                                  ? l10n.usernameAvailable
+                                  : (_usernameReason ?? l10n.usernameTaken)),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: _usernameAvailable == true
                                 ? const Color(0xFF3FA45B)

@@ -416,6 +416,24 @@ abstract class AppLocalizations {
   /// **'اسم المستخدم هذا محجوز.'**
   String get authErrorUsernameTaken;
 
+  /// No description provided for @usernameChecking.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التحقق…'**
+  String get usernameChecking;
+
+  /// No description provided for @usernameAvailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'متوفر'**
+  String get usernameAvailable;
+
+  /// No description provided for @usernameTaken.
+  ///
+  /// In ar, this message translates to:
+  /// **'مأخوذ'**
+  String get usernameTaken;
+
   /// No description provided for @authErrorWeakPassword.
   ///
   /// In ar, this message translates to:

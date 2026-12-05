@@ -199,6 +199,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authErrorUsernameTaken => 'That username is taken.';
 
   @override
+  String get usernameChecking => 'checking…';
+
+  @override
+  String get usernameAvailable => 'available';
+
+  @override
+  String get usernameTaken => 'taken';
+
+  @override
   String get authErrorWeakPassword =>
       'Choose a stronger password: at least 6 characters.';
 

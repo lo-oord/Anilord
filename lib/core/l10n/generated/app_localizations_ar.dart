@@ -209,6 +209,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get authErrorUsernameTaken => 'اسم المستخدم هذا محجوز.';
 
   @override
+  String get usernameChecking => 'جارٍ التحقق…';
+
+  @override
+  String get usernameAvailable => 'متوفر';
+
+  @override
+  String get usernameTaken => 'مأخوذ';
+
+  @override
   String get authErrorWeakPassword => 'اختر كلمة مرور أقوى: ٦ أحرف على الأقل.';
 
   @override
