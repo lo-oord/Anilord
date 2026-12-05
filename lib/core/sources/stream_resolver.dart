@@ -80,8 +80,9 @@ class ResolvedServer {
     );
   }
 
-  VideoServer toVideoServer() =>
-      VideoServer(streams: <VideoStream>[for (final s in streams) s.toVideoStream()]);
+  VideoServer toVideoServer() => VideoServer(
+    streams: <VideoStream>[for (final s in streams) s.toVideoStream()],
+  );
 }
 
 /// The one place streams are resolved, probed and cached.
@@ -114,10 +115,7 @@ class StreamResolver {
   ///
   /// [refresh] bypasses the short cache after a signed URL expired. Concurrent
   /// callers share one probe pass, and the answer is cached for a few minutes.
-  Future<List<ResolvedServer>> resolve(
-    EpisodeRef ref, {
-    bool refresh = false,
-  }) {
+  Future<List<ResolvedServer>> resolve(EpisodeRef ref, {bool refresh = false}) {
     final String key = ref.opaque;
     if (!refresh) {
       final _CachedServers? cached = _cache[key];
@@ -216,17 +214,19 @@ class StreamResolver {
 
   Future<Response<void>?> _head(String url, Map<String, String> headers) async {
     try {
-      return await _dio.head<void>(
-        url,
-        options: Options(
-          headers: headers,
-          followRedirects: true,
-          maxRedirects: 6,
-          receiveTimeout: _probeTimeout,
-          sendTimeout: _probeTimeout,
-          validateStatus: (int? status) => status != null && status < 600,
-        ),
-      ).timeout(_probeTimeout + const Duration(seconds: 1));
+      return await _dio
+          .head<void>(
+            url,
+            options: Options(
+              headers: headers,
+              followRedirects: true,
+              maxRedirects: 6,
+              receiveTimeout: _probeTimeout,
+              sendTimeout: _probeTimeout,
+              validateStatus: (int? status) => status != null && status < 600,
+            ),
+          )
+          .timeout(_probeTimeout + const Duration(seconds: 1));
     } on Object catch (error) {
       _log('head', error);
       return null;
@@ -240,18 +240,20 @@ class StreamResolver {
     Map<String, String> headers,
   ) async {
     try {
-      return await _dio.get<void>(
-        url,
-        options: Options(
-          headers: <String, String>{...headers, 'Range': 'bytes=0-1'},
-          followRedirects: true,
-          maxRedirects: 6,
-          responseType: ResponseType.stream,
-          receiveTimeout: _probeTimeout,
-          sendTimeout: _probeTimeout,
-          validateStatus: (int? status) => status != null && status < 600,
-        ),
-      ).timeout(_probeTimeout + const Duration(seconds: 1));
+      return await _dio
+          .get<void>(
+            url,
+            options: Options(
+              headers: <String, String>{...headers, 'Range': 'bytes=0-1'},
+              followRedirects: true,
+              maxRedirects: 6,
+              responseType: ResponseType.stream,
+              receiveTimeout: _probeTimeout,
+              sendTimeout: _probeTimeout,
+              validateStatus: (int? status) => status != null && status < 600,
+            ),
+          )
+          .timeout(_probeTimeout + const Duration(seconds: 1));
     } on Object catch (error) {
       _log('range', error);
       return null;
@@ -277,8 +279,9 @@ class StreamResolver {
     }
     if (type.isEmpty) {
       final String lower =
-          (response.realUri.toString().isEmpty ? url : response.realUri
-                  .toString())
+          (response.realUri.toString().isEmpty
+                  ? url
+                  : response.realUri.toString())
               .toLowerCase();
       return lower.contains('.mp4') ||
           lower.contains('.m4v') ||
@@ -310,8 +313,8 @@ class StreamResolver {
     final String? cookies = _cookies(response);
     if (cookies != null && cookies.isNotEmpty) {
       final String? existing = _headerValue(headers, 'Cookie');
-      headers[_headerName(headers, 'Cookie') ?? 'Cookie'] =
-          existing == null || existing.isEmpty
+      headers[_headerName(headers, 'Cookie') ??
+          'Cookie'] = existing == null || existing.isEmpty
           ? cookies
           : '$existing; $cookies';
     }
@@ -345,7 +348,9 @@ class StreamResolver {
     if (contentType == 'application/dash+xml' || lower.contains('.mpd')) {
       return VideoFormat.dash;
     }
-    if (lower.contains('.mp4') || lower.contains('.m4v')) return VideoFormat.mp4;
+    if (lower.contains('.mp4') || lower.contains('.m4v')) {
+      return VideoFormat.mp4;
+    }
     return fallback;
   }
 

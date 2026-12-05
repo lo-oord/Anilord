@@ -4,6 +4,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
 
 class ChoiceOption<T> {
@@ -21,22 +22,11 @@ Future<T?> showSettingsChoiceSheet<T>(
   required List<ChoiceOption<T>> options,
   required T selected,
 }) {
-  final ColorScheme scheme = Theme.of(context).colorScheme;
-  return showModalBottomSheet<T>(
-    useRootNavigator: true,
-    context: context,
-    useSafeArea: true,
-    backgroundColor: scheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadii.extraLarge),
-      ),
-    ),
-    builder: (BuildContext context) => _ChoiceSheet<T>(
-      title: title,
-      options: options,
-      selected: selected,
-    ),
+  return AppSheets.show<T>(
+    context,
+    title: title,
+    showHeader: false,
+    body: _ChoiceSheet<T>(title: title, options: options, selected: selected),
   );
 }
 
@@ -134,9 +124,8 @@ class _SheetHandle extends StatelessWidget {
         width: 32,
         height: 4,
         decoration: BoxDecoration(
-          color: Theme.of(
-            context,
-          ).colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.onSurfaceVariant
+              .withValues(alpha: 0.3),
           borderRadius: AppRadii.pillShape,
         ),
       ),
@@ -146,19 +135,12 @@ class _SheetHandle extends StatelessWidget {
 
 /// The subtitle controls, with a live preview strip above them.
 Future<void> showSubtitleSettingsSheet(BuildContext context) {
-  final ColorScheme scheme = Theme.of(context).colorScheme;
-  return showModalBottomSheet<void>(
-    useRootNavigator: true,
-    context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    backgroundColor: scheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadii.extraLarge),
-      ),
-    ),
-    builder: (BuildContext context) => const _SubtitleSheet(),
+  return AppSheets.show<void>(
+    context,
+    title: AppLocalizations.of(context).subtitlesTitle,
+    showHeader: false,
+    scrollable: false,
+    body: const _SubtitleSheet(),
   );
 }
 
@@ -201,7 +183,10 @@ class _SubtitleSheet extends ConsumerWidget {
                 top: AppSpacing.xs,
                 bottom: AppSpacing.md,
               ),
-              child: Text(l10n.settingsSubtitles, style: theme.textTheme.titleMedium),
+              child: Text(
+                l10n.settingsSubtitles,
+                style: theme.textTheme.titleMedium,
+              ),
             ),
             // The preview: the sample line over a dark still-like surface.
             Container(
@@ -263,9 +248,8 @@ class _SubtitleSheet extends ConsumerWidget {
                       _ => l10n.subtitleSizeMedium,
                     },
                     selected: prefs.subtitleSize == size,
-                    onTap: () => controller.update(
-                      prefs.copyWith(subtitleSize: size),
-                    ),
+                    onTap: () =>
+                        controller.update(prefs.copyWith(subtitleSize: size)),
                   ),
               ],
             ),

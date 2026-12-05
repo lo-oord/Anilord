@@ -17,7 +17,12 @@ abstract final class AppRadii {
   static const double medium = 12;
   static const double large = 16;
   static const double extraLarge = 24;
+  static const double sheet = 28;
   static const double pill = 999;
+
+  static const BorderRadius sheetShape = BorderRadius.all(
+    Radius.circular(sheet),
+  );
 
   static const BorderRadius smallShape = BorderRadius.all(
     Radius.circular(small),
@@ -25,7 +30,9 @@ abstract final class AppRadii {
   static const BorderRadius mediumShape = BorderRadius.all(
     Radius.circular(medium),
   );
-  static const BorderRadius largeShape = BorderRadius.all(Radius.circular(large));
+  static const BorderRadius largeShape = BorderRadius.all(
+    Radius.circular(large),
+  );
   static const BorderRadius extraLargeShape = BorderRadius.all(
     Radius.circular(extraLarge),
   );
@@ -37,22 +44,46 @@ abstract final class AppDurations {
   static const Duration fast = Duration(milliseconds: 150);
   static const Duration normal = Duration(milliseconds: 250);
   static const Duration slow = Duration(milliseconds: 400);
+
+  /// A floating sheet slides up a touch slower than it leaves.
+  static const Duration sheetOpen = Duration(milliseconds: 320);
+  static const Duration sheetClose = Duration(milliseconds: 220);
+  static const Duration dialog = Duration(milliseconds: 220);
+  static const Duration toast = Duration(milliseconds: 220);
+  static const Duration tabSwitch = Duration(milliseconds: 200);
 }
 
 abstract final class AppCurves {
   static const Curve standard = Curves.easeOutCubic;
+  static const Curve sheet = Curves.easeOutCubic;
 }
 
-/// Material's fade-through motion, used when the shell switches tabs.
+/// Motion of the shared floating layers: tab switches, sheets and toasts.
 abstract final class AppMotion {
-  /// The outgoing branch has faded out by this point of the transition.
-  static const double outgoingEnd = 0.3;
+  /// Horizontal travel of the tab crossfade, in logical pixels.
+  static const double tabShift = 8;
 
-  /// The incoming branch starts fading in at the same point.
-  static const double incomingStart = 0.3;
+  /// Dim behind a floating sheet, before the blur.
+  static const double sheetBarrierAlpha = 0.38;
 
-  /// Scale the incoming branch settles from.
-  static const double incomingScaleFrom = 0.92;
+  /// Blur radius of the sheet backdrop.
+  static const double sheetBarrierBlur = 8;
+
+  /// Distance a floating sheet keeps from the screen edges.
+  static const double sheetMargin = 12;
+
+  /// The tallest a floating sheet may grow, as a share of the screen.
+  static const double sheetMaxHeightFactor = 0.85;
+
+  /// Scale a dialog settles from.
+  static const double dialogScaleFrom = 0.94;
+}
+
+/// Metrics of the system notification for a running download.
+abstract final class AppNotificationTokens {
+  static const int progressIdBase = 4100;
+  static const int summaryId = 4199;
+  static const int finishedIdBase = 4300;
 }
 
 /// Metrics of the large title app bar used by every tab.
@@ -78,21 +109,22 @@ abstract final class AppNavBar {
 /// Soft elevation presets: visible but gentle in light mode, almost gone on
 /// dark and AMOLED surfaces.
 abstract final class AppShadows {
-  static List<BoxShadow> floating(Brightness brightness) => switch (brightness) {
-    Brightness.light => const [
-      BoxShadow(
-        color: Color(0x14000000),
-        blurRadius: AppSpacing.xl,
-        offset: Offset(0, AppSpacing.xs),
-      ),
-      BoxShadow(
-        color: Color(0x0A000000),
-        blurRadius: AppSpacing.xxs,
-        offset: Offset(0, 1),
-      ),
-    ],
-    Brightness.dark => const [],
-  };
+  static List<BoxShadow> floating(Brightness brightness) =>
+      switch (brightness) {
+        Brightness.light => const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: AppSpacing.xl,
+            offset: Offset(0, AppSpacing.xs),
+          ),
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: AppSpacing.xxs,
+            offset: Offset(0, 1),
+          ),
+        ],
+        Brightness.dark => const [],
+      };
 
   static List<BoxShadow> raised(Brightness brightness) => switch (brightness) {
     Brightness.light => const [

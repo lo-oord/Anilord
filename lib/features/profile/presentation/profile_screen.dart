@@ -12,6 +12,7 @@ import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_avatar.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
@@ -69,8 +70,8 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _busy = false;
 
-  AppUser get _user => ref.read(authControllerProvider).asData?.value ??
-      const AppUser.guest();
+  AppUser get _user =>
+      ref.read(authControllerProvider).asData?.value ?? const AppUser.guest();
 
   void _message(String text) {
     AppToast.show(context, text);
@@ -103,21 +104,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _openAvatarSheet() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final _AvatarChoice? choice = await showModalBottomSheet<_AvatarChoice>(
-    useRootNavigator: true,
-      context: context,
-      useSafeArea: true,
-      backgroundColor: scheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadii.extraLarge),
-        ),
-      ),
-      builder: (BuildContext context) => _AvatarSheet(
-        hasPhoto: _user.avatarUrl != null,
-        l10n: l10n,
-      ),
+    final _AvatarChoice? choice = await AppSheets.raw<_AvatarChoice>(
+      context,
+      builder: (BuildContext context) =>
+          _AvatarSheet(hasPhoto: _user.avatarUrl != null, l10n: l10n),
     );
     if (choice == null || !mounted) return;
     if (choice.remove) {
@@ -170,17 +160,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _editIdentity() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final AppUser user = _user;
-    final _Identity? result = await showModalBottomSheet<_Identity>(
-    useRootNavigator: true,
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadii.extraLarge),
-        ),
-      ),
+    final _Identity? result = await AppSheets.raw<_Identity>(
+      context,
       builder: (BuildContext context) => _IdentitySheet(user: user),
     );
     if (result == null || !mounted) return;
@@ -198,16 +179,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _editAge() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final int? age = await showModalBottomSheet<int>(
-    useRootNavigator: true,
-      context: context,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadii.extraLarge),
-        ),
-      ),
+    final int? age = await AppSheets.raw<int>(
+      context,
       builder: (BuildContext context) => _AgeSheet(
         current: _user.age,
         title: l10n.agePickerTitle,
@@ -224,17 +197,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _editCountry() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final String language = ref.read(localeControllerProvider).languageCode;
-    final _Country? country = await showModalBottomSheet<_Country>(
-    useRootNavigator: true,
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadii.extraLarge),
-        ),
-      ),
+    final _Country? country = await AppSheets.raw<_Country>(
+      context,
       builder: (BuildContext context) => _CountrySheet(
         current: _user.countryCode,
         arabic: language == 'ar',
@@ -253,17 +217,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _editPassword() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final _Passwords? result = await showModalBottomSheet<_Passwords>(
-    useRootNavigator: true,
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadii.extraLarge),
-        ),
-      ),
+    final _Passwords? result = await AppSheets.raw<_Passwords>(
+      context,
       builder: (BuildContext context) => _PasswordSheet(l10n: l10n),
     );
     if (result == null || !mounted) return;
@@ -288,47 +243,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _setSync(bool value) async {
     await _guard(
-      () => ref.read(authControllerProvider.notifier).updateDetails(
-            syncEnabled: value,
-          ),
+      () => ref
+          .read(authControllerProvider.notifier)
+          .updateDetails(syncEnabled: value),
     );
   }
 
   Future<void> _chooseLanguage(String code) async {
-    await ref
-        .read(localeControllerProvider.notifier)
-        .select(Locale(code));
+    await ref.read(localeControllerProvider.notifier).select(Locale(code));
   }
 
   Future<void> _signOut() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(l10n.signOutTitle),
-        content: Text(l10n.signOutBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.error,
-              foregroundColor: scheme.onError,
-              minimumSize: const Size(0, 38),
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadii.pillShape,
-              ),
-              textStyle: theme.textTheme.labelLarge,
-            ),
-            child: Text(l10n.signOutAction),
-          ),
-        ],
-      ),
+    final bool? confirmed = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.signOutTitle,
+      message: l10n.signOutBody,
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+      primaryLabel: l10n.signOutAction,
+      primaryValue: true,
+      destructive: true,
     );
     if (confirmed != true || !mounted) return;
     await ref.read(authControllerProvider.notifier).signOut();
@@ -336,8 +271,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _deleteAccount() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
+    final bool? confirmed = await AppSheets.raw<bool>(
+      context,
       builder: (BuildContext context) => _DeleteDialog(l10n: l10n),
     );
     if (confirmed != true || !mounted) return;
@@ -354,14 +289,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final AppUser user = ref.watch(authControllerProvider).asData?.value ??
+    final AppUser user =
+        ref.watch(authControllerProvider).asData?.value ??
         const AppUser.guest();
     final String language = ref.watch(localeControllerProvider).languageCode;
     final _Country? country = user.countryCode == null
         ? null
         : _countries
-            .where((_Country item) => item.code == user.countryCode)
-            .firstOrNull;
+              .where((_Country item) => item.code == user.countryCode)
+              .firstOrNull;
 
     return Scaffold(
       appBar: AppBar(
@@ -432,7 +368,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     value: country == null
                         ? l10n.notSet
                         : '${country.flag}  '
-                            '${language == 'ar' ? country.arabic : country.english}',
+                              '${language == 'ar' ? country.arabic : country.english}',
                     onTap: _busy ? null : _editCountry,
                   ),
                   SettingsRow(
@@ -441,18 +377,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     value: language == 'ar'
                         ? l10n.languageArabic
                         : l10n.languageEnglish,
-                    onTap: () => _chooseLanguage(
-                      language == 'ar' ? 'en' : 'ar',
-                    ),
+                    onTap: () =>
+                        _chooseLanguage(language == 'ar' ? 'en' : 'ar'),
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.clockCounterClockwise,
                     title: l10n.joinedLabel,
                     value: user.joinedAt == null
                         ? l10n.notSet
-                        : MaterialLocalizations.of(context).formatShortDate(
-                            user.joinedAt!.toLocal(),
-                          ),
+                        : MaterialLocalizations.of(context)
+                              .formatShortDate(user.joinedAt!.toLocal()),
                   ),
                 ],
               ),
@@ -554,12 +488,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             TextButton(
               onPressed: _busy
                   ? null
-                  : () => _link(label == l10n.googleProviderLabel ? 'google' : 'email'),
+                  : () => _link(
+                      label == l10n.googleProviderLabel ? 'google' : 'email',
+                    ),
               style: TextButton.styleFrom(
                 minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                 textStyle: theme.textTheme.labelSmall,
               ),
               child: Text(l10n.linkAction),
@@ -704,19 +638,19 @@ class _AvatarSheet extends StatelessWidget {
     final ColorScheme scheme = theme.colorScheme;
 
     Widget tile(IconData icon, String label, VoidCallback onTap) => ListTile(
-          onTap: onTap,
-          leading: Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppRadii.small),
-            ),
-            child: Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-          ),
-          title: Text(label, style: theme.textTheme.bodyLarge),
-        );
+      onTap: onTap,
+      leading: Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(AppRadii.small),
+        ),
+        child: Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+      ),
+      title: Text(label, style: theme.textTheme.bodyLarge),
+    );
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -773,10 +707,12 @@ class _IdentitySheet extends ConsumerStatefulWidget {
 
 class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name =
-      TextEditingController(text: widget.user.displayName);
-  late final TextEditingController _username =
-      TextEditingController(text: widget.user.username ?? '');
+  late final TextEditingController _name = TextEditingController(
+    text: widget.user.displayName,
+  );
+  late final TextEditingController _username = TextEditingController(
+    text: widget.user.username ?? '',
+  );
   final FocusNode _usernameFocus = FocusNode();
 
   @override
@@ -790,9 +726,8 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
   void _save() {
     final FormState? form = _formKey.currentState;
     if (form == null || !form.validate()) return;
-    Navigator.of(context).pop(
-      _Identity(_name.text.trim(), _username.text.trim().toLowerCase()),
-    );
+    Navigator.of(context)
+        .pop(_Identity(_name.text.trim(), _username.text.trim().toLowerCase()));
   }
 
   @override
@@ -1038,15 +973,11 @@ class _CountrySheetState extends State<_CountrySheet> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Text(
-                    widget.title,
-                    style: theme.textTheme.titleMedium,
-                  ),
+                  Text(widget.title, style: theme.textTheme.titleMedium),
                   const SizedBox(height: AppSpacing.sm),
                   TextField(
                     controller: _search,
-                    onChanged: (String value) =>
-                        setState(() => _query = value),
+                    onChanged: (String value) => setState(() => _query = value),
                     textInputAction: TextInputAction.search,
                     style: theme.textTheme.bodyMedium,
                     decoration: InputDecoration(
@@ -1091,8 +1022,9 @@ class _CountrySheetState extends State<_CountrySheet> {
                       '${country.flag}  ${_name(country)}',
                       style: theme.textTheme.bodyLarge?.copyWith(
                         color: selected ? scheme.primary : scheme.onSurface,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w400,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                       ),
                     ),
                     trailing: selected
@@ -1229,11 +1161,8 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
                 icon: PhosphorIconsRegular.lock,
                 obscureText: !_showNext,
                 textInputAction: TextInputAction.done,
-                validator: (String? value) => validateConfirmPassword(
-                  l10n,
-                  value,
-                  password: _next.text,
-                ),
+                validator: (String? value) =>
+                    validateConfirmPassword(l10n, value, password: _next.text),
               ),
               const SizedBox(height: AppSpacing.xl),
               FilledButton(
@@ -1282,18 +1211,37 @@ class _DeleteDialogState extends State<_DeleteDialog> {
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = widget.l10n;
 
-    return AlertDialog(
-      title: Text(l10n.deleteAccountTitle),
-      content: Column(
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
+      child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(l10n.deleteAccountBody),
+          Text(
+            l10n.deleteAccountTitle,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            l10n.deleteAccountBody,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.5,
+            ),
+          ),
           const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _word,
             onChanged: (_) => setState(() {}),
             style: theme.textTheme.bodyLarge,
+            cursorColor: scheme.primary,
             decoration: InputDecoration(
               labelText: l10n.deleteAccountFieldLabel,
               filled: true,
@@ -1304,6 +1252,14 @@ class _DeleteDialogState extends State<_DeleteDialog> {
                 borderRadius: AppRadii.largeShape,
                 borderSide: BorderSide.none,
               ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: AppRadii.largeShape,
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: AppRadii.largeShape,
+                borderSide: BorderSide(color: scheme.primary, width: 1.4),
+              ),
             ),
           ),
           if (_word.text.trim().isNotEmpty && !_matches)
@@ -1311,34 +1267,42 @@ class _DeleteDialogState extends State<_DeleteDialog> {
               padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
               child: Text(
                 l10n.deleteAccountMismatch,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.error,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
               ),
             ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                style: TextButton.styleFrom(
+                  foregroundColor: scheme.onSurfaceVariant,
+                  minimumSize: const Size(0, 42),
+                  textStyle: theme.textTheme.labelLarge,
+                ),
+                child: Text(l10n.cancel),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              FilledButton(
+                onPressed: _matches
+                    ? () => Navigator.of(context).pop(true)
+                    : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.error,
+                  foregroundColor: scheme.onError,
+                  minimumSize: const Size(0, 42),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.pillShape,
+                  ),
+                  textStyle: theme.textTheme.labelLarge,
+                ),
+                child: Text(l10n.deleteAccountAction),
+              ),
+            ],
+          ),
         ],
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: _matches
-              ? () => Navigator.of(context).pop(true)
-              : null,
-          style: FilledButton.styleFrom(
-            backgroundColor: scheme.error,
-            foregroundColor: scheme.onError,
-            minimumSize: const Size(0, 38),
-            shape: const RoundedRectangleBorder(
-              borderRadius: AppRadii.pillShape,
-            ),
-            textStyle: theme.textTheme.labelLarge,
-          ),
-          child: Text(l10n.deleteAccountAction),
-        ),
-      ],
     );
   }
 }

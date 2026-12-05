@@ -736,5 +736,22 @@
   "contentCartoons": "كرتون وكرتون الطفولة",
   "privacyTitle": "الخصوصية والأمان",
   "termsTitle": "الشروط والأحكام",
-  "settingsApply": "تطبيق"
+  "settingsApply": "تطبيق",
+  "downloadPausedNotification": "متوقف مؤقتاً",
+  "downloadCompletedNotification": "تم تنزيل الحلقة {number} ✅",
+  "@downloadCompletedNotification": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsRunningTitle": "{count} تنزيلات قيد التشغيل",
+  "@downloadsRunningTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

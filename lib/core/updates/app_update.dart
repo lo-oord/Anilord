@@ -8,7 +8,7 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/config/source_config_provider.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/utils/preferences.dart';
 
 /// What the interface needs to prompt for an update, if anything.
@@ -96,37 +96,15 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
     final String dialogBody = update.mandatory
         ? l10n.updateRequiredBody(update.version)
         : l10n.updateAvailableBody(update.version);
-    final bool? install = await showDialog<bool>(
-      context: context,
-      barrierDismissible: !update.mandatory,
-      builder: (BuildContext context) {
-        final ThemeData theme = Theme.of(context);
-        return PopScope(
-          canPop: !update.mandatory,
-          child: AlertDialog(
-            title: Text(dialogTitle),
-            content: Text(dialogBody),
-            actions: <Widget>[
-              if (!update.mandatory)
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(l10n.updateLaterAction),
-                ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 38),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadii.pillShape,
-                  ),
-                  textStyle: theme.textTheme.labelLarge,
-                ),
-                child: Text(l10n.updateNowAction),
-              ),
-            ],
-          ),
-        );
-      },
+    final bool? install = await AppSheets.dialog<bool>(
+      context,
+      title: dialogTitle,
+      message: dialogBody,
+      dismissible: !update.mandatory,
+      secondaryLabel: update.mandatory ? null : l10n.updateLaterAction,
+      secondaryValue: false,
+      primaryLabel: l10n.updateNowAction,
+      primaryValue: true,
     );
     _showing = false;
     if (!mounted) return;

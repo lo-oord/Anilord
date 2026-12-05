@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:audio_session/audio_session.dart';
 import 'package:floating/floating.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:percent_indicator/percent_indicator.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
@@ -17,12 +19,17 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/sources/support/source_http.dart';
+import 'package:anilord/core/sources/support/episode_number.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
@@ -126,6 +133,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   List<Episode> _episodes = const <Episode>[];
   bool _nextDismissed = false;
 
+  /// The skip-intro pill: shown at most eight seconds at a time, only inside
+  /// the first three minutes and never again once it was used this episode.
+  DateTime? _introShownAt;
+  Timer? _introTimer;
+  bool _introUsed = false;
+
   double _speed = 1;
   double _boostFrom = 1;
   bool _boosting = false;
@@ -161,6 +174,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   AnimeRef get _animeRef => _episodeRef.anime;
   PlayerPreferences get _prefs => ref.read(playerPreferencesProvider);
 
+  /// The episode being played, from the list the catalogue returned.
+  Episode? get _currentEpisode {
+    for (final Episode episode in _episodes) {
+      if (episode.ref == _episodeRef) return episode;
+    }
+    return null;
+  }
+
+  /// The episode's own number. The reference key is an opaque source handle
+  /// and must never be read as a number; only the catalogue's own value (or a
+  /// number carried by the title) is shown.
+  int get _episodeNumber {
+    final Episode? current = _currentEpisode;
+    if (current != null) return current.number;
+    final int saved = _saved?.episodeNumber ?? 0;
+    if (saved > 0) return saved;
+    return resolveEpisodeNumber(key: _episodeRef.key);
+  }
+
+  bool get _isMovie => _launch?.anime.type == AnimeType.movie;
+
   @override
   void initState() {
     super.initState();
@@ -179,9 +213,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _start() {
     try {
       final GoRouterState route = GoRouterState.of(context);
-      _episodeRef = EpisodeRef.parse(
-            widget.opaque ?? route.pathParameters['episode'],
-          ) ??
+      _episodeRef =
+          EpisodeRef.parse(widget.opaque ?? route.pathParameters['episode']) ??
           _episodeRef;
       final Object? extra = route.extra;
       _launch = extra is PlayerLaunch ? extra : null;
@@ -231,6 +264,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _sleepTimer?.cancel();
     _levelTimer?.cancel();
     _doubleTimer?.cancel();
+    _introTimer?.cancel();
     _saveTimer?.cancel();
     for (final StreamSubscription<Object?> sub in _subscriptions) {
       sub.cancel();
@@ -284,13 +318,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     try {
       final AudioSession session = await AudioSession.instance;
       await session.configure(const AudioSessionConfiguration.music());
-      _interruptions = session.interruptionEventStream.listen(
-        (AudioInterruptionEvent event) {
-          if (event.begin && event.type != AudioInterruptionType.duck) {
-            _player.pause();
-          }
-        },
-      );
+      _interruptions = session.interruptionEventStream.listen((
+        AudioInterruptionEvent event,
+      ) {
+        if (event.begin && event.type != AudioInterruptionType.duck) {
+          _player.pause();
+        }
+      });
       _noisy = session.becomingNoisyEventStream.listen((void _) {
         _player.pause();
       });
@@ -319,8 +353,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Future<void> _loadEpisodes() async {
     try {
-      final List<Episode> episodes =
-          await ref.read(animeRepositoryProvider).episodes(_animeRef);
+      final List<Episode> episodes = await ref
+          .read(animeRepositoryProvider)
+          .episodes(_animeRef);
       if (!mounted) return;
       setState(() {
         _episodes = <Episode>[...episodes]
@@ -433,14 +468,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   int _preferred(List<VideoStream> streams) {
     final String? wanted = _prefs.quality;
     if (wanted == null) return 0;
-    final int index =
-        streams.indexWhere((VideoStream item) => item.quality == wanted);
+    final int index = streams.indexWhere(
+      (VideoStream item) => item.quality == wanted,
+    );
     return index < 0 ? 0 : index;
   }
 
   List<_Candidate> _buildCandidates(int server, int stream) {
     final List<_Candidate> result = <_Candidate>[];
-    for (int index = stream; index < _ordered(_servers[server]).length; index++) {
+    for (
+      int index = stream;
+      index < _ordered(_servers[server]).length;
+      index++
+    ) {
       result.add(_Candidate(server, index));
     }
     for (int next = server + 1; next < _servers.length; next++) {
@@ -566,8 +606,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _software = true;
       _switching = true;
       _showFail(l10n.switchingServer);
-      final Duration keep =
-          _position > const Duration(seconds: 2) ? _position : Duration.zero;
+      final Duration keep = _position > const Duration(seconds: 2)
+          ? _position
+          : Duration.zero;
       await _player.stop();
       if (!mounted) return;
       setState(() {
@@ -669,6 +710,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _onPosition(Duration value) {
     if (!mounted) return;
     setState(() => _position = value);
+    if (_introShownAt != null && value >= const Duration(minutes: 3)) {
+      _introTimer?.cancel();
+      setState(() => _introShownAt = null);
+    }
     if (!_ready && value > const Duration(seconds: 1)) {
       setState(() => _ready = true);
       _armStall();
@@ -863,6 +908,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _saved = ref.read(watchProgressRepositoryProvider).progress(episode.ref);
     _watchedMarked = false;
     _nextDismissed = false;
+    _introUsed = false;
+    _introShownAt = null;
+    _introTimer?.cancel();
     setState(() {
       _episodeRef = episode.ref;
       _position = Duration.zero;
@@ -881,12 +929,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     if (_position < const Duration(seconds: 2)) return;
 
-    final int number = int.tryParse(_episodeRef.key) ?? 0;
-    final bool watched = _duration > Duration.zero &&
+    final int number = _episodeNumber;
+    final bool watched =
+        _duration > Duration.zero &&
         _position.inMilliseconds >= _duration.inMilliseconds * 0.5;
 
     final Episode? next = _nextEpisode();
-    await ref.read(watchProgressRepositoryProvider).save(
+    await ref
+        .read(watchProgressRepositoryProvider)
+        .save(
           WatchProgress(
             animeRef: _animeRef,
             episodeRef: _episodeRef,
@@ -904,9 +955,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     if (watched && !_watchedMarked) {
       _watchedMarked = true;
-      await ref
-          .read(watchProgressRepositoryProvider)
-          .markWatched(_episodeRef);
+      await ref.read(watchProgressRepositoryProvider).markWatched(_episodeRef);
     }
 
     if (force) {
@@ -918,7 +967,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       _saveProgress();
     }
     if (state == AppLifecycleState.inactive && _playing && _prefs.autoPip) {
@@ -949,6 +999,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _hideTimer = Timer(_hideDelay, () {
       if (mounted) setState(() => _overlay = false);
     });
+    _armIntro();
   }
 
   void _toggleOverlay() {
@@ -1034,19 +1085,147 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   void _skipIntro() {
     final Duration target = Duration(seconds: 85);
-    _seekTo(_duration > Duration.zero && target > _duration
-        ? _duration
-        : target);
+    _seekTo(
+      _duration > Duration.zero && target > _duration ? _duration : target,
+    );
+    _introTimer?.cancel();
+    setState(() {
+      _introUsed = true;
+      _introShownAt = null;
+    });
   }
+
+  /// Shows the pill for eight seconds each time the controls bring it back,
+  /// while the episode is still inside its first three minutes.
+  void _armIntro() {
+    _introTimer?.cancel();
+    if (!_prefs.skipIntro || _introUsed || _isMovie) return;
+    if (_position >= const Duration(minutes: 3)) return;
+    setState(() => _introShownAt = DateTime.now());
+    _introTimer = Timer(const Duration(seconds: 8), () {
+      if (mounted) setState(() => _introShownAt = null);
+    });
+  }
+
+  /// The download of this episode, live from the downloader's own stream.
+  DownloadItem? get _downloadItem {
+    final List<DownloadItem> items =
+        ref.watch(downloadItemsProvider).asData?.value ??
+        const <DownloadItem>[];
+    for (final DownloadItem item in items) {
+      if (item.episodeRef == _episodeRef) return item;
+    }
+    return null;
+  }
+
+  /// The button in the top toolbar: download, then pause or cancel.
+  Future<void> _onDownloadTap(DownloadItem? item) async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    if (item == null) {
+      final Episode? episode = _currentEpisode;
+      final AnimeSummary? anime = _animeSummary;
+      if (episode == null || anime == null) {
+        AppToast.warning(context, l10n.downloadStartFailed);
+        return;
+      }
+      final DownloadService service = await ref.read(
+        downloadServiceProvider.future,
+      );
+      final DownloadStart result = await service.start(
+        anime: anime,
+        episode: episode,
+      );
+      if (!mounted) return;
+      if (result == DownloadStart.insufficientSpace) {
+        AppToast.warning(context, l10n.downloadStorageFull);
+      } else if (result == DownloadStart.failed) {
+        AppToast.error(context, l10n.downloadStartFailed);
+      } else {
+        AppToast.success(context, l10n.downloadStarted);
+      }
+      return;
+    }
+
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final DownloadService service = await ref.read(
+      downloadServiceProvider.future,
+    );
+    if (!mounted) return;
+    final String? choice = await AppSheets.show<String>(
+      context,
+      title: l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
+      subtitle: item.anime.title,
+      children: <Widget>[
+        if (item.status == DownloadStatus.paused)
+          ListTile(
+            leading: const Icon(PhosphorIconsRegular.play, size: 20),
+            title: Text(l10n.downloadResume),
+            onTap: () => Navigator.of(context).pop('resume'),
+          )
+        else if (item.status == DownloadStatus.downloading ||
+            item.status == DownloadStatus.preparing ||
+            item.status == DownloadStatus.queued)
+          ListTile(
+            leading: const Icon(PhosphorIconsRegular.pause, size: 20),
+            title: Text(l10n.downloadPause),
+            onTap: () => Navigator.of(context).pop('pause'),
+          ),
+        if (item.status == DownloadStatus.completed)
+          ListTile(
+            leading: const Icon(PhosphorIconsRegular.playCircle, size: 20),
+            title: Text(l10n.downloadOfflineReady),
+            onTap: () => Navigator.of(context).pop('ready'),
+          ),
+        ListTile(
+          leading: Icon(
+            PhosphorIconsRegular.trash,
+            size: 20,
+            color: scheme.error,
+          ),
+          title: Text(
+            l10n.downloadCancel,
+            style: TextStyle(color: scheme.error),
+          ),
+          onTap: () => Navigator.of(context).pop('cancel'),
+        ),
+      ],
+    );
+    switch (choice) {
+      case 'resume':
+        await service.resume(item.id);
+      case 'pause':
+        await service.pause(item.id);
+      case 'cancel':
+        await service.cancel(item.id);
+      case 'ready':
+        if (mounted) {
+          AppToast.success(context, l10n.downloadOfflineReady);
+        }
+    }
+  }
+
+  /// The anime behind this episode, for the downloader.
+  AnimeSummary? get _animeSummary {
+    final PlayerLaunch? launch = _launch;
+    if (launch != null) return launch.anime;
+    return ref.watch(animeDetailsProvider(_animeRef)).asData?.value.summary;
+  }
+
+  /// Whether the skip-intro pill is on screen right now.
+  bool get _skipIntroVisible =>
+      _prefs.skipIntro &&
+      !_introUsed &&
+      _introShownAt != null &&
+      _position < const Duration(minutes: 3);
 
   void _setSpeed(double speed) {
     _speed = speed;
     _player.setRate(speed);
     setState(() {});
     unawaited(
-      ref.read(playerPreferencesProvider.notifier).update(
-            _prefs.copyWith(speed: speed),
-          ),
+      ref
+          .read(playerPreferencesProvider.notifier)
+          .update(_prefs.copyWith(speed: speed)),
     );
   }
 
@@ -1121,9 +1300,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _seekBy(_doubleSide * _prefs.seekSeconds);
     HapticFeedback.lightImpact();
     setState(() {});
-    _toast(
-      '${_doubleSide > 0 ? '+' : '−'}${_doubleTotal.abs()}',
-    );
+    _toast('${_doubleSide > 0 ? '+' : '−'}${_doubleTotal.abs()}');
     _doubleTimer = Timer(const Duration(milliseconds: 900), () {
       if (mounted) {
         setState(() => _doubleTotal = 0);
@@ -1142,8 +1319,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _onVerticalUpdate(DragUpdateDetails details) {
     if (_drag != Axis.vertical) return;
     final double height = MediaQuery.sizeOf(context).height;
-    final double delta = (_dragStart.dy - details.localPosition.dy) /
-        (height * 0.7);
+    final double delta =
+        (_dragStart.dy - details.localPosition.dy) / (height * 0.7);
     if (_levelRight) {
       final double value = (_volume + delta).clamp(0.0, 1.0);
       _volume = value;
@@ -1153,19 +1330,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         icon: value == 0
             ? PhosphorIconsRegular.speakerSlash
             : (value < 0.5
-                ? PhosphorIconsRegular.speakerLow
-                : PhosphorIconsRegular.speakerHigh),
+                  ? PhosphorIconsRegular.speakerLow
+                  : PhosphorIconsRegular.speakerHigh),
         value: value,
       );
     } else {
       final double value = (_brightness + delta).clamp(0.02, 1.0);
       _brightness = value;
       unawaited(_brightnessApi.setApplicationScreenBrightness(value));
-      _showLevel(
-        right: false,
-        icon: PhosphorIconsRegular.sun,
-        value: value,
-      );
+      _showLevel(right: false, icon: PhosphorIconsRegular.sun, value: value);
     }
   }
 
@@ -1184,10 +1357,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (_drag != Axis.horizontal || _duration == Duration.zero) return;
     final double width = MediaQuery.sizeOf(context).width;
     final double delta = (details.localPosition.dx - _dragStart.dx) / width;
-    final Duration target = _dragStartPosition +
-        Duration(
-          milliseconds: (delta * _duration.inMilliseconds).round(),
-        );
+    final Duration target =
+        _dragStartPosition +
+        Duration(milliseconds: (delta * _duration.inMilliseconds).round());
     setState(() {
       _seekPreview = target < Duration.zero
           ? Duration.zero
@@ -1257,21 +1429,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     final String title =
         _launch?.anime.title ??
-            ref
-                .watch(animeDetailsProvider(_animeRef))
-                .asData
-                ?.value
-                .summary
-                .title ??
-            '';
-    final int number = int.tryParse(_episodeRef.key) ?? 0;
+        ref
+            .watch(animeDetailsProvider(_animeRef))
+            .asData
+            ?.value
+            .summary
+            .title ??
+        '';
+    final int number = _episodeNumber;
     final Episode? next = _nextEpisode();
-    final bool nearEnd = _duration > Duration.zero &&
+    final bool nearEnd =
+        _duration > Duration.zero &&
         (_duration - _position) <= const Duration(seconds: 30) &&
         next != null &&
         !_nextDismissed;
-    final double remaining =
-        (_duration - _position).inMilliseconds / 1000;
+    final double remaining = (_duration - _position).inMilliseconds / 1000;
 
     return PopScope(
       canPop: !_locked && _panel == _Panel.none,
@@ -1318,15 +1490,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 ),
               ),
             if (_error != null) _errorView(l10n),
-            if (!_loading && _error == null) _overlayView(
-              l10n: l10n,
-              title: title,
-              number: number,
-              next: next,
-              nearEnd: nearEnd,
-              remainingSeconds: remaining.ceil(),
-              prefs: prefs,
-            ),
+            if (!_loading && _error == null)
+              _overlayView(
+                l10n: l10n,
+                title: title,
+                number: number,
+                next: next,
+                nearEnd: nearEnd,
+                remainingSeconds: remaining.ceil(),
+                prefs: prefs,
+              ),
             if (_locked && _lockHint)
               Center(
                 child: _RoundIcon(
@@ -1343,8 +1516,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             if (_seekPreview != null) _seekPreviewView(l10n),
             if (_resumePill && _resumeTarget != null)
               _resumeView(_resumeTarget!, l10n),
-            if (_panel == _Panel.settings)
-              _settingsPanel(l10n),
+            if (_panel == _Panel.settings) _settingsPanel(l10n),
             if (_panel == _Panel.servers) _serversPanel(l10n),
           ],
         ),
@@ -1471,8 +1643,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     child: Row(
                       children: [
                         _RoundIcon(
-                          icon: Directionality.of(context) ==
-                                  TextDirection.rtl
+                          icon: Directionality.of(context) == TextDirection.rtl
                               ? PhosphorIconsRegular.arrowRight
                               : PhosphorIconsRegular.arrowLeft,
                           onPressed: _leave,
@@ -1493,15 +1664,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              if (number > 0)
+                              if (number > 0 && !_isMovie)
                                 Text(
                                   l10n.episodeBadge(number),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    color: Colors.white.withValues(
-                                      alpha: 0.65,
-                                    ),
+                                    color: Colors.white.withValues(alpha: 0.65),
                                   ),
                                 ),
                             ],
@@ -1524,6 +1693,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           }),
                           tooltip: l10n.serversTooltip,
                         ),
+                        _downloadButton(l10n),
                         _RoundIcon(
                           icon: PhosphorIconsRegular.gearSix,
                           onPressed: () => setState(() {
@@ -1556,8 +1726,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           _centerButton(
                             icon: PhosphorIconsRegular.arrowCounterClockwise,
                             size: 30,
-                            tooltip:
-                                l10n.seekBackSeconds(prefs.seekSeconds),
+                            tooltip: l10n.seekBackSeconds(prefs.seekSeconds),
                             onPressed: () => _seekBy(-prefs.seekSeconds),
                           ),
                           const SizedBox(width: AppSpacing.xl),
@@ -1566,9 +1735,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           _centerButton(
                             icon: PhosphorIconsRegular.arrowClockwise,
                             size: 30,
-                            tooltip: l10n.seekForwardSeconds(
-                              prefs.seekSeconds,
-                            ),
+                            tooltip: l10n.seekForwardSeconds(prefs.seekSeconds),
                             onPressed: () => _seekBy(prefs.seekSeconds),
                           ),
                           const SizedBox(width: AppSpacing.xxl),
@@ -1591,14 +1758,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 ],
               ),
             ),
-            if (prefs.skipIntro &&
-                _position < const Duration(seconds: 90) &&
-                _playing)
-              PositionedDirectional(
-                end: AppSpacing.lg,
-                bottom: 96,
-                child: _skipIntroButton(l10n),
+            // It fades in with the controls, eight seconds at a time, and
+            // never past the first three minutes or after it was used.
+            PositionedDirectional(
+              end: AppSpacing.lg,
+              bottom: 96,
+              child: IgnorePointer(
+                ignoring: !_skipIntroVisible,
+                child: AnimatedOpacity(
+                  opacity: _skipIntroVisible ? 1 : 0,
+                  duration: AppDurations.normal,
+                  curve: AppCurves.standard,
+                  child: _skipIntroButton(l10n),
+                ),
               ),
+            ),
             if (nearEnd)
               PositionedDirectional(
                 end: AppSpacing.lg,
@@ -1627,9 +1801,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               transitionBuilder: (Widget child, Animation<double> animation) =>
                   ScaleTransition(scale: animation, child: child),
               child: Icon(
-                _playing
-                    ? PhosphorIconsFill.pause
-                    : PhosphorIconsFill.play,
+                _playing ? PhosphorIconsFill.pause : PhosphorIconsFill.play,
                 key: ValueKey<bool>(_playing),
                 size: 34,
                 color: Colors.white,
@@ -1677,9 +1849,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             _format(_position),
             style: theme.textTheme.labelMedium?.copyWith(
               color: Colors.white,
-              fontFeatures: const <FontFeature>[
-                FontFeature.tabularFigures(),
-              ],
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -1698,9 +1868,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             _format(_duration),
             style: theme.textTheme.labelMedium?.copyWith(
               color: Colors.white.withValues(alpha: 0.7),
-              fontFeatures: const <FontFeature>[
-                FontFeature.tabularFigures(),
-              ],
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -1724,6 +1892,117 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
+  /// The download state of this episode, in the same place as the other
+  /// tools: a ring while it downloads, a check once it is ready.
+  Widget _downloadButton(AppLocalizations l10n) {
+    final DownloadItem? item = _downloadItem;
+    final int percent = ((item?.progress ?? 0) * 100).clamp(0, 100).round();
+    final Widget child;
+
+    if (item == null) {
+      child = IconButton(
+        key: const ValueKey<String>('download-none'),
+        onPressed: () => _onDownloadTap(null),
+        tooltip: l10n.downloadAction,
+        iconSize: 20,
+        color: Colors.white,
+        icon: const Icon(PhosphorIconsRegular.downloadSimple),
+      );
+    } else if (item.status == DownloadStatus.completed) {
+      child = IconButton(
+        key: const ValueKey<String>('download-done'),
+        onPressed: () => _onDownloadTap(item),
+        tooltip: l10n.downloadOfflineReady,
+        iconSize: 20,
+        color: Colors.white,
+        icon: const Icon(PhosphorIconsFill.checkCircle),
+      );
+    } else if (item.status == DownloadStatus.failed ||
+        item.status == DownloadStatus.cancelled) {
+      child = IconButton(
+        key: const ValueKey<String>('download-failed'),
+        onPressed: () => _onDownloadTap(item),
+        tooltip: l10n.downloadRetry,
+        iconSize: 20,
+        color: Colors.white,
+        icon: const Icon(PhosphorIconsRegular.arrowClockwise),
+      );
+    } else {
+      final bool paused = item.status == DownloadStatus.paused;
+      child = GestureDetector(
+        key: ValueKey<String>('download-${item.status.name}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _onDownloadTap(item),
+        child: Tooltip(
+          message: paused ? l10n.downloadResume : l10n.downloadPause,
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularPercentIndicator(
+                    radius: 14,
+                    lineWidth: 2.2,
+                    percent: item.progress.clamp(0, 1),
+                    animation: true,
+                    animationDuration: 300,
+                    circularStrokeCap: CircularStrokeCap.round,
+                    progressColor: Colors.white,
+                    backgroundColor: Colors.white24,
+                  ),
+                ),
+                if (paused)
+                  const Icon(
+                    PhosphorIconsFill.pause,
+                    size: 11,
+                    color: Colors.white,
+                  )
+                else if (item.status == DownloadStatus.queued ||
+                    item.status == DownloadStatus.preparing)
+                  const SizedBox(
+                    width: 10,
+                    height: 10,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.6,
+                      color: Colors.white,
+                    ),
+                  )
+                else
+                  Text(
+                    '$percent',
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      fontSize: 8,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: Center(
+        child: AnimatedSwitcher(
+          duration: AppDurations.fast,
+          switchInCurve: AppCurves.standard,
+          switchOutCurve: AppCurves.standard,
+          child: child,
+        ),
+      ),
+    );
+  }
+
   Widget _skipIntroButton(AppLocalizations l10n) {
     final ThemeData theme = Theme.of(context);
 
@@ -1736,9 +2015,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           horizontal: AppSpacing.md,
           vertical: AppSpacing.xs,
         ),
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.pillShape,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
         textStyle: theme.textTheme.labelMedium,
       ),
       icon: const Icon(PhosphorIconsRegular.fastForward, size: 16),
@@ -1754,8 +2031,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   ) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final String image = next.thumbnailUrl ??
-        (_launch?.anime.coverUrl ?? '');
+    final String image = next.thumbnailUrl ?? (_launch?.anime.coverUrl ?? '');
 
     return Container(
       width: 240,
@@ -1818,9 +2094,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     textStyle: theme.textTheme.labelMedium,
                   ),
                   child: Text(
-                    prefs.autoPlayNext
-                        ? l10n.nextEpisodeTitle
-                        : l10n.play,
+                    prefs.autoPlayNext ? l10n.nextEpisodeTitle : l10n.play,
                   ),
                 ),
               ),
@@ -1883,9 +2157,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             const SizedBox(width: AppSpacing.xs),
             Text(
               l10n.resumeFrom(_format(target)),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: Colors.white,
-              ),
+              style: theme.textTheme.labelMedium?.copyWith(color: Colors.white),
             ),
             TextButton(
               onPressed: () {
@@ -1929,9 +2201,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           ),
           child: Text(
             message,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: Colors.white,
-            ),
+            style: theme.textTheme.labelMedium?.copyWith(color: Colors.white),
           ),
         ),
       ),
@@ -2008,9 +2278,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               Text(
                 '${(_levelValue * 100).round()}',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
@@ -2059,8 +2329,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Widget _settingsPanel(AppLocalizations l10n) {
     final VideoStream? stream = _currentStream;
-    final List<VideoStream> qualities =
-        _servers.isEmpty ? const <VideoStream>[] : _ordered(_servers[_serverIndex]);
+    final List<VideoStream> qualities = _servers.isEmpty
+        ? const <VideoStream>[]
+        : _ordered(_servers[_serverIndex]);
     final List<VideoSubtitle> subtitles =
         stream?.subtitles ?? const <VideoSubtitle>[];
 
@@ -2146,8 +2417,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           ),
                           child: PlayerPanelSwatch(
                             color: color,
-                            selected: _prefs.subtitleColor ==
-                                color.toARGB32(),
+                            selected: _prefs.subtitleColor == color.toARGB32(),
                             onTap: () => ref
                                 .read(playerPreferencesProvider.notifier)
                                 .update(
@@ -2166,8 +2436,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         .read(playerPreferencesProvider.notifier)
                         .update(
                           _prefs.copyWith(
-                            subtitleBackground:
-                                _prefs.subtitleBackground == 0 ? 1 : 0,
+                            subtitleBackground: _prefs.subtitleBackground == 0
+                                ? 1
+                                : 0,
                           ),
                         ),
                   ),
@@ -2228,9 +2499,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       ),
                     Text(
                       _servers[index].best?.quality ?? l10n.qualityAuto,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Colors.white54,
-                          ),
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: Colors.white54),
                     ),
                   ],
                 ),
@@ -2290,10 +2560,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     setState(() => _subtitleLanguage = subtitle?.language);
   }
 
-  String _speedLabel(double value) =>
-      value == value.roundToDouble()
-          ? '${value.toStringAsFixed(1)}×'
-          : '$value×';
+  String _speedLabel(double value) => value == value.roundToDouble()
+      ? '${value.toStringAsFixed(1)}×'
+      : '$value×';
 
   static String _format(Duration duration) {
     final int total = duration.inSeconds;
@@ -2418,15 +2687,14 @@ class _SeekBarState extends State<_SeekBar> {
         final double value = _dragging ? _fraction : _progress;
         final Duration shown = _dragging
             ? Duration(
-                milliseconds:
-                    (widget.duration.inMilliseconds * _fraction).round(),
+                milliseconds: (widget.duration.inMilliseconds * _fraction)
+                    .round(),
               )
             : widget.position;
 
         void seek(Offset local) {
           final Duration target = Duration(
-            milliseconds:
-                (widget.duration.inMilliseconds * _fraction).round(),
+            milliseconds: (widget.duration.inMilliseconds * _fraction).round(),
           );
           widget.onSeek(target);
         }
@@ -2468,8 +2736,8 @@ class _SeekBarState extends State<_SeekBar> {
                     widthFactor: widget.duration.inMilliseconds <= 0
                         ? 0
                         : (widget.buffer.inMilliseconds /
-                                widget.duration.inMilliseconds)
-                            .clamp(0.0, 1.0),
+                                  widget.duration.inMilliseconds)
+                              .clamp(0.0, 1.0),
                     child: Container(
                       height: _dragging ? 5 : 3,
                       decoration: BoxDecoration(
@@ -2523,7 +2791,9 @@ class _SeekBarState extends State<_SeekBar> {
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.all(Radius.circular(AppRadii.small)),
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(AppRadii.small),
+                        ),
                       ),
                       child: Text(
                         widget.bubbleBuilder(shown),

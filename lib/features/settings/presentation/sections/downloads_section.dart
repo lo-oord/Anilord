@@ -7,6 +7,7 @@ import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
 import 'package:anilord/features/settings/data/cache_manager.dart';
@@ -37,32 +38,15 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
     WidgetRef ref,
     AppLocalizations l10n,
   ) async {
-    final ThemeData theme = Theme.of(context);
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(l10n.downloadsDeleteAllTitle),
-        content: Text(l10n.downloadsDeleteAllBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
-              minimumSize: const Size(0, 38),
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadii.pillShape,
-              ),
-              textStyle: theme.textTheme.labelLarge,
-            ),
-            child: Text(l10n.downloadDelete),
-          ),
-        ],
-      ),
+    final bool? confirmed = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.downloadsDeleteAllTitle,
+      message: l10n.downloadsDeleteAllBody,
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+      primaryLabel: l10n.downloadDelete,
+      primaryValue: true,
+      destructive: true,
     );
     if (confirmed != true) return;
     final DownloadService service = await ref.read(
@@ -72,35 +56,18 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
     ref.invalidate(downloadBytesProvider);
   }
 
-  String _speedText(AppLocalizations l10n, int mbps) => mbps == 0
-      ? l10n.speedUnlimited
-      : l10n.speedLimit('$mbps');
+  String _speedText(AppLocalizations l10n, int mbps) =>
+      mbps == 0 ? l10n.speedUnlimited : l10n.speedLimit('$mbps');
 
   Future<void> _clearCache(AppLocalizations l10n) async {
-    final ThemeData theme = Theme.of(context);
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(l10n.cacheClearTitle),
-        content: Text(l10n.cacheClearBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 38),
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadii.pillShape,
-              ),
-              textStyle: theme.textTheme.labelLarge,
-            ),
-            child: Text(l10n.actionClear),
-          ),
-        ],
-      ),
+    final bool? confirmed = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.cacheClearTitle,
+      message: l10n.cacheClearBody,
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+      primaryLabel: l10n.actionClear,
+      primaryValue: true,
     );
     if (confirmed != true || !mounted) return;
 
@@ -170,9 +137,7 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
                   ],
                 );
             if (quality == null) return;
-            await controller.update(
-              prefs.copyWith(fallbackQuality: quality),
-            );
+            await controller.update(prefs.copyWith(fallbackQuality: quality));
           },
         ),
         SettingsSwitchRow(
@@ -218,9 +183,7 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
               ],
             );
             if (count == null) return;
-            await controller.update(
-              prefs.copyWith(concurrentDownloads: count),
-            );
+            await controller.update(prefs.copyWith(concurrentDownloads: count));
           },
         ),
         SettingsSwitchRow(

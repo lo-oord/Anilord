@@ -15,10 +15,12 @@ import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/data/hls_playlist.dart';
 import 'package:anilord/features/downloads/data/media_library.dart';
+import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/domain/app_notification.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
@@ -90,13 +92,13 @@ class HttpDownloadService implements DownloadService {
   HttpDownloadService({
     required DownloadStore store,
     required AnimeRepository repository,
-    required DownloadPreferences Function() readPreferences,
+    required DownloadPreferences Function() preferences,
     required AppLocalizations Function() localize,
     DownloadNotifications notifications = const DownloadNotifications(),
     MediaLibrary mediaLibrary = const MediaLibrary(),
   }) : _store = store, // ignore: prefer_initializing_formals
        _repository = repository, // ignore: prefer_initializing_formals
-       _readPreferences = readPreferences, // ignore: prefer_initializing_formals
+       _readPreferences = preferences,
        _localize = localize, // ignore: prefer_initializing_formals
        _notifications = notifications, // ignore: prefer_initializing_formals
        _mediaLibrary = mediaLibrary; // ignore: prefer_initializing_formals
@@ -175,9 +177,7 @@ class HttpDownloadService implements DownloadService {
       if (interrupted) {
         resumed.add(
           item.copyWith(
-            status: autoResume
-                ? DownloadStatus.queued
-                : DownloadStatus.paused,
+            status: autoResume ? DownloadStatus.queued : DownloadStatus.paused,
             speed: 0,
           ),
         );
@@ -229,10 +229,8 @@ class HttpDownloadService implements DownloadService {
           _cancelToken(item.id);
           _mutate(
             item.id,
-            (DownloadItem value) => value.copyWith(
-              status: DownloadStatus.waitingForWifi,
-              speed: 0,
-            ),
+            (DownloadItem value) =>
+                value.copyWith(status: DownloadStatus.waitingForWifi, speed: 0),
           );
         }
       }
@@ -283,14 +281,30 @@ class HttpDownloadService implements DownloadService {
           episode: episode,
           quality: _prefs.quality.resolution,
         );
-    await _store.put(
-      item.copyWith(
-        status: DownloadStatus.queued,
-        speed: 0,
-        failure: null,
-        clearFailure: true,
-      ),
+    final DownloadItem queued = item.copyWith(
+      status: DownloadStatus.queued,
+      speed: 0,
+      failure: null,
+      clearFailure: true,
     );
+    await _store.put(queued);
+    if (_prefs.notifications) {
+      final AppLocalizations l10n = _localize();
+      unawaited(
+        _notifications.progress(
+          downloadId: queued.id,
+          title: queued.anime.title,
+          body: <String>[
+            _episodeLabel(queued),
+            l10n.downloadPreparing,
+          ].join(' • '),
+          percent: 0,
+          coverUrl: queued.anime.coverUrl,
+          pauseLabel: l10n.downloadPause,
+          cancelLabel: l10n.downloadCancel,
+        ),
+      );
+    }
     unawaited(_pump());
     return DownloadStart.started;
   }
@@ -320,8 +334,24 @@ class HttpDownloadService implements DownloadService {
     final DownloadItem? item = _find(id);
     if (item == null) return;
     _cancelToken(id);
-    await _store.put(item.copyWith(status: DownloadStatus.paused, speed: 0));
-    await _notifications.clear(id);
+    final DownloadItem paused = item.copyWith(
+      status: DownloadStatus.paused,
+      speed: 0,
+    );
+    await _store.put(paused);
+    if (!_prefs.notifications) return;
+    final AppLocalizations l10n = _localize();
+    unawaited(
+      _notifications.paused(
+        downloadId: paused.id,
+        title: paused.anime.title,
+        body: l10n.downloadPausedNotification,
+        percent: (paused.progress * 100).clamp(0, 100).round(),
+        coverUrl: paused.anime.coverUrl,
+        resumeLabel: l10n.downloadResume,
+        cancelLabel: l10n.downloadCancel,
+      ),
+    );
   }
 
   @override
@@ -477,7 +507,9 @@ class HttpDownloadService implements DownloadService {
           return;
         }
         final int active = items
-            .where((DownloadItem item) => item.status == DownloadStatus.downloading)
+            .where(
+              (DownloadItem item) => item.status == DownloadStatus.downloading,
+            )
             .length;
         if (active >= prefs.concurrentDownloads.clamp(1, 3)) return;
         DownloadItem? next;
@@ -508,10 +540,8 @@ class HttpDownloadService implements DownloadService {
     try {
       _mutate(
         id,
-        (DownloadItem value) => value.copyWith(
-          status: DownloadStatus.preparing,
-          speed: 0,
-        ),
+        (DownloadItem value) =>
+            value.copyWith(status: DownloadStatus.preparing, speed: 0),
       );
       var attempt = 0;
       while (true) {
@@ -557,9 +587,7 @@ class HttpDownloadService implements DownloadService {
               id: 'dl:${item.id}:failed:${DateTime.now().millisecondsSinceEpoch ~/ 60000}',
               kind: AppNotificationKind.downloadFailed,
               title: item.anime.title,
-              body: _localize().notificationsDownloadFailed(
-                item.episodeNumber,
-              ),
+              body: _localize().notificationsDownloadFailed(item.episodeNumber),
               coverUrl: item.anime.coverUrl,
               route: '/downloads',
               createdAt: DateTime.now(),
@@ -1045,9 +1073,7 @@ class HttpDownloadService implements DownloadService {
           keyPath: key >= 0 && key < keyFiles.length
               ? '${folder.path}/${keyFiles[key]}'
               : null,
-          iv: key >= 0 && key < media.keys.length
-              ? media.keys[key].iv
-              : null,
+          iv: key >= 0 && key < media.keys.length ? media.keys[key].iv : null,
         ),
       );
     }
@@ -1205,15 +1231,55 @@ class HttpDownloadService implements DownloadService {
       _notifications.progress(
         downloadId: item.id,
         title: item.anime.title,
-        body: <String>[
-          l10n.episodeBadge(item.episodeNumber),
-          '$percent%',
-          ?eta,
-        ].join(' • '),
+        body: <String>[_episodeLabel(item), '$percent%', ?eta].join(' • '),
         percent: percent,
         coverUrl: item.anime.coverUrl,
+        pauseLabel: l10n.downloadPause,
+        cancelLabel: l10n.downloadCancel,
       ),
     );
+    _summarize(l10n);
+  }
+
+  /// For two or more running downloads, one grouped line under the rest.
+  void _summarize(AppLocalizations l10n) {
+    final List<DownloadItem> active = <DownloadItem>[
+      for (final DownloadItem item in items)
+        if (item.status.isActive) item,
+    ];
+    if (active.length < 2) {
+      unawaited(
+        NotificationService.instance.cancelDownload(
+          AppNotificationTokens.summaryId,
+        ),
+      );
+      return;
+    }
+    final int average = active.isEmpty
+        ? 0
+        : (active.fold<double>(
+                    0,
+                    (double sum, DownloadItem item) => sum + item.progress,
+                  ) /
+                  active.length *
+                  100)
+              .round();
+    unawaited(
+      _notifications.summary(
+        title: l10n.downloadsRunningTitle(active.length),
+        lines: <String>[
+          for (final DownloadItem item in active.take(5))
+            '${item.anime.title} • ${(item.progress * 100).clamp(0, 100).round()}%',
+        ],
+        percent: average,
+      ),
+    );
+  }
+
+  /// «الحلقة 7» for a series, a popcorn for a film.
+  String _episodeLabel(DownloadItem item) {
+    if (item.anime.type == AnimeType.movie) return '🍿';
+    return _localize().episodeBadge(item.episodeNumber);
   }
 
   Future<void> _complete(
@@ -1257,9 +1323,10 @@ class HttpDownloadService implements DownloadService {
       unawaited(
         _notifications.completed(
           title: item.anime.title,
-          body: l10n.downloadCompleteBody(item.episodeNumber),
+          body: l10n.downloadCompletedNotification(item.episodeNumber),
           coverUrl: item.anime.coverUrl,
-          route: '/downloads',
+          // Tapping it opens the episode itself, from the local file.
+          route: '/watch/${item.episodeRef.opaque}?offline=1',
         ),
       );
     }
@@ -1281,10 +1348,7 @@ class HttpDownloadService implements DownloadService {
   /// Copies the finished file into `Movies/Anilord/<title>/` and returns its
   /// address. The app copy is removed afterwards so exactly one playable file
   /// exists, and the player opens that same file for offline viewing.
-  Future<LibraryFile?> _publishToLibrary(
-    DownloadItem item,
-    String path,
-  ) async {
+  Future<LibraryFile?> _publishToLibrary(DownloadItem item, String path) async {
     try {
       if (!await _mediaLibrary.requestAccess()) {
         _record(
@@ -1339,9 +1403,23 @@ class HttpDownloadService implements DownloadService {
   }
 
   void _notifyFailed(String body, {DownloadItem? item}) {
+    final AppLocalizations l10n = _localize();
+    if (item != null && _prefs.notifications) {
+      unawaited(
+        _notifications.failed(
+          downloadId: item.id,
+          title: item.anime.title,
+          body: body,
+          coverUrl: item.anime.coverUrl,
+          retryLabel: l10n.downloadRetry,
+          cancelLabel: l10n.downloadCancel,
+        ),
+      );
+      return;
+    }
     unawaited(
       _notifications.completed(
-        title: item?.anime.title ?? _localize().downloadsTitle,
+        title: item?.anime.title ?? l10n.downloadsTitle,
         body: body,
         coverUrl: item?.anime.coverUrl ?? '',
         route: '/downloads',

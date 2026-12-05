@@ -7,37 +7,28 @@ import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_sheets.dart';
 
-String _kindLabel(AppLocalizations l10n, ContentKind kind) =>
-    switch (kind) {
-      ContentKind.anime => l10n.contentAnime,
-      ContentKind.dubbed => l10n.contentDubbed,
-      ContentKind.cartoons => l10n.contentCartoons,
-    };
+String _kindLabel(AppLocalizations l10n, ContentKind kind) => switch (kind) {
+  ContentKind.anime => l10n.contentAnime,
+  ContentKind.dubbed => l10n.contentDubbed,
+  ContentKind.cartoons => l10n.contentCartoons,
+};
 
 Future<void> _selectContent(
   BuildContext context,
   WidgetRef ref,
   AppLocalizations l10n,
 ) async {
-  final ThemeData theme = Theme.of(context);
   Set<ContentKind> draft = <ContentKind>{
     ...ref.read(contentPreferencesProvider).kinds,
   };
-  await showModalBottomSheet<void>(
-    useRootNavigator: true,
-    context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    backgroundColor: theme.colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadii.extraLarge),
-      ),
-    ),
+  final ThemeData theme = Theme.of(context);
+  await AppSheets.raw<void>(
+    context,
     builder: (BuildContext context) => StatefulBuilder(
       builder: (BuildContext context, StateSetter setSheet) {
         final bool all = draft.length == ContentKind.values.length;
@@ -63,10 +54,7 @@ Future<void> _selectContent(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text(
-                l10n.contentTitle,
-                style: theme.textTheme.titleMedium,
-              ),
+              Text(l10n.contentTitle, style: theme.textTheme.titleMedium),
               const SizedBox(height: AppSpacing.sm),
               CheckboxListTile(
                 value: all,
@@ -133,12 +121,12 @@ class AppearanceSection extends ConsumerWidget {
       AppTextScale.normal => l10n.fontSizeDefault,
       AppTextScale.large => l10n.fontSizeLarge,
     };
-    final String layoutLabel =
-        settings.cardLayout == AnimeCardLayout.grid
+    final String layoutLabel = settings.cardLayout == AnimeCardLayout.grid
         ? l10n.cardLayoutGrid
         : l10n.cardLayoutList;
     final ContentPreferences content = ref.watch(contentPreferencesProvider);
-    final String contentLabel = content.kinds.length == ContentKind.values.length
+    final String contentLabel =
+        content.kinds.length == ContentKind.values.length
         ? l10n.contentAll
         : <ContentKind>[
             for (final ContentKind kind in ContentKind.values)
@@ -160,14 +148,8 @@ class AppearanceSection extends ConsumerWidget {
               title: l10n.settingsLanguage,
               selected: locale.languageCode,
               options: <ChoiceOption<String>>[
-                ChoiceOption<String>(
-                  value: 'ar',
-                  label: l10n.languageArabic,
-                ),
-                ChoiceOption<String>(
-                  value: 'en',
-                  label: l10n.languageEnglish,
-                ),
+                ChoiceOption<String>(value: 'ar', label: l10n.languageArabic),
+                ChoiceOption<String>(value: 'en', label: l10n.languageEnglish),
               ],
             );
             if (code == null) return;

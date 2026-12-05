@@ -11,6 +11,7 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
@@ -316,11 +317,7 @@ class _Segments extends StatelessWidget {
 }
 
 class _ActiveList extends ConsumerWidget {
-  const _ActiveList({
-    required this.items,
-    required this.onDelete,
-    super.key,
-  });
+  const _ActiveList({required this.items, required this.onDelete, super.key});
 
   final List<DownloadItem> items;
   final Future<void> Function(DownloadItem) onDelete;
@@ -413,8 +410,7 @@ class _ActiveRow extends ConsumerWidget {
                 padding: EdgeInsets.zero,
                 backgroundColor: scheme.surfaceContainerHighest,
                 progressColor: failed ? scheme.error : scheme.primary,
-                isRTL:
-                    Directionality.of(context) == TextDirection.rtl,
+                isRTL: Directionality.of(context) == TextDirection.rtl,
               ),
               const SizedBox(height: 4),
               Text(
@@ -551,32 +547,15 @@ class _Group extends ConsumerWidget {
 
   Future<void> _deleteGroup(BuildContext context, WidgetRef ref) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final ThemeData theme = Theme.of(context);
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(l10n.downloadDeleteGroupTitle),
-        content: Text(l10n.downloadDeleteGroupBody(items.length, anime.title)),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
-              minimumSize: const Size(0, 38),
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadii.pillShape,
-              ),
-              textStyle: theme.textTheme.labelLarge,
-            ),
-            child: Text(l10n.downloadDelete),
-          ),
-        ],
-      ),
+    final bool? confirmed = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.downloadDeleteGroupTitle,
+      message: l10n.downloadDeleteGroupBody(items.length, anime.title),
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+      primaryLabel: l10n.downloadDelete,
+      primaryValue: true,
+      destructive: true,
     );
     if (confirmed != true) return;
     final DownloadService service = await ref.read(
@@ -613,49 +592,49 @@ class _Group extends ConsumerWidget {
           child: GestureDetector(
             onLongPress: () => _deleteGroup(context, ref),
             child: ExpansionTile(
-            tilePadding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.sm,
-              AppSpacing.xxs,
-              AppSpacing.sm,
-              AppSpacing.xxs,
-            ),
-            childrenPadding: EdgeInsets.zero,
-            shape: const Border(),
-            collapsedShape: const Border(),
-            leading: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadii.small),
-              child: SizedBox(
-                width: 38,
-                height: 54,
-                child: AppNetworkImage(
-                  url: anime.coverUrl,
-                  radius: 0,
-                  cacheWidth: (38 * ratio).round(),
-                  cacheHeight: (54 * ratio).round(),
+              tilePadding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.sm,
+                AppSpacing.xxs,
+                AppSpacing.sm,
+                AppSpacing.xxs,
+              ),
+              childrenPadding: EdgeInsets.zero,
+              shape: const Border(),
+              collapsedShape: const Border(),
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.small),
+                child: SizedBox(
+                  width: 38,
+                  height: 54,
+                  child: AppNetworkImage(
+                    url: anime.coverUrl,
+                    radius: 0,
+                    cacheWidth: (38 * ratio).round(),
+                    cacheHeight: (54 * ratio).round(),
+                  ),
                 ),
               ),
-            ),
-            title: Text(
-              anime.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
+              title: Text(
+                anime.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            subtitle: Text(
-              l10n.downloadsGroupCount(
-                items.length,
-                formatBytes(context, bytes),
+              subtitle: Text(
+                l10n.downloadsGroupCount(
+                  items.length,
+                  formatBytes(context, bytes),
+                ),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            children: <Widget>[
-              for (final DownloadItem item in items)
-                _EpisodeRow(item: item, onDelete: onDelete),
-            ],
+              children: <Widget>[
+                for (final DownloadItem item in items)
+                  _EpisodeRow(item: item, onDelete: onDelete),
+              ],
             ),
           ),
         ),

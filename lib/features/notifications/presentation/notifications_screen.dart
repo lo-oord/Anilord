@@ -6,6 +6,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/notifications/data/notification_center_providers.dart';
 import 'package:anilord/features/notifications/data/notification_store.dart';
@@ -52,22 +53,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   Future<void> _clearAll() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(l10n.notificationsClearAllTitle),
-        content: Text(l10n.notificationsClearAllBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.clearAll),
-          ),
-        ],
-      ),
+    final bool? confirmed = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.notificationsClearAllTitle,
+      message: l10n.notificationsClearAllBody,
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+      primaryLabel: l10n.clearAll,
+      primaryValue: true,
+      destructive: true,
     );
     if (confirmed != true) return;
     await NotificationStore.instance?.clear();
@@ -94,6 +88,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             ),
           PopupMenuButton<void>(
             tooltip: l10n.clearAll,
+            color: theme.colorScheme.surface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 3,
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppRadii.largeShape,
+            ),
             icon: const Icon(PhosphorIconsRegular.dotsThreeVertical),
             itemBuilder: (BuildContext context) => <PopupMenuEntry<void>>[
               PopupMenuItem<void>(
@@ -119,17 +119,17 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             children,
             list,
             l10n.notificationsToday,
-            (AppNotification item) => _isSameDay(item.createdAt, DateTime.now()),
+            (AppNotification item) =>
+                _isSameDay(item.createdAt, DateTime.now()),
           );
           _group(
             children,
             list,
             l10n.notificationsYesterday,
-            (AppNotification item) =>
-                _isSameDay(
-                  item.createdAt,
-                  DateTime.now().subtract(const Duration(days: 1)),
-                ),
+            (AppNotification item) => _isSameDay(
+              item.createdAt,
+              DateTime.now().subtract(const Duration(days: 1)),
+            ),
           );
           _group(
             children,
@@ -301,10 +301,8 @@ class _NotificationRow extends StatelessWidget {
             width: 44,
             height: 64,
             radius: 8,
-            cacheWidth:
-                (44 * MediaQuery.devicePixelRatioOf(context)).round(),
-            cacheHeight:
-                (64 * MediaQuery.devicePixelRatioOf(context)).round(),
+            cacheWidth: (44 * MediaQuery.devicePixelRatioOf(context)).round(),
+            cacheHeight: (64 * MediaQuery.devicePixelRatioOf(context)).round(),
           ),
           if (item.isDownload)
             PositionedDirectional(
@@ -335,7 +333,9 @@ class _NotificationRow extends StatelessWidget {
   Widget _background(ColorScheme scheme, bool alignEnd) {
     return Container(
       color: scheme.surfaceContainerHighest,
-      alignment: alignEnd ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+      alignment: alignEnd
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Icon(
         PhosphorIconsRegular.trash,
@@ -378,9 +378,8 @@ class _Empty extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Text(
             l10n.notificationsEmpty,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),

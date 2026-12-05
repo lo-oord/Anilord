@@ -1,12 +1,15 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 
 /// Keeps all four tab branches mounted, so each keeps its state and scroll
-/// position, and switches between them with Material's fade-through motion:
-/// the outgoing branch fades out quickly while the incoming one fades in,
-/// settling from 92% scale.
+/// position, and switches between them with one short crossfade plus an
+/// 8px slide in the direction of travel — no scale, so nothing jitters.
+///
+/// Every branch is built once and only ever shown or hidden: the first visit
+/// to a tab is not a build of the whole screen during the transition, it was
+/// already mounted, which is why switching never stalls.
 class ShellNavigatorContainer extends StatefulWidget {
   const ShellNavigatorContainer({
     required this.navigationShell,
@@ -27,10 +30,14 @@ class _ShellNavigatorContainerState extends State<ShellNavigatorContainer>
   late final AnimationController _controller;
   late final Animation<double> _outgoingOpacity;
   late final Animation<double> _incomingOpacity;
-  late final Animation<double> _incomingScale;
+  late final Animation<double> _incomingShift;
+  late final Animation<double> _outgoingShift;
 
   late int _currentIndex;
   late int _outgoingIndex;
+
+  /// `1` when moving forward through the tabs, `-1` when moving back.
+  int _direction = 1;
 
   @override
   void initState() {
@@ -38,43 +45,30 @@ class _ShellNavigatorContainerState extends State<ShellNavigatorContainer>
     _currentIndex = widget.navigationShell.currentIndex;
     _outgoingIndex = _currentIndex;
 
-    _controller =
-        AnimationController(
-          vsync: this,
-          duration: AppDurations.normal,
-          value: 1,
-        )..addStatusListener(_handleStatus);
+    _controller = AnimationController(
+      vsync: this,
+      duration: AppDurations.tabSwitch,
+      value: 1,
+    )..addStatusListener(_handleStatus);
 
-    _outgoingOpacity = Tween<double>(begin: 1, end: 0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(
-          0,
-          AppMotion.outgoingEnd,
-          curve: Curves.easeOut,
-        ),
-      ),
+    final CurvedAnimation incoming = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
     );
-    _incomingOpacity = CurveTween(
-      curve: const Interval(
-        AppMotion.incomingStart,
-        1,
-        curve: AppCurves.standard,
-      ),
-    ).animate(_controller);
-    _incomingScale = Tween<double>(
-      begin: AppMotion.incomingScaleFrom,
-      end: 1,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(
-          AppMotion.incomingStart,
-          1,
-          curve: AppCurves.standard,
-        ),
-      ),
+    final CurvedAnimation outgoing = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
     );
+    _incomingOpacity = Tween<double>(begin: 0, end: 1).animate(incoming);
+    _incomingShift = Tween<double>(
+      begin: AppMotion.tabShift,
+      end: 0,
+    ).animate(incoming);
+    _outgoingOpacity = Tween<double>(begin: 1, end: 0).animate(outgoing);
+    _outgoingShift = Tween<double>(
+      begin: 0,
+      end: -AppMotion.tabShift / 2,
+    ).animate(outgoing);
   }
 
   @override
@@ -82,6 +76,7 @@ class _ShellNavigatorContainerState extends State<ShellNavigatorContainer>
     super.didUpdateWidget(oldWidget);
     final int nextIndex = widget.navigationShell.currentIndex;
     if (nextIndex == _currentIndex) return;
+    _direction = nextIndex > _currentIndex ? 1 : -1;
     _outgoingIndex = _currentIndex;
     _currentIndex = nextIndex;
     _controller.forward(from: 0);
@@ -101,31 +96,61 @@ class _ShellNavigatorContainerState extends State<ShellNavigatorContainer>
 
   @override
   Widget build(BuildContext context) {
+    // The horizontal shift follows the reading direction.
+    final int signed = Directionality.of(context) == TextDirection.rtl
+        ? -_direction
+        : _direction;
+    final bool animate =
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+
     return Stack(
       fit: StackFit.expand,
-      children: [
+      children: <Widget>[
         for (int index = 0; index < widget.children.length; index++)
-          _branch(index),
+          _branch(index, signed, animate),
       ],
     );
   }
 
-  Widget _branch(int index) {
+  Widget _branch(int index, int signed, bool animate) {
     final bool isCurrent = index == _currentIndex;
     final bool isOutgoing = index == _outgoingIndex && !isCurrent;
+    final bool visible = isCurrent || isOutgoing;
 
     Widget content = widget.children[index];
-    if (isCurrent) {
-      content = FadeTransition(
-        opacity: _incomingOpacity,
-        child: ScaleTransition(scale: _incomingScale, child: content),
+
+    if (animate && isCurrent && _controller.value < 1) {
+      content = AnimatedBuilder(
+        animation: _controller,
+        child: content,
+        builder: (BuildContext context, Widget? child) {
+          return Opacity(
+            opacity: _incomingOpacity.value,
+            child: Transform.translate(
+              offset: Offset(_incomingShift.value * signed, 0),
+              child: child,
+            ),
+          );
+        },
       );
-    } else if (isOutgoing) {
-      content = FadeTransition(opacity: _outgoingOpacity, child: content);
+    } else if (animate && isOutgoing) {
+      content = AnimatedBuilder(
+        animation: _controller,
+        child: content,
+        builder: (BuildContext context, Widget? child) {
+          return Opacity(
+            opacity: _outgoingOpacity.value,
+            child: Transform.translate(
+              offset: Offset(_outgoingShift.value * signed, 0),
+              child: child,
+            ),
+          );
+        },
+      );
     }
 
     return Offstage(
-      offstage: !isCurrent && !isOutgoing,
+      offstage: !visible,
       child: TickerMode(
         enabled: isCurrent,
         child: IgnorePointer(ignoring: !isCurrent, child: content),

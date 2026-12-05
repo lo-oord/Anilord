@@ -3,6 +3,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 
 /// The orders the library offers.
 enum LibrarySort {
@@ -46,26 +47,24 @@ Future<LibrarySortChoice?> showLibrarySortSheet(
   required LibrarySort sort,
   required bool ascending,
 }) {
-  return showModalBottomSheet<LibrarySortChoice>(
-    useRootNavigator: true,
-    context: context,
-    useSafeArea: true,
-    builder: (BuildContext context) =>
-        _LibrarySortSheet(sort: sort, ascending: ascending),
+  return AppSheets.show<LibrarySortChoice>(
+    context,
+    title: AppLocalizations.of(context).sortByTitle,
+    body: _SortBody(sort: sort, ascending: ascending),
   );
 }
 
-class _LibrarySortSheet extends StatefulWidget {
-  const _LibrarySortSheet({required this.sort, required this.ascending});
+class _SortBody extends StatefulWidget {
+  const _SortBody({required this.sort, required this.ascending});
 
   final LibrarySort sort;
   final bool ascending;
 
   @override
-  State<_LibrarySortSheet> createState() => _LibrarySortSheetState();
+  State<_SortBody> createState() => _SortBodyState();
 }
 
-class _LibrarySortSheetState extends State<_LibrarySortSheet> {
+class _SortBodyState extends State<_SortBody> {
   late LibrarySort _sort = widget.sort;
   late bool _ascending = widget.ascending;
 
@@ -75,97 +74,74 @@ class _LibrarySortSheetState extends State<_LibrarySortSheet> {
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpacing.md,
-          AppSpacing.xs,
-          AppSpacing.md,
-          AppSpacing.md,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Center(
-              child: Container(
-                width: 32,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
-                  borderRadius: AppRadii.pillShape,
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final LibrarySort value in LibrarySort.values)
+            ListTile(
+              onTap: () => setState(() => _sort = value),
+              contentPadding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.xs,
+              ),
+              leading: Icon(value.icon, size: 20),
+              title: Text(
+                value.label(l10n),
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: value == _sort ? scheme.primary : scheme.onSurface,
+                  fontWeight: value == _sort
+                      ? FontWeight.w600
+                      : FontWeight.w400,
                 ),
               ),
+              trailing: value == _sort
+                  ? Icon(
+                      PhosphorIconsFill.checkCircle,
+                      size: 18,
+                      color: scheme.primary,
+                    )
+                  : null,
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpacing.xs,
-                bottom: AppSpacing.sm,
+          const SizedBox(height: AppSpacing.sm),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: <ButtonSegment<bool>>[
+              ButtonSegment<bool>(
+                value: true,
+                icon: const Icon(PhosphorIconsRegular.sortAscending, size: 18),
+                label: Text(l10n.sortAscending),
               ),
-              child: Text(l10n.sortByTitle, style: theme.textTheme.titleMedium),
-            ),
-            for (final LibrarySort value in LibrarySort.values)
-              ListTile(
-                onTap: () => setState(() => _sort = value),
-                contentPadding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: AppSpacing.xs,
-                ),
-                leading: Icon(value.icon, size: 20),
-                title: Text(
-                  value.label(l10n),
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: value == _sort ? scheme.primary : scheme.onSurface,
-                    fontWeight:
-                        value == _sort ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-                trailing: value == _sort
-                    ? Icon(
-                        PhosphorIconsFill.checkCircle,
-                        size: 18,
-                        color: scheme.primary,
-                      )
-                    : null,
+              ButtonSegment<bool>(
+                value: false,
+                icon: const Icon(PhosphorIconsRegular.sortDescending, size: 18),
+                label: Text(l10n.sortDescending),
               ),
-            const SizedBox(height: AppSpacing.sm),
-            SegmentedButton<bool>(
-              showSelectedIcon: false,
-              segments: <ButtonSegment<bool>>[
-                ButtonSegment<bool>(
-                  value: true,
-                  icon: const Icon(PhosphorIconsRegular.sortAscending, size: 18),
-                  label: Text(l10n.sortAscending),
-                ),
-                ButtonSegment<bool>(
-                  value: false,
-                  icon: const Icon(
-                    PhosphorIconsRegular.sortDescending,
-                    size: 18,
-                  ),
-                  label: Text(l10n.sortDescending),
-                ),
-              ],
-              selected: <bool>{_ascending},
-              onSelectionChanged: (Set<bool> value) =>
-                  setState(() => _ascending = value.first),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            FilledButton(
-              onPressed: () => Navigator.of(
-                context,
-              ).pop(LibrarySortChoice(_sort, _ascending)),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 46),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: AppRadii.pillShape,
-                ),
-                textStyle: theme.textTheme.labelLarge,
+            ],
+            selected: <bool>{_ascending},
+            onSelectionChanged: (Set<bool> value) =>
+                setState(() => _ascending = value.first),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(context).pop(LibrarySortChoice(_sort, _ascending)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 46),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillShape,
               ),
-              child: Text(l10n.saveChanges),
+              textStyle: theme.textTheme.labelLarge,
             ),
-          ],
-        ),
+            child: Text(l10n.saveChanges),
+          ),
+        ],
       ),
     );
   }

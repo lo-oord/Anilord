@@ -7,6 +7,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
@@ -22,24 +23,16 @@ Future<void> showDownloadSelectionSheet(
   List<Episode> episodes, {
   int? resumeNumber,
 }) {
-  return showModalBottomSheet<void>(
-    useRootNavigator: true,
-    context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadii.extraLarge),
-      ),
-    ),
-    builder: (BuildContext context) => FractionallySizedBox(
-      heightFactor: 0.92,
-      child: _SelectionSheet(
-        anime: anime,
-        episodes: episodes,
-        resumeNumber: resumeNumber,
-      ),
+  return AppSheets.show<void>(
+    context,
+    title: AppLocalizations.of(context).downloadAll,
+    subtitle: anime.title,
+    showHeader: false,
+    scrollable: false,
+    body: _SelectionSheet(
+      anime: anime,
+      episodes: episodes,
+      resumeNumber: resumeNumber,
     ),
   );
 }
@@ -85,7 +78,8 @@ class _SelectionSheetState extends ConsumerState<_SelectionSheet> {
 
   Set<String> get _taken {
     final List<DownloadItem> items =
-        ref.watch(downloadItemsProvider).asData?.value ?? const <DownloadItem>[];
+        ref.watch(downloadItemsProvider).asData?.value ??
+        const <DownloadItem>[];
     return <String>{
       for (final DownloadItem item in items)
         if (item.status != DownloadStatus.failed &&
@@ -185,11 +179,9 @@ class _SelectionSheetState extends ConsumerState<_SelectionSheet> {
     await service.startMany(anime: widget.anime, episodes: chosen);
     if (!mounted) return;
     final NavigatorState navigator = Navigator.of(context);
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final double bottom = AppToast.bottomMarginFor(context);
     final String message = AppLocalizations.of(context).downloadStarted;
+    AppToast.success(context, message);
     navigator.pop();
-    AppToast.showWith(messenger, message, bottom: bottom);
   }
 
   @override
@@ -245,8 +237,18 @@ class _SelectionSheetState extends ConsumerState<_SelectionSheet> {
             ),
             children: <Widget>[
               _chip(l10n.downloadSelectAll, _selectAll, scheme, theme),
-              _chip(l10n.downloadSelectUnwatched, _selectUnwatched, scheme, theme),
-              _chip(l10n.downloadSelectCurrentRange, _selectCurrent, scheme, theme),
+              _chip(
+                l10n.downloadSelectUnwatched,
+                _selectUnwatched,
+                scheme,
+                theme,
+              ),
+              _chip(
+                l10n.downloadSelectCurrentRange,
+                _selectCurrent,
+                scheme,
+                theme,
+              ),
               _chip(
                 l10n.downloadSelectFromTo,
                 () async {
@@ -280,9 +282,8 @@ class _SelectionSheetState extends ConsumerState<_SelectionSheet> {
                     values: _range!,
                     min: _episodes.first.number.toDouble(),
                     max: _episodes.last.number.toDouble(),
-                    divisions:
-                        (_episodes.last.number - _episodes.first.number)
-                            .clamp(1, 500),
+                    divisions: (_episodes.last.number - _episodes.first.number)
+                        .clamp(1, 500),
                     onChanged: _applyRange,
                   ),
                 ),
@@ -372,7 +373,10 @@ class _SelectionSheetState extends ConsumerState<_SelectionSheet> {
                   onPressed: _selected.isEmpty || _busy
                       ? null
                       : () => _start(prefs.quality),
-                  icon: const Icon(PhosphorIconsRegular.downloadSimple, size: 17),
+                  icon: const Icon(
+                    PhosphorIconsRegular.downloadSimple,
+                    size: 17,
+                  ),
                   label: Text(l10n.downloadSelectedCount(_selected.length)),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 46),

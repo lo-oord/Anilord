@@ -5,6 +5,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/library/data/continue_watching.dart';
@@ -20,7 +21,7 @@ class ContinueWatchingRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final List<ContinueWatchingEntry> entries =
         ref.watch(continueWatchingProvider).asData?.value ??
-            const <ContinueWatchingEntry>[];
+        const <ContinueWatchingEntry>[];
     if (entries.isEmpty) return const SizedBox.shrink();
     final AppLocalizations l10n = AppLocalizations.of(context);
 
@@ -65,48 +66,27 @@ class _Card extends ConsumerWidget {
 
   Future<void> _menu(BuildContext context, WidgetRef ref) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final ThemeData theme = Theme.of(context);
-    final _Action? action = await showModalBottomSheet<_Action>(
-    useRootNavigator: true,
-      context: context,
-      useSafeArea: true,
-      builder: (BuildContext context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.xs,
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                child: Text(
-                  l10n.continueWatchingSection,
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(PhosphorIconsRegular.eyeSlash, size: 20),
-              title: Text(l10n.continueRemove),
-              onTap: () => Navigator.of(context).pop(_Action.remove),
-            ),
-            ListTile(
-              leading: const Icon(PhosphorIconsRegular.checkCircle, size: 20),
-              title: Text(l10n.markWatchedAction),
-              onTap: () => Navigator.of(context).pop(_Action.watched),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-          ],
+    final _Action? action = await AppSheets.show<_Action>(
+      context,
+      title: l10n.continueWatchingSection,
+      subtitle: entry.launch.anime.title,
+      children: <Widget>[
+        ListTile(
+          leading: const Icon(PhosphorIconsRegular.eyeSlash, size: 20),
+          title: Text(l10n.continueRemove),
+          onTap: () => Navigator.of(context).pop(_Action.remove),
         ),
-      ),
+        ListTile(
+          leading: const Icon(PhosphorIconsRegular.checkCircle, size: 20),
+          title: Text(l10n.markWatchedAction),
+          onTap: () => Navigator.of(context).pop(_Action.watched),
+        ),
+      ],
     );
     if (action == null) return;
-    final ContinueWatchingController controller =
-        ref.read(continueWatchingProvider.notifier);
+    final ContinueWatchingController controller = ref.read(
+      continueWatchingProvider.notifier,
+    );
     switch (action) {
       case _Action.remove:
         await controller.hide(entry.animeRef);

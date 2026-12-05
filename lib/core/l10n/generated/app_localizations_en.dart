@@ -1364,4 +1364,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsApply => 'Apply';
+
+  @override
+  String get downloadPausedNotification => 'متوقف مؤقتاً';
+
+  @override
+  String downloadCompletedNotification(int number) {
+    return 'تم تنزيل الحلقة $number ✅';
+  }
+
+  @override
+  String downloadsRunningTitle(int count) {
+    return '$count تنزيلات قيد التشغيل';
+  }
 }

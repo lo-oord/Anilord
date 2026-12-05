@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
 
 /// Shows the two kinds of episode notification and turns a tap into a route.
@@ -44,8 +45,7 @@ class NotificationService {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings(smallIcon),
       ),
-      onDidReceiveNotificationResponse: (NotificationResponse response) =>
-          _handlePayload(response.payload),
+      onDidReceiveNotificationResponse: _handleResponse,
     );
 
     final AndroidFlutterLocalNotificationsPlugin? android = _plugin
@@ -78,12 +78,21 @@ class NotificationService {
   }
 
   /// The ongoing progress of one episode.
+  ///
+  /// The two actions are always there: pause (or resume, once paused) and
+  /// cancel. They carry the download id in the payload and are handled by the
+  /// running downloader, so they never need a screen.
   Future<void> showDownloadProgress({
     required int id,
+    required String downloadId,
     required String title,
     required String body,
     required int progress,
     String coverUrl = '',
+    bool paused = false,
+    String pauseLabel = '',
+    String resumeLabel = '',
+    String cancelLabel = '',
   }) async {
     if (!_ready) return;
     final String? cover = await _coverFile(coverUrl);
@@ -92,7 +101,10 @@ class NotificationService {
         id: id,
         title: title,
         body: body,
-        payload: jsonEncode(<String, String>{'r': '/downloads'}),
+        payload: jsonEncode(<String, String>{
+          'r': '/downloads',
+          'id': downloadId,
+        }),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             largeIcon: cover == null ? null : FilePathAndroidBitmap(cover),
@@ -101,18 +113,150 @@ class NotificationService {
             importance: Importance.low,
             priority: Priority.low,
             onlyAlertOnce: true,
-            ongoing: true,
-            autoCancel: false,
-            showProgress: true,
+            ongoing: !paused,
+            autoCancel: paused,
+            showProgress: !paused,
+            indeterminate: paused,
             maxProgress: 100,
             progress: progress.clamp(0, 100),
             color: const Color(0xFFF50417),
+            actions: _downloadActions(
+              downloadId: downloadId,
+              paused: paused,
+              pauseLabel: pauseLabel,
+              resumeLabel: resumeLabel,
+              cancelLabel: cancelLabel,
+            ),
           ),
         ),
       );
     } on Object {
       // Progress is a convenience; the page stays authoritative.
     }
+  }
+
+  /// A download that failed, with the one action that can help.
+  Future<void> showDownloadFailed({
+    required int id,
+    required String downloadId,
+    required String title,
+    required String body,
+    String coverUrl = '',
+    String retryLabel = '',
+    String cancelLabel = '',
+  }) async {
+    if (!_ready) return;
+    final String? cover = await _coverFile(coverUrl);
+    try {
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        payload: jsonEncode(<String, String>{
+          'r': '/downloads',
+          'id': downloadId,
+        }),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            largeIcon: cover == null ? null : FilePathAndroidBitmap(cover),
+            downloadsChannelId,
+            _downloadsChannelName,
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            onlyAlertOnce: true,
+            autoCancel: true,
+            color: const Color(0xFFF50417),
+            actions: <AndroidNotificationAction>[
+              if (retryLabel.isNotEmpty)
+                AndroidNotificationAction(
+                  'retry:$downloadId',
+                  retryLabel,
+                  showsUserInterface: true,
+                  cancelNotification: false,
+                ),
+              if (cancelLabel.isNotEmpty)
+                AndroidNotificationAction(
+                  'cancel:$downloadId',
+                  cancelLabel,
+                  showsUserInterface: true,
+                  cancelNotification: true,
+                ),
+            ],
+          ),
+        ),
+      );
+    } on Object {
+      // The page still shows the failure.
+    }
+  }
+
+  /// One summary line for everything downloading at once.
+  Future<void> showDownloadSummary({
+    required int id,
+    required String title,
+    required List<String> lines,
+    required int progress,
+  }) async {
+    if (!_ready) return;
+    try {
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: lines.isEmpty ? null : lines.join(' • '),
+        payload: jsonEncode(<String, String>{'r': '/downloads'}),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            downloadsChannelId,
+            _downloadsChannelName,
+            importance: Importance.low,
+            priority: Priority.low,
+            onlyAlertOnce: true,
+            ongoing: true,
+            autoCancel: false,
+            groupKey: downloadsChannelId,
+            showProgress: progress >= 0,
+            maxProgress: 100,
+            progress: progress.clamp(0, 100),
+            styleInformation: InboxStyleInformation(lines, contentTitle: title),
+            color: const Color(0xFFF50417),
+          ),
+        ),
+      );
+    } on Object {
+      // The page stays authoritative.
+    }
+  }
+
+  List<AndroidNotificationAction> _downloadActions({
+    required String downloadId,
+    required bool paused,
+    required String pauseLabel,
+    required String resumeLabel,
+    required String cancelLabel,
+  }) {
+    return <AndroidNotificationAction>[
+      if (paused && resumeLabel.isNotEmpty)
+        AndroidNotificationAction(
+          'resume:$downloadId',
+          resumeLabel,
+          showsUserInterface: true,
+          cancelNotification: false,
+        )
+      else if (!paused && pauseLabel.isNotEmpty)
+        AndroidNotificationAction(
+          'pause:$downloadId',
+          pauseLabel,
+          showsUserInterface: true,
+          cancelNotification: false,
+        ),
+      if (cancelLabel.isNotEmpty)
+        AndroidNotificationAction(
+          'cancel:$downloadId',
+          cancelLabel,
+          showsUserInterface: true,
+          cancelNotification: true,
+        ),
+    ];
   }
 
   /// A finished download, or a download that could not finish.
@@ -173,8 +317,8 @@ class NotificationService {
   /// Reads the notification that launched the app, if any.
   Future<void> consumeLaunch() async {
     try {
-      final NotificationAppLaunchDetails? details =
-          await _plugin.getNotificationAppLaunchDetails();
+      final NotificationAppLaunchDetails? details = await _plugin
+          .getNotificationAppLaunchDetails();
       if (details != null && details.didNotificationLaunchApp) {
         _handlePayload(details.notificationResponse?.payload);
       }
@@ -250,10 +394,7 @@ class NotificationService {
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             groupKey: episodesChannelId,
-            styleInformation: InboxStyleInformation(
-              lines,
-              contentTitle: title,
-            ),
+            styleInformation: InboxStyleInformation(lines, contentTitle: title),
             color: const Color(0xFFF50417),
           ),
         ),
@@ -269,6 +410,32 @@ class NotificationService {
     } on Object {
       // Nothing was shown.
     }
+  }
+
+  /// A tap opens the route it names; an action button is handed to the
+  /// downloader, which owns the task. Actions ask for the interface, so the
+  /// app is running (or comes back) when the handler runs.
+  void _handleResponse(NotificationResponse response) {
+    final String? actionId = response.actionId;
+    if (actionId != null && actionId.contains(':')) {
+      final int split = actionId.indexOf(':');
+      final String verb = actionId.substring(0, split);
+      final String downloadId = actionId.substring(split + 1);
+      final DownloadNotificationAction? action = switch (verb) {
+        'pause' => DownloadNotificationAction.pause,
+        'resume' || 'retry' => DownloadNotificationAction.resume,
+        'cancel' => DownloadNotificationAction.cancel,
+        _ => null,
+      };
+      if (action != null && downloadId.isNotEmpty) {
+        downloadNotificationIntent.value = DownloadNotificationIntent(
+          action: action,
+          downloadId: downloadId,
+        );
+        return;
+      }
+    }
+    _handlePayload(response.payload);
   }
 
   void _handlePayload(String? payload) {

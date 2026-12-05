@@ -120,7 +120,9 @@ class FloatingNavBar extends StatelessWidget {
                   gap: AppSpacing.xs,
                   iconSize: AppNavBar.iconSize,
                   textSize: AppNavBar.labelSize,
-                  duration: AppDurations.normal,
+                  // Matches the page transition, so the pill, the label and
+                  // the content move as one gesture.
+                  duration: AppDurations.tabSwitch,
                   curve: AppCurves.standard,
                   backgroundColor: Colors.transparent,
                   tabBackgroundColor: activeColor.withValues(

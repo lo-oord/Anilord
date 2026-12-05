@@ -20,6 +20,7 @@ import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
@@ -47,8 +48,7 @@ class AnimeDetailsScreen extends ConsumerStatefulWidget {
   final String? opaque;
 
   @override
-  ConsumerState<AnimeDetailsScreen> createState() =>
-      _AnimeDetailsScreenState();
+  ConsumerState<AnimeDetailsScreen> createState() => _AnimeDetailsScreenState();
 }
 
 class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
@@ -107,16 +107,18 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
       );
     }
 
-    final AsyncValue<AnimeDetails> detailsAsync =
-        ref.watch(animeDetailsProvider(animeRef));
-    final AsyncValue<List<Episode>> episodesAsync =
-        ref.watch(animeEpisodesProvider(animeRef));
+    final AsyncValue<AnimeDetails> detailsAsync = ref.watch(
+      animeDetailsProvider(animeRef),
+    );
+    final AsyncValue<List<Episode>> episodesAsync = ref.watch(
+      animeEpisodesProvider(animeRef),
+    );
     final List<LibraryEntry> entries =
         ref.watch(libraryEntriesProvider).asData?.value ??
-            const <LibraryEntry>[];
+        const <LibraryEntry>[];
     final List<WatchProgress> progress =
         ref.watch(watchProgressProvider).asData?.value ??
-            const <WatchProgress>[];
+        const <WatchProgress>[];
 
     final AnimeDetails? details = detailsAsync.asData?.value;
     final List<Episode> episodes =
@@ -160,13 +162,14 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     }
 
     final AnimeSummary summary = details.summary;
-    final List<WatchProgress> progresses = <WatchProgress>[
-      for (final WatchProgress item in progress)
-        if (item.animeRef == animeRef) item,
-    ]..sort(
-        (WatchProgress a, WatchProgress b) =>
-            b.updatedAt.compareTo(a.updatedAt),
-      );
+    final List<WatchProgress> progresses =
+        <WatchProgress>[
+          for (final WatchProgress item in progress)
+            if (item.animeRef == animeRef) item,
+        ]..sort(
+          (WatchProgress a, WatchProgress b) =>
+              b.updatedAt.compareTo(a.updatedAt),
+        );
 
     final _WatchPlan? plan = _plan(episodes, progresses);
     final List<Episode> chronological = <Episode>[...episodes]
@@ -174,8 +177,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final int rangeCount = chronological.isEmpty
         ? 0
         : (chronological.length / _episodesPerRange).ceil();
-    final int activeRange = _rangeIndex ??
-        _defaultRange(chronological, plan?.number, rangeCount);
+    final int activeRange =
+        _rangeIndex ?? _defaultRange(chronological, plan?.number, rangeCount);
     final List<Episode> range = chronological.isEmpty
         ? const <Episode>[]
         : chronological.sublist(
@@ -185,8 +188,9 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               chronological.length,
             ),
           );
-    final List<Episode> visible =
-        _ascending ? range : range.reversed.toList(growable: false);
+    final List<Episode> visible = _ascending
+        ? range
+        : range.reversed.toList(growable: false);
 
     return _shell(
       summary: summary,
@@ -212,16 +216,13 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                   if (details.synopsis != null &&
                       details.synopsis!.trim().isNotEmpty)
                     _synopsis(details.synopsis!, l10n),
-                  if (_infoRows(details).isNotEmpty)
-                    _infoCard(details, l10n),
+                  if (_infoRows(details).isNotEmpty) _infoCard(details, l10n),
                   _episodesHeader(episodes.length, visible, summary, l10n),
                   if (rangeCount > 1)
                     _ranges(chronological, activeRange, rangeCount, l10n),
                   if (episodes.isEmpty && episodesAsync.isLoading)
                     const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                      ),
+                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
                       child: _EpisodeSkeletonList(),
                     )
                   else
@@ -231,7 +232,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                   SizedBox(
                     height:
                         MediaQuery.viewPaddingOf(context).bottom +
-                            AppSpacing.xl,
+                        AppSpacing.xl,
                   ),
                 ],
               ),
@@ -247,9 +248,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(
-        ref
-            .read(libraryRepositoryProvider)
-            .refreshSnapshot(details.summary),
+        ref.read(libraryRepositoryProvider).refreshSnapshot(details.summary),
       );
     });
   }
@@ -274,10 +273,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     return index ~/ _episodesPerRange;
   }
 
-  _WatchPlan? _plan(
-    List<Episode> episodes,
-    List<WatchProgress> progresses,
-  ) {
+  _WatchPlan? _plan(List<Episode> episodes, List<WatchProgress> progresses) {
     if (episodes.isEmpty) return null;
     final List<Episode> chronological = <Episode>[...episodes]
       ..sort((Episode a, Episode b) => a.number.compareTo(b.number));
@@ -350,10 +346,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: <Color>[
-                        Color(0x6B000000),
-                        Colors.transparent,
-                      ],
+                      colors: <Color>[Color(0x6B000000), Colors.transparent],
                       stops: <double>[0, 0.32],
                     ),
                   ),
@@ -414,27 +407,27 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           valueListenable: _collapsed,
           builder: (BuildContext context, bool collapsed, Widget? child) =>
               AnimatedContainer(
-            duration: AppDurations.fast,
-            curve: AppCurves.standard,
-            color: collapsed ? scheme.surface : Colors.transparent,
-          ),
+                duration: AppDurations.fast,
+                curve: AppCurves.standard,
+                color: collapsed ? scheme.surface : Colors.transparent,
+              ),
         ),
         title: ValueListenableBuilder<bool>(
           valueListenable: _collapsed,
           builder: (BuildContext context, bool collapsed, Widget? child) =>
               AnimatedOpacity(
-            opacity: collapsed ? 1 : 0,
-            duration: AppDurations.fast,
-            curve: AppCurves.standard,
-            child: Text(
-              summary.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+                opacity: collapsed ? 1 : 0,
+                duration: AppDurations.fast,
+                curve: AppCurves.standard,
+                child: Text(
+                  summary.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
-          ),
         ),
       ),
       body: CustomScrollView(
@@ -454,8 +447,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final double ratio = MediaQuery.devicePixelRatioOf(context);
 
     final List<String> meta = <String>[
-      if (summary.rating != null)
-        '⭐ ${summary.rating!.toStringAsFixed(1)}',
+      if (summary.rating != null) '⭐ ${summary.rating!.toStringAsFixed(1)}',
       if (summary.year != null) '${summary.year}',
       if (summary.type != AnimeType.unknown) _typeLabel(l10n, summary.type),
       if (details?.totalEpisodes != null)
@@ -549,8 +541,9 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final double? fraction =
-        plan == null ? null : _fractionOf(progresses, plan.ref);
+    final double? fraction = plan == null
+        ? null
+        : _fractionOf(progresses, plan.ref);
     final bool continued = plan?.started ?? false;
     final String label = continued && plan != null
         ? l10n.continueWatching(plan.number)
@@ -560,14 +553,12 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
       onPressed: plan == null
           ? null
           : () => context.push(
-                '/watch/${plan.ref.opaque}',
-                extra: PlayerLaunch(anime: summary, episodeRef: plan.ref),
-              ),
+              '/watch/${plan.ref.opaque}',
+              extra: PlayerLaunch(anime: summary, episodeRef: plan.ref),
+            ),
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 52),
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.pillShape,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
         textStyle: theme.textTheme.labelLarge,
       ),
       child: Column(
@@ -736,9 +727,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 textStyle: theme.textTheme.labelMedium,
               ),
-              child: Text(
-                _expandedSynopsis ? l10n.showLess : l10n.showMore,
-              ),
+              child: Text(_expandedSynopsis ? l10n.showLess : l10n.showMore),
             ),
         ],
       ),
@@ -785,9 +774,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           children: [
             for (int index = 0; index < rows.length; index++) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.xs,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 child: Row(
                   children: [
                     Text(
@@ -899,8 +886,10 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
             const SizedBox(width: AppSpacing.xs),
         itemBuilder: (BuildContext context, int index) {
           final int start = index * _episodesPerRange;
-          final int end = ((index + 1) * _episodesPerRange)
-              .clamp(0, chronological.length);
+          final int end = ((index + 1) * _episodesPerRange).clamp(
+            0,
+            chronological.length,
+          );
           final bool selected = index == activeRange;
 
           return ChoiceChip(
@@ -921,9 +910,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
             ),
             visualDensity: VisualDensity.compact,
             labelStyle: theme.textTheme.labelSmall?.copyWith(
-              color: selected
-                  ? scheme.onPrimary
-                  : scheme.onSurfaceVariant,
+              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
           );
@@ -1081,9 +1068,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
       ),
       decoration: BoxDecoration(
         color: scheme.primary.withValues(alpha: 0.06),
-        border: Border.all(
-          color: scheme.primary.withValues(alpha: 0.6),
-        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.6)),
         borderRadius: AppRadii.largeShape,
       ),
       child: tile,
@@ -1094,19 +1079,13 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final WatchProgress? progress =
-        ref.read(watchProgressRepositoryProvider).progress(episode.ref);
+    final WatchProgress? progress = ref
+        .read(watchProgressRepositoryProvider)
+        .progress(episode.ref);
     final bool watched = progress?.isWatched ?? false;
 
-    final bool? mark = await showModalBottomSheet<bool>(
-    useRootNavigator: true,
-      context: context,
-      backgroundColor: scheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadii.extraLarge),
-        ),
-      ),
+    final bool? mark = await AppSheets.raw<bool>(
+      context,
       builder: (BuildContext context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1172,10 +1151,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               final AnimeSummary item = details.related[index];
               return _RelatedCard(
                 anime: item,
-                onTap: () => context.push(
-                  '/anime/${item.ref.opaque}',
-                  extra: item,
-                ),
+                onTap: () =>
+                    context.push('/anime/${item.ref.opaque}', extra: item),
               );
             },
           ),
@@ -1215,9 +1192,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               const Skeletonizer(
                 ignorePointers: true,
                 child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
                   child: _DetailLines(),
                 ),
               ),
@@ -1226,8 +1201,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 child: _EpisodeSkeletonList(),
               ),
               SizedBox(
-                height: MediaQuery.viewPaddingOf(context).bottom +
-                    AppSpacing.xl,
+                height:
+                    MediaQuery.viewPaddingOf(context).bottom + AppSpacing.xl,
               ),
             ],
           ),

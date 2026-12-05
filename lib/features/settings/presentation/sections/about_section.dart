@@ -9,6 +9,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/settings/data/app_update_service.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 
@@ -26,8 +27,7 @@ class AboutSection extends ConsumerStatefulWidget {
 class _AboutSectionState extends ConsumerState<AboutSection> {
   bool _checking = false;
 
-  String get _version =>
-      ref.read(appInfoProvider).asData?.value.version ?? '';
+  String get _version => ref.read(appInfoProvider).asData?.value.version ?? '';
 
   void _message(String text) {
     AppToast.show(context, text);
@@ -37,8 +37,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
     if (_checking) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
     setState(() => _checking = true);
-    final AppRelease? release =
-        await AppUpdateService.instance.latestRelease();
+    final AppRelease? release = await AppUpdateService.instance.latestRelease();
     if (!mounted) return;
     setState(() => _checking = false);
 
@@ -70,18 +69,8 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
     AppRelease release, {
     required bool downloadable,
   }) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return showModalBottomSheet<void>(
-    useRootNavigator: true,
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      backgroundColor: scheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadii.extraLarge),
-        ),
-      ),
+    return AppSheets.raw<void>(
+      context,
       builder: (BuildContext context) => _ReleaseSheet(
         release: release,
         downloadable: downloadable,

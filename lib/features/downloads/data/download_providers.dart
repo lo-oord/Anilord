@@ -60,11 +60,13 @@ final downloadStoreFutureProvider = FutureProvider<DownloadStore>((ref) async {
 });
 
 final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
-  final DownloadStore store = await ref.watch(downloadStoreFutureProvider.future);
+  final DownloadStore store = await ref.watch(
+    downloadStoreFutureProvider.future,
+  );
   final DownloadService service = HttpDownloadService(
     store: store,
     repository: ref.watch(animeRepositoryProvider),
-    readPreferences: () => ref.read(downloadPreferencesProvider),
+    preferences: () => ref.read(downloadPreferencesProvider),
     localize: () => lookupAppLocalizations(ref.read(localeControllerProvider)),
   );
   await service.begin();
@@ -90,9 +92,7 @@ final downloadItemsProvider = StreamProvider<List<DownloadItem>>((ref) async* {
 final activeDownloadCountProvider = Provider<int>((ref) {
   final List<DownloadItem> items =
       ref.watch(downloadItemsProvider).asData?.value ?? const <DownloadItem>[];
-  return items
-      .where((DownloadItem item) => item.status.isActive)
-      .length;
+  return items.where((DownloadItem item) => item.status.isActive).length;
 });
 
 /// The bytes the downloads occupy, refreshed whenever the list changes.
@@ -122,5 +122,3 @@ final downloadedEpisodeProvider =
       );
       return service.completedFor(episode);
     });
-
-

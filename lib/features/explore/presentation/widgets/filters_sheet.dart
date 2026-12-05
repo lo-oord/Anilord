@@ -6,6 +6,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 
 /// Opens the filters sheet and returns the chosen filters, or null when the
 /// sheet is dismissed.
@@ -13,18 +14,12 @@ Future<AnimeFilters?> showFiltersSheet(
   BuildContext context, {
   required AnimeFilters filters,
 }) {
-  return showModalBottomSheet<AnimeFilters>(
-    useRootNavigator: true,
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadii.extraLarge),
-      ),
-    ),
-    builder: (BuildContext context) => _FiltersSheet(initial: filters),
+  return AppSheets.show<AnimeFilters>(
+    context,
+    title: AppLocalizations.of(context).openFilters,
+    showHeader: false,
+    scrollable: false,
+    body: _FiltersSheet(initial: filters),
   );
 }
 
@@ -49,8 +44,7 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
 
   int get _yearMax => DateTime.now().year;
 
-  late double _yearFrom =
-      (widget.initial.yearFrom ?? _yearMin).toDouble();
+  late double _yearFrom = (widget.initial.yearFrom ?? _yearMin).toDouble();
   late double _yearTo = (widget.initial.yearTo ?? _yearMax).toDouble();
 
   void _reset() {
@@ -222,9 +216,8 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
                       _chip(
                         label: l10n.sortAlphabetical,
                         selected: _sort == AnimeSort.alphabetical,
-                        onTap: () => setState(
-                          () => _sort = AnimeSort.alphabetical,
-                        ),
+                        onTap: () =>
+                            setState(() => _sort = AnimeSort.alphabetical),
                       ),
                     ],
                   ),
@@ -288,9 +281,8 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
         children: [
           Text(
             title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: AppSpacing.sm),
           child,
@@ -317,9 +309,7 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
       side: BorderSide(
         color: selected ? Colors.transparent : scheme.outlineVariant,
       ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: AppRadii.pillShape,
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
       labelStyle: theme.textTheme.labelMedium?.copyWith(
         color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
         fontWeight: selected ? FontWeight.w600 : FontWeight.w500,

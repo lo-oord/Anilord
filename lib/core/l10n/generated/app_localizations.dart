@@ -2509,6 +2509,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تطبيق'**
   String get settingsApply;
+
+  /// No description provided for @downloadPausedNotification.
+  ///
+  /// In ar, this message translates to:
+  /// **'متوقف مؤقتاً'**
+  String get downloadPausedNotification;
+
+  /// No description provided for @downloadCompletedNotification.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تنزيل الحلقة {number} ✅'**
+  String downloadCompletedNotification(int number);
+
+  /// No description provided for @downloadsRunningTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} تنزيلات قيد التشغيل'**
+  String downloadsRunningTitle(int count);
 }
 
 class _AppLocalizationsDelegate

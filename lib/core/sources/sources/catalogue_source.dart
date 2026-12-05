@@ -12,6 +12,8 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:anilord/core/sources/support/episode_number.dart';
+import 'package:anilord/core/sources/support/search_match.dart';
 import 'package:anilord/core/sources/support/json_x.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
 
@@ -45,10 +47,8 @@ class CatalogueSource implements AnimeSource {
   String get id => _id;
 
   @override
-  FilterCapabilities get filterCapabilities => const FilterCapabilities(
-        genres: true,
-        sort: true,
-      );
+  FilterCapabilities get filterCapabilities =>
+      const FilterCapabilities(genres: true, sort: true);
 
   @override
   Future<PagedResult<LatestEpisode>> getLatestEpisodes(int page) async {
@@ -117,6 +117,7 @@ class CatalogueSource implements AnimeSource {
         'query': query,
         'page': page,
         'hitsPerPage': _pageSize,
+        'typoTolerance': true,
         'attributesToRetrieve': seriesAttributes,
         if (filters.genres.isNotEmpty)
           'facetFilters': <String>[
@@ -125,6 +126,28 @@ class CatalogueSource implements AnimeSource {
       },
     );
     var hits = body.list('hits');
+    if (hits.isEmpty && query.trim().isNotEmpty) {
+      // The index keeps Arabic as published; the folded form catches a query
+      // typed with another hamza, ta marbuta or Arabic-Indic digits.
+      final String folded = searchNormalize(query);
+      if (folded.isNotEmpty && folded != query) {
+        body = await _index.query(
+          index: index,
+          params: <String, Object?>{
+            'query': folded,
+            'page': page,
+            'hitsPerPage': _pageSize,
+            'typoTolerance': true,
+            'attributesToRetrieve': seriesAttributes,
+            if (filters.genres.isNotEmpty)
+              'facetFilters': <String>[
+                for (final genre in filters.genres) 'tags:$genre',
+              ],
+          },
+        );
+        hits = body.list('hits');
+      }
+    }
     if (hits.isEmpty && filters.sort == AnimeSort.topRated) {
       // The popularity replica is empty on some deployments; search the main
       // index instead so the highest-rated order never looks broken.
@@ -164,10 +187,7 @@ class CatalogueSource implements AnimeSource {
         'page': 0,
         'hitsPerPage': 1,
         'attributesToRetrieve': seriesAttributes,
-        'facetFilters': <String>[
-          'objectID:${ref.key}',
-          'anime_id:${ref.key}',
-        ],
+        'facetFilters': <String>['objectID:${ref.key}', 'anime_id:${ref.key}'],
       },
     );
     var source = body.list('hits').firstOrNull;
@@ -217,17 +237,18 @@ class CatalogueSource implements AnimeSource {
       'animeKey': ref.key,
       'animePath': path,
     });
-    final episodes = <Episode>[
-      for (final document in parsed)
-        Episode.fromJson(document.cast<String, dynamic>()),
-    ]..sort((a, b) {
-        final byNumber = a.number.compareTo(b.number);
-        if (byNumber != 0) return byNumber;
-        final left = a.releasedAt;
-        final right = b.releasedAt;
-        if (left == null || right == null) return 0;
-        return left.compareTo(right);
-      });
+    final episodes =
+        <Episode>[
+          for (final document in parsed)
+            Episode.fromJson(document.cast<String, dynamic>()),
+        ]..sort((a, b) {
+          final byNumber = a.number.compareTo(b.number);
+          if (byNumber != 0) return byNumber;
+          final left = a.releasedAt;
+          final right = b.releasedAt;
+          if (left == null || right == null) return 0;
+          return left.compareTo(right);
+        });
     return episodes;
   }
 
@@ -271,8 +292,9 @@ class CatalogueSource implements AnimeSource {
         directLink: document.str('direct_link'),
       );
       if (!entry.visible) continue;
-      final String target =
-          entry.link.isEmpty ? (entry.directLink ?? '') : entry.link;
+      final String target = entry.link.isEmpty
+          ? (entry.directLink ?? '')
+          : entry.link;
       if (target.isEmpty) continue;
       entries.add(entry);
     }
@@ -296,9 +318,11 @@ class CatalogueSource implements AnimeSource {
   AnimeSummary _mapSummary(Map<String, dynamic> hit) {
     final details = hit.obj('details');
     final poster = hit.obj('poster');
-    final itemId = hit.str('anime_id') ?? hit.str('objectID') ?? hit.str('name');
+    final itemId =
+        hit.str('anime_id') ?? hit.str('objectID') ?? hit.str('name');
     if (itemId == null) throw const NotFoundFailure();
-    final cover = hit.str('cover_uri') ??
+    final cover =
+        hit.str('cover_uri') ??
         hit.str('poster_uri') ??
         poster.str('large') ??
         poster.str('medium') ??
@@ -312,7 +336,8 @@ class CatalogueSource implements AnimeSource {
         key: itemId,
         path: _canonicalPath(hit.str('doc_ref'), itemId),
       ),
-      title: hit.str('name') ??
+      title:
+          hit.str('name') ??
           hit.str('english_title') ??
           details.str('english_title') ??
           itemId,
@@ -322,9 +347,7 @@ class CatalogueSource implements AnimeSource {
       bannerUrl: cover.isEmpty ? null : cover,
       genres: hit.list('tags').asStringList(),
       rating: _saneRating(hit.dbl('rating')),
-      status: AnimeStatus.fromRaw(
-        details.str('state') ?? hit.str('status'),
-      ),
+      status: AnimeStatus.fromRaw(details.str('state') ?? hit.str('status')),
       type: AnimeType.fromRaw(details.str('type') ?? hit.str('type')),
       year: details.integer('year') ?? hit.integer('year'),
     );
@@ -336,8 +359,7 @@ class CatalogueSource implements AnimeSource {
     final synopsis = cleanHtml(
       hit.str('story') ?? details.str('description') ?? summary.title,
     );
-    final episodes =
-        details.integer('episodes') ?? hit.integer('episodes');
+    final episodes = details.integer('episodes') ?? hit.integer('episodes');
     final minutes = details.integer('duration') ?? hit.integer('duration');
     final studio = details.list('studio').asStringList();
 
@@ -346,8 +368,7 @@ class CatalogueSource implements AnimeSource {
       synopsis: synopsis,
       studio: studio.isEmpty ? null : studio.first,
       season: details.str('season'),
-      episodeDuration:
-          minutes == null ? null : Duration(minutes: minutes),
+      episodeDuration: minutes == null ? null : Duration(minutes: minutes),
       totalEpisodes: episodes,
     );
   }
@@ -368,8 +389,7 @@ class CatalogueSource implements AnimeSource {
       return null;
     }
 
-    final animeId =
-        pick('anime_id') ?? pick('objectID') ?? pick('name') ?? '';
+    final animeId = pick('anime_id') ?? pick('objectID') ?? pick('name') ?? '';
     if (animeId.isEmpty) throw const NotFoundFailure();
     final title = pick('name') ?? pick('title') ?? animeId;
     final episodeId = pick('episode_id') ?? '';
@@ -377,7 +397,8 @@ class CatalogueSource implements AnimeSource {
     final episodeNumber =
         _firstNumber(episodeId) ?? _firstNumber(episodeName) ?? 0;
     final path = _canonicalPath(pick('doc_ref'), animeId);
-    final cover = pick('poster_uri') ??
+    final cover =
+        pick('poster_uri') ??
         pick('poster_url_aniList') ??
         pick('thumb_uri') ??
         '';
@@ -418,33 +439,34 @@ class CatalogueSource implements AnimeSource {
         return DateTime.fromMillisecondsSinceEpoch(seconds.toInt() * 1000);
       }
       if (seconds is Map) {
-        final inner =
-            int.tryParse(seconds.cast<String, dynamic>().str('value') ?? '');
+        final inner = int.tryParse(
+          seconds.cast<String, dynamic>().str('value') ?? '',
+        );
         if (inner != null) {
           return DateTime.fromMillisecondsSinceEpoch(inner * 1000);
         }
       }
-      final timestamp =
-          value.cast<String, dynamic>().str('timestampValue');
+      final timestamp = value.cast<String, dynamic>().str('timestampValue');
       if (timestamp != null) return DateTime.tryParse(timestamp);
     }
     return null;
   }
 
-  Future<List<VideoStream>> _resolve(
-    _Flavor flavor,
-    _ServerEntry entry,
-  ) async {
+  Future<List<VideoStream>> _resolve(_Flavor flavor, _ServerEntry entry) async {
     final quality = entry.quality;
     switch (flavor) {
       case _Flavor.pixelDrain:
-        final stream =
-            await _extraction.pixelDrain(entry.link, quality: quality);
+        final stream = await _extraction.pixelDrain(
+          entry.link,
+          quality: quality,
+        );
         if (stream == null) return const [];
         return <VideoStream>[stream];
       case _Flavor.mediaFire:
-        final stream =
-            await _extraction.mediaFire(entry.link, quality: quality);
+        final stream = await _extraction.mediaFire(
+          entry.link,
+          quality: quality,
+        );
         if (stream == null) return const [];
         return <VideoStream>[stream];
       case _Flavor.direct:
@@ -522,14 +544,25 @@ List<Map<String, Object?>> _parseEpisodeDocuments(Map<String, Object?> args) {
   final episodes = <Map<String, Object?>>[];
   for (var i = 0; i < documents.length; i++) {
     final document = documents[i].cast<String, dynamic>();
-    final id = document.str('doc_id') ??
+    final id =
+        document.str('doc_id') ??
         document.str('id') ??
         document.str('episode_id') ??
         document.str('objectID');
     if (id == null) continue;
-    final number = document.integer('episode_number') ??
-        document.integer('number') ??
-        i + 1;
+    // The number the source declares, then the one its own title carries,
+    // then its key, and the list position only as the last resort.
+    final String? rawTitle =
+        document.str('title') ??
+        document.str('name') ??
+        document.str('episode_name');
+    final number = resolveEpisodeNumber(
+      declared:
+          document.integer('episode_number') ?? document.integer('number'),
+      title: rawTitle,
+      key: id,
+      fallbackIndex: i + 1,
+    );
     final episode = Episode(
       ref: EpisodeRef(
         sourceId: sourceId,
@@ -538,8 +571,9 @@ List<Map<String, Object?>> _parseEpisodeDocuments(Map<String, Object?> args) {
         key: id,
       ),
       number: number,
-      title: document.str('title') ?? document.str('name'),
-      thumbnailUrl: document.str('image_url') ??
+      title: rawTitle,
+      thumbnailUrl:
+          document.str('image_url') ??
           document.str('image') ??
           document.str('thumbnail') ??
           document.str('cover_uri'),

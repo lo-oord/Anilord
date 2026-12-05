@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
@@ -9,12 +12,15 @@ import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
 import 'package:anilord/core/theme/app_theme.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/updates/app_update.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_scroll_behavior.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
+import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
+import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/notifications/data/library_alert_index.dart';
@@ -36,10 +42,14 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   void initState() {
     super.initState();
     notificationIntent.addListener(_openNotification);
+    downloadNotificationIntent.addListener(_applyDownloadIntent);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _openNotification();
       // Warms the downloader so interrupted episodes resume on start-up.
       ref.read(downloadServiceProvider);
+      // An action pressed while the app was closed arrives before this
+      // widget exists, so it is applied once the first frame is up.
+      _applyDownloadIntent();
     });
   }
 
@@ -47,7 +57,33 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   void dispose() {
     _lifecycle.dispose();
     notificationIntent.removeListener(_openNotification);
+    downloadNotificationIntent.removeListener(_applyDownloadIntent);
     super.dispose();
+  }
+
+  /// A notification button pauses, resumes or cancels the very task the
+  /// interface is showing, whether the app was in the background or closed.
+  void _applyDownloadIntent() {
+    final DownloadNotificationIntent? intent = downloadNotificationIntent.value;
+    if (intent == null) return;
+    downloadNotificationIntent.value = null;
+    unawaited(() async {
+      try {
+        final DownloadService service = await ref.read(
+          downloadServiceProvider.future,
+        );
+        switch (intent.action) {
+          case DownloadNotificationAction.pause:
+            await service.pause(intent.downloadId);
+          case DownloadNotificationAction.resume:
+            await service.resume(intent.downloadId);
+          case DownloadNotificationAction.cancel:
+            await service.cancel(intent.downloadId);
+        }
+      } on Object {
+        // A notification action is a shortcut; the page stays authoritative.
+      }
+    }());
   }
 
   /// A notification tapped while the app is running opens its own screen: the
@@ -79,30 +115,36 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       updateLibraryAlertIndex(ref.read(sharedPreferencesProvider), entries);
     });
 
-    return MaterialApp.router(
-      debugShowCheckedModeBanner: false,
-      onGenerateTitle: (BuildContext context) =>
-          AppLocalizations.of(context).appName,
-      theme: AppTheme.light,
-      darkTheme: amoled ? AppTheme.black : AppTheme.dark,
-      themeMode: themeMode.themeMode,
-      locale: locale,
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: <LocalizationsDelegate<dynamic>>[
-        AppLocalizations.delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ],
-      routerConfig: router,
-      scrollBehavior: const AppScrollBehavior(),
-      builder: (BuildContext context, Widget? child) => SystemUiFrame(
-        child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(settings.textScale.factor),
-          ),
-          child: OrientationGuard(
-            router: router,
-            child: AppUpdateGate(
-              child: child ?? const SizedBox.shrink(),
+    return ToastificationWrapper(
+      config: const ToastificationConfig(
+        alignment: AlignmentDirectional.bottomCenter,
+        animationDuration: AppDurations.toast,
+        maxToastLimit: 3,
+        applyMediaQueryViewInsets: true,
+      ),
+      child: MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        onGenerateTitle: (BuildContext context) =>
+            AppLocalizations.of(context).appName,
+        theme: AppTheme.light,
+        darkTheme: amoled ? AppTheme.black : AppTheme.dark,
+        themeMode: themeMode.themeMode,
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        routerConfig: router,
+        scrollBehavior: const AppScrollBehavior(),
+        builder: (BuildContext context, Widget? child) => SystemUiFrame(
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(settings.textScale.factor),
+            ),
+            child: OrientationGuard(
+              router: router,
+              child: AppUpdateGate(child: child ?? const SizedBox.shrink()),
             ),
           ),
         ),
