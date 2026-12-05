@@ -78,17 +78,30 @@ jobs:
           mv app-release.apk "Anilord-v${{ steps.version.outputs.version }}-universal.apk"
 
       - name: Report signing certificate
+        continue-on-error: true
         run: |
-          set -euo pipefail
-          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER="$(find "$SDK" -name apksigner -type f 2>/dev/null | sort -V | tail -1)"
+          echo "apksigner: ${APKSIGNER:-not found}"
           if [ -f android/key.properties ]; then
-            echo "Signing: repository keystore (stable)."
+            SIGNING="repository keystore (stable across builds)"
           else
-            echo "Signing: no keystore secret was supplied; the APKs are signed with the runner's debug key and their fingerprints are NOT stable."
+            SIGNING="runner debug key (NOT stable - add KEYSTORE_BASE64 and friends)"
           fi
+          echo "Signing: $SIGNING"
+          {
+            echo "### Signing"
+            echo ""
+            echo "Package: com.anilord.app"
+            echo ""
+            echo "Key: $SIGNING"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
           for apk in build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk; do
             echo "== ${apk}"
-            "$BT/apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-1|SHA-256) digest"
+            if [ -n "$APKSIGNER" ]; then
+              "$APKSIGNER" verify --print-certs "$apk" 2>/dev/null | grep -E "Signer #1 certificate (DN|SHA-1|SHA-256) digest" || echo "no certificate lines"
+            fi
           done
 
       - name: Upload arm64-v8a APK
