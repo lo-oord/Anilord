@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -8,7 +12,18 @@ import 'package:anilord/features/auth/presentation/auth_controller.dart';
 
 /// Collects a short problem description and stores it in Firestore.
 class ProblemReportSheet extends ConsumerStatefulWidget {
-  const ProblemReportSheet({super.key});
+  const ProblemReportSheet({
+    super.key,
+    this.animeTitle,
+    this.episodeNumber,
+    this.sourceId,
+    this.serverIndex,
+  });
+
+  final String? animeTitle;
+  final int? episodeNumber;
+  final String? sourceId;
+  final int? serverIndex;
 
   @override
   ConsumerState<ProblemReportSheet> createState() =>
@@ -18,6 +33,16 @@ class ProblemReportSheet extends ConsumerStatefulWidget {
 class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
   final TextEditingController _controller = TextEditingController();
   bool _busy = false;
+  String _type = 'الحلقة لا تعمل';
+
+  static const List<String> _types = <String>[
+    'الحلقة لا تعمل',
+    'جودة سيئة',
+    'ترجمة خاطئة',
+    'الصوت غير متزامن',
+    'معلومات خاطئة',
+    'أخرى',
+  ];
 
   @override
   void dispose() {
@@ -26,26 +51,64 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     final String text = _controller.text.trim();
-    if (text.isEmpty || _busy) return;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+
+    // Client-side daily limit: 5 reports per day.
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String today = DateTime.now().toIso8601String().substring(0, 10);
+    final String key = 'problem_report_count_$today';
+    final int count = prefs.getInt(key) ?? 0;
+    if (count >= 5) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.reportProblemLimitReached)),
+        );
+      }
+      return;
+    }
+
+    final String? uid =
+        ref.read(authControllerProvider).asData?.value?.id;
+    if (uid == null || uid == 'guest' || uid.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.reportProblemSignInRequired)),
+        );
+      }
+      return;
+    }
+
     setState(() => _busy = true);
     try {
-      final String? uid =
-          ref.read(authControllerProvider).asData?.value?.id;
+      PackageInfo? info;
+      try {
+        info = await PackageInfo.fromPlatform();
+      } catch (_) {}
       await FirebaseFirestore.instance.collection('reports').add(
         <String, Object?>{
           'uid': uid,
-          'type': 'problem',
+          'type': _type,
           'note': text,
+          'animeTitle': widget.animeTitle,
+          'episodeNumber': widget.episodeNumber,
+          'sourceId': widget.sourceId,
+          'serverIndex': widget.serverIndex,
+          'appVersion': info?.version,
+          'deviceModel': Platform.operatingSystem,
+          'androidVersion': Platform.operatingSystemVersion,
           'createdAt': FieldValue.serverTimestamp(),
-          'platform': 'android',
         },
       );
+      await prefs.setInt(key, count + 1);
       if (!mounted) return;
       Navigator.of(context).pop(true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.reportProblemSuccess)),
+      );
     } catch (_) {
       if (!mounted) return;
-      final AppLocalizations l10n = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.authErrorUnknown)),
       );
@@ -92,9 +155,23 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: <Widget>[
+                for (final String t in _types)
+                  ChoiceChip(
+                    label: Text(t),
+                    selected: _type == t,
+                    onSelected: (_) => setState(() => _type = t),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _controller,
               maxLines: 4,
+              maxLength: 500,
               style: theme.textTheme.bodyMedium,
               decoration: InputDecoration(
                 hintText: l10n.reportProblemHint,

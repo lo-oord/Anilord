@@ -1647,4 +1647,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reportProblemAction => 'Report a problem';
+
+  @override
+  String get reportProblemSuccess => 'Thanks, we received your report.';
+
+  @override
+  String get reportProblemLimitReached =>
+      'You reached the daily limit (5 reports).';
+
+  @override
+  String get reportProblemSignInRequired => 'Sign in to report a problem.';
 }

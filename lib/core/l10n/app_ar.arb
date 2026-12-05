@@ -873,5 +873,8 @@
   "reportProblemTitle": "الإبلاغ عن مشكلة",
   "reportProblemHint": "صف ما حدث…",
   "reportProblemSubmit": "إرسال",
-  "reportProblemAction": "الإبلاغ عن مشكلة"
+  "reportProblemAction": "الإبلاغ عن مشكلة",
+  "reportProblemSuccess": "شكراً، وصلنا بلاغك",
+  "reportProblemLimitReached": "لقد وصلت للحد اليومي (5 بلاغات).",
+  "reportProblemSignInRequired": "سجّل الدخول للإبلاغ عن مشكلة."
 }

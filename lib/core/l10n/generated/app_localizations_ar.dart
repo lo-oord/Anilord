@@ -1668,4 +1668,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get reportProblemAction => 'الإبلاغ عن مشكلة';
+
+  @override
+  String get reportProblemSuccess => 'شكراً، وصلنا بلاغك';
+
+  @override
+  String get reportProblemLimitReached => 'لقد وصلت للحد اليومي (5 بلاغات).';
+
+  @override
+  String get reportProblemSignInRequired => 'سجّل الدخول للإبلاغ عن مشكلة.';
 }

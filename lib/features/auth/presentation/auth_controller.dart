@@ -1,4 +1,7 @@
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
+import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
@@ -173,6 +176,26 @@ class AuthController extends AsyncNotifier<AppUser?> {
     try {
       await FirebaseCrashlytics.instance
           .setUserIdentifier(user?.isGuest == true ? 'guest' : (user?.id ?? ''));
+      // Custom keys (never email/name).
+      try {
+        final PackageInfo info = await PackageInfo.fromPlatform();
+        await FirebaseCrashlytics.instance
+            .setCustomKey('app_version', info.version);
+        await FirebaseCrashlytics.instance
+            .setCustomKey('build_number', info.buildNumber);
+      } catch (_) {}
+      if (user != null) {
+        await FirebaseCrashlytics.instance
+            .setCustomKey('sync_enabled', user.syncEnabled);
+        try {
+          final ContentPreferences prefs =
+              ref.read(contentPreferencesProvider);
+          await FirebaseCrashlytics.instance.setCustomKey(
+            'content_kinds',
+            prefs.kinds.map((ContentKind k) => k.name).join(','),
+          );
+        } catch (_) {}
+      }
     } catch (_) {
       // Crashlytics is best-effort.
     }

@@ -2977,6 +2977,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الإبلاغ عن مشكلة'**
   String get reportProblemAction;
+
+  /// No description provided for @reportProblemSuccess.
+  ///
+  /// In ar, this message translates to:
+  /// **'شكراً، وصلنا بلاغك'**
+  String get reportProblemSuccess;
+
+  /// No description provided for @reportProblemLimitReached.
+  ///
+  /// In ar, this message translates to:
+  /// **'لقد وصلت للحد اليومي (5 بلاغات).'**
+  String get reportProblemLimitReached;
+
+  /// No description provided for @reportProblemSignInRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّل الدخول للإبلاغ عن مشكلة.'**
+  String get reportProblemSignInRequired;
 }
 
 class _AppLocalizationsDelegate

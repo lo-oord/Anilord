@@ -38,6 +38,17 @@ class FirebaseAuthRepository implements AuthRepository {
     final DocumentSnapshot<Map<String, dynamic>> snap =
         await _firestore.collection('users').doc(firebaseUser.uid).get();
     final Map<String, dynamic>? data = snap.data();
+    // Avatar lives in a separate, light document (meta/avatar). Fall back to
+    // the legacy avatarUrl field for accounts created before the move.
+    String? avatarUrl = data?['avatarUrl'] as String?;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> avatarSnap =
+          await _firestore.doc('users/${firebaseUser.uid}/meta/avatar').get();
+      final String? metaData = avatarSnap.data()?['data'] as String?;
+      if (metaData != null && metaData.isNotEmpty) {
+        avatarUrl = metaData;
+      }
+    } catch (_) {}
     final List<String> providers = firebaseUser.providerData
         .map((UserInfo info) => info.providerId)
         .map(_mapProvider)
@@ -51,7 +62,7 @@ class FirebaseAuthRepository implements AuthRepository {
           '',
       username: data?['username'] as String?,
       email: firebaseUser.email,
-      avatarUrl: data?['avatarUrl'] as String?,
+      avatarUrl: avatarUrl,
       isGuest: false,
       age: (data?['age'] as num?)?.toInt(),
       countryCode: data?['country'] as String?,
@@ -326,17 +337,29 @@ class FirebaseAuthRepository implements AuthRepository {
           'username': normalizedUsername,
           'profileComplete': true,
           'updatedAt': FieldValue.serverTimestamp(),
+          // Avatar moved to meta/avatar; drop the legacy field.
+          'avatarUrl': FieldValue.delete(),
         };
-        if (clearAvatar) {
-          updates['avatarUrl'] = FieldValue.delete();
-        } else if (avatarUrl != null) {
-          updates['avatarUrl'] = avatarUrl;
-        }
         transaction.update(
           _firestore.collection('users').doc(firebaseUser.uid),
           updates,
         );
+        // Avatar doc handled outside the transaction below.
       });
+      // Write/remove the avatar in its own document.
+      final DocumentReference<Map<String, dynamic>> avatarRef =
+          _firestore.doc('users/${firebaseUser.uid}/meta/avatar');
+      if (clearAvatar) {
+        try {
+          await avatarRef.delete();
+        } catch (_) {}
+      } else if (avatarUrl != null && avatarUrl.isNotEmpty) {
+        await avatarRef.set(<String, Object?>{
+          'data': avatarUrl,
+          'contentType': 'image/jpeg',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
       return await _loadUser(firebaseUser);
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);

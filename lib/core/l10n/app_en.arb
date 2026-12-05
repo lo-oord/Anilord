@@ -793,5 +793,8 @@
   "reportProblemTitle": "Report a problem",
   "reportProblemHint": "Describe what went wrong…",
   "reportProblemSubmit": "Send",
-  "reportProblemAction": "Report a problem"
+  "reportProblemAction": "Report a problem",
+  "reportProblemSuccess": "Thanks, we received your report.",
+  "reportProblemLimitReached": "You reached the daily limit (5 reports).",
+  "reportProblemSignInRequired": "Sign in to report a problem."
 }
