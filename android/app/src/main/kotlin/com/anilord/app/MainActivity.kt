@@ -1,8 +1,11 @@
 package com.anilord.app
 
 import android.Manifest
+import android.app.UiModeManager
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.net.Uri
@@ -21,6 +24,25 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val settingsChannel = "com.anilord.app/settings"
+    private val nightPreferences = "anilord_night"
+
+    /// Applies the saved appearance before the first window is created, so the
+    /// native splash already has the colour the app will use.
+    override fun attachBaseContext(newBase: Context) {
+        val stored = newBase.getSharedPreferences(nightPreferences, Context.MODE_PRIVATE)
+            .getString("mode", "system")
+        val night = when (stored) {
+            "light" -> Configuration.UI_MODE_NIGHT_NO
+            "dark" -> Configuration.UI_MODE_NIGHT_YES
+            else -> Configuration.UI_MODE_NIGHT_UNDEFINED
+        }
+        val configuration = Configuration(newBase.resources.configuration)
+        configuration.uiMode = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (night == Configuration.UI_MODE_NIGHT_UNDEFINED)
+                newBase.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            else night)
+        super.attachBaseContext(newBase.createConfigurationContext(configuration))
+    }
     private val mediaChannel = "com.anilord.app/media"
 
     private var permissionResult: MethodChannel.Result? = null
@@ -41,6 +63,22 @@ class MainActivity : FlutterActivity() {
                             )
                         }
                         startActivity(intent)
+                        result.success(null)
+                    }
+                    "setNightMode" -> {
+                        val mode = call.argument<String>("mode") ?: "system"
+                        getSharedPreferences(nightPreferences, Context.MODE_PRIVATE)
+                            .edit().putString("mode", mode).apply()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val manager = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
+                            manager.setApplicationNightMode(
+                                when (mode) {
+                                    "light" -> UiModeManager.MODE_NIGHT_NO
+                                    "dark" -> UiModeManager.MODE_NIGHT_YES
+                                    else -> UiModeManager.MODE_NIGHT_AUTO
+                                }
+                            )
+                        }
                         result.success(null)
                     }
                     else -> result.notImplemented()

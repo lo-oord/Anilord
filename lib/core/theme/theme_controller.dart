@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/system/night_mode.dart';
 import 'package:anilord/core/utils/preferences.dart';
 
 /// The three appearances Anilord supports. The true black canvas is a separate
@@ -48,6 +49,7 @@ class ThemeController extends Notifier<AppThemeMode> {
     await ref
         .read(sharedPreferencesProvider)
         .setString(StorageKeys.themeMode, mode.name);
+    await syncNativeNightMode(mode.name);
   }
 }
 

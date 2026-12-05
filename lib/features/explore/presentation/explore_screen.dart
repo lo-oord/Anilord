@@ -170,7 +170,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           _suggestionsMore = batch.hasNextPage;
           if (first.isCompleted) {
             _appendBatch(_suggestions, batch.items);
-          } else {
+          } else if (batch.items.isNotEmpty) {
+            // The first catalogue that answers may be empty or failing; the
+            // list waits for actual content instead of showing «لا توجد».
             first.complete(batch.items);
           }
         },
@@ -215,7 +217,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
               _resultsMore = batch.hasNextPage;
               if (first.isCompleted) {
                 _appendBatch(_results, batch.items, key: key);
-              } else {
+              } else if (batch.items.isNotEmpty || !batch.hasNextPage) {
+                // Empty states wait until every catalogue finished or produced
+                // something, so a fast empty source never masks the rest.
                 first.complete(batch.items);
               }
             },
@@ -329,7 +333,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     if (!mounted || controller == null) return;
     if (key != null && key != _resultsKey) return;
     final PagingState<int, AnimeSummary> state = controller.value;
-    if (state.pages.isEmpty) return;
     final Set<String> seen = <String>{
       for (final List<AnimeSummary> page in state.pages)
         for (final AnimeSummary item in page) item.ref.opaque,
@@ -339,6 +342,16 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
         if (seen.add(item.ref.opaque)) item,
     ];
     if (extra.isEmpty) return;
+    // A later catalogue answered before the page controller had stored the
+    // first page: the batch becomes that page instead of being dropped.
+    if (state.pages.isEmpty) {
+      controller.value = PagingState<int, AnimeSummary>(
+        pages: <List<AnimeSummary>>[extra],
+        keys: const <int>[0],
+        hasNextPage: key == null ? _suggestionsMore : _resultsMore,
+      );
+      return;
+    }
     final List<List<AnimeSummary>> pages = state.pages
         .map(List<AnimeSummary>.of)
         .toList();

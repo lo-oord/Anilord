@@ -8,6 +8,7 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
@@ -89,8 +90,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   Widget build(BuildContext context) {
     // Match the native window, which follows the system appearance, so the
     // hand-off is the same colour on every mode.
-    final bool nativeDark =
-        MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    // Follow the chosen appearance; «النظام» follows the device.
+    final AppThemeMode mode = ref.watch(themeControllerProvider);
+    final bool nativeDark = switch (mode) {
+      AppThemeMode.light => false,
+      AppThemeMode.dark => true,
+      AppThemeMode.system =>
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+    };
 
     return Scaffold(
       backgroundColor: nativeDark ? Colors.black : Colors.white,

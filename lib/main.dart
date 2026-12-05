@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anilord/app.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/system/night_mode.dart';
+import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_error_fallback.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
@@ -41,6 +43,10 @@ Future<void> main() async {
   MediaKit.ensureInitialized();
 
   final SharedPreferences preferences = await SharedPreferences.getInstance();
+  // The native splash follows the same appearance on the next launch.
+  await syncNativeNightMode(
+    AppThemeModeX.fromName(preferences.getString(StorageKeys.themeMode)).name,
+  );
   await Hive.initFlutter();
   await _warmBottomLayer();
   await openDownloadStorage();
@@ -80,10 +86,7 @@ Future<void> _warmBottomLayer() async {
     },
   );
   stream.addListener(listener);
-  await ready.future.timeout(
-    const Duration(seconds: 2),
-    onTimeout: () {},
-  );
+  await ready.future.timeout(const Duration(seconds: 2), onTimeout: () {});
 }
 
 /// Prepares the channels in the app language, keeps the periodic check in
@@ -101,9 +104,7 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
       downloadsChannelName: l10n.downloadNotificationChannel,
     );
     await NotificationScheduler.initialize();
-    await NotificationScheduler.sync(
-      NotificationPreferences.load(preferences),
-    );
+    await NotificationScheduler.sync(NotificationPreferences.load(preferences));
     await NotificationRunner.flushIfDue(preferences);
     await NotificationService.instance.consumeLaunch();
   } on Object {

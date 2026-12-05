@@ -85,7 +85,9 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
           _more = batch.hasNextPage;
           if (first.isCompleted) {
             _appendBatch(batch.items);
-          } else {
+          } else if (batch.items.isNotEmpty) {
+            // Wait for the first catalogue with content; the empty snapshots
+            // of a failing source must not decide the first page.
             first.complete(batch.items);
           }
         },
@@ -210,7 +212,6 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   void _appendBatch(List<LatestEpisode> items) {
     if (!mounted) return;
     final PagingState<int, LatestEpisode> state = _controller.value;
-    if (state.pages.isEmpty) return;
     final Set<String> seen = <String>{
       for (final List<LatestEpisode> page in state.pages)
         for (final LatestEpisode item in page) item.episodeRef.opaque,
@@ -220,6 +221,17 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         if (seen.add(item.episodeRef.opaque)) item,
     ];
     if (extra.isEmpty) return;
+    // A batch may land before the controller stored its first page; it is
+    // that page rather than something to be thrown away.
+    if (state.pages.isEmpty) {
+      _controller.value = PagingState<int, LatestEpisode>(
+        pages: <List<LatestEpisode>>[extra],
+        keys: const <int>[0],
+        hasNextPage: _more,
+      );
+      _enrich(extra);
+      return;
+    }
     final List<List<LatestEpisode>> pages = state.pages
         .map(List<LatestEpisode>.of)
         .toList();
