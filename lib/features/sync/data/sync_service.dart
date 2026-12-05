@@ -35,6 +35,8 @@ class SyncService {
 
   StreamSubscription<List<LibraryEntry>>? _localLibrarySub;
   StreamSubscription<List<WatchProgress>>? _localProgressSub;
+  DateTime? _lastProgressPush;
+  static const Duration _progressThrottle = Duration(seconds: 60);
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteLibrarySub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteProgressSub;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
@@ -135,6 +137,13 @@ class SyncService {
   Future<void> _pushProgress(List<WatchProgress> items) async {
     final String? uid = _uid;
     if (uid == null) return;
+    // Throttle progress pushes to at most once per 60s while playing.
+    final DateTime now = DateTime.now();
+    if (_lastProgressPush != null &&
+        now.difference(_lastProgressPush!) < _progressThrottle) {
+      return;
+    }
+    _lastProgressPush = now;
     for (final WatchProgress progress in items) {
       await _enqueueOrRun('progress', progress.episodeRef.opaque, () async {
         await _firestore
@@ -326,6 +335,23 @@ class SyncService {
     if (key == 'app.updateDismissed') return false;
     if (key == 'sync_outbox') return false;
     return true;
+  }
+
+  /// Immediate progress push (pause, episode change, exit, background),
+  /// bypassing the 60s throttle.
+  Future<void> flushProgress() async {
+    _lastProgressPush = null;
+    final String? uid = _uid;
+    if (uid == null || !_enabled) return;
+    try {
+      final List<WatchProgress> items = await _progress.watchAll().first;
+      for (final WatchProgress progress in items) {
+        await _firestore
+            .collection('users/$uid/progress')
+            .doc(progress.episodeRef.opaque)
+            .set(progress.toJson(), SetOptions(merge: true));
+      }
+    } catch (_) {}
   }
 
   Future<void> flushOutbox() async {
