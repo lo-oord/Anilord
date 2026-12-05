@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -20,6 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
@@ -330,7 +332,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final AppUser user = _user;
     final bool? confirmed = await AppSheets.raw<bool>(
       context,
-      builder: (BuildContext context) => _DeleteDialog(l10n: l10n),
+      builder: (BuildContext context) =>
+          _DeleteDialog(l10n: l10n, username: user.username ?? ''),
     );
     if (confirmed != true || !mounted) return;
 
@@ -799,17 +802,68 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
   );
   final FocusNode _usernameFocus = FocusNode();
 
+  Timer? _usernameTimer;
+  bool _checkingUsername = false;
+  bool? _usernameAvailable;
+  String? _usernameReason;
+
   @override
   void dispose() {
+    _usernameTimer?.cancel();
     _name.dispose();
     _username.dispose();
     _usernameFocus.dispose();
     super.dispose();
   }
 
+  void _onUsernameChanged(String value) {
+    _usernameTimer?.cancel();
+    final String text = normalizeUsername(value);
+    final String? reason = usernameInvalidReason(text);
+    if (text.isEmpty || text == (widget.user.username ?? '')) {
+      setState(() {
+        _checkingUsername = false;
+        _usernameAvailable = text == (widget.user.username ?? '') ? true : null;
+        _usernameReason = null;
+      });
+      return;
+    }
+    if (reason != null) {
+      setState(() {
+        _checkingUsername = false;
+        _usernameAvailable = false;
+        _usernameReason = reason;
+      });
+      return;
+    }
+    setState(() {
+      _checkingUsername = true;
+      _usernameAvailable = null;
+      _usernameReason = null;
+    });
+    _usernameTimer = Timer(const Duration(milliseconds: 400), () async {
+      if (!mounted) return;
+      try {
+        final bool available = await ref
+            .read(authControllerProvider.notifier)
+            .checkUsernameAvailable(text);
+        if (!mounted) return;
+        setState(() {
+          _checkingUsername = false;
+          _usernameAvailable = available;
+          _usernameReason = available ? null : 'مأخوذ';
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _checkingUsername = false);
+      }
+    });
+  }
+
   void _save() {
     final FormState? form = _formKey.currentState;
     if (form == null || !form.validate()) return;
+    if (_usernameAvailable == false) return;
     Navigator.of(context)
         .pop(_Identity(_name.text.trim(), _username.text.trim().toLowerCase()));
   }
@@ -864,8 +918,50 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
                 icon: PhosphorIconsRegular.at,
                 prefixText: '@',
                 textInputAction: TextInputAction.done,
+                onChanged: _onUsernameChanged,
                 validator: (String? value) => validateUsername(l10n, value),
               ),
+              if (_checkingUsername ||
+                  _usernameAvailable != null ||
+                  _usernameReason != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.xs,
+                    bottom: AppSpacing.xs,
+                    top: AppSpacing.xs,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      if (_checkingUsername)
+                        const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else if (_usernameAvailable == true)
+                        Icon(PhosphorIconsRegular.check,
+                            size: 14, color: scheme.primary)
+                      else
+                        Icon(PhosphorIconsRegular.x,
+                            size: 14, color: scheme.error),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          _checkingUsername
+                              ? 'checking…'
+                              : (_usernameAvailable == true
+                                  ? 'متوفر'
+                                  : (_usernameReason ?? 'مأخوذ')),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: _usernameAvailable == true
+                                ? scheme.primary
+                                : scheme.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               const SizedBox(height: AppSpacing.xl),
               FilledButton(
                 onPressed: _save,
@@ -1269,9 +1365,10 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
 }
 
 class _DeleteDialog extends StatefulWidget {
-  const _DeleteDialog({required this.l10n});
+  const _DeleteDialog({required this.l10n, required this.username});
 
   final AppLocalizations l10n;
+  final String username;
 
   @override
   State<_DeleteDialog> createState() => _DeleteDialogState();
@@ -1287,7 +1384,8 @@ class _DeleteDialogState extends State<_DeleteDialog> {
   }
 
   bool get _matches =>
-      _word.text.trim() == widget.l10n.deleteAccountConfirmWord;
+      _word.text.trim().toLowerCase() ==
+      widget.username.trim().toLowerCase();
 
   @override
   Widget build(BuildContext context) {

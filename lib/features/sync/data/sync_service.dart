@@ -23,6 +23,7 @@ class SyncService {
     required this._progress,
     required this._preferences,
     this._stats,
+    this.onSettingsApplied,
   });
 
   final FirebaseFirestore _firestore;
@@ -30,6 +31,7 @@ class SyncService {
   final WatchProgressRepository _progress;
   final SharedPreferences _preferences;
   final WatchStatsRepository? _stats;
+  final void Function()? onSettingsApplied;
 
   static const String _outboxKey = 'sync_outbox';
 
@@ -336,6 +338,7 @@ class SyncService {
           );
         }
       }
+      onSettingsApplied?.call();
     } catch (_) {
       // Best-effort.
     }

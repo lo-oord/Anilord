@@ -173,6 +173,31 @@ Notes:
 - Keep `google-services.json` at `android/app/google-services.json` (already
   committed).
 
+### Viewing problem reports
+
+Problem reports are written to the `reports` collection (one document per
+report) with these fields:
+
+- `type` — one of `app_crash`, `playback`, `sync`, `content`, `other`.
+- `note` — the user's free-text description (≤ 2000 chars).
+- `createdAt` — server timestamp.
+- Context (only when available): `appVersion`, `buildNumber`, `platform`,
+  `uid`, `email`, `username`, `route`.
+
+To read them:
+
+1. Firebase Console → Firestore Database → Data tab.
+2. Open the `reports` collection. Each document is one report.
+3. Click a document to inspect its fields. Sort by `createdAt` descending to
+   see the newest first.
+4. To get notified, create a Cloud Function is **not** available on the Spark
+   plan; instead use the Console's **Export** or set up a scheduled manual
+   review. You can also query from the client/CLI with the Firebase Admin SDK
+   if you later upgrade.
+
+Rules allow only `create` by signed-in users and no reads/deletes from the
+client, so reports must be viewed in the Console (or via Admin SDK).
+
 ## Swapping the auth layer for Firebase
 
 `lib/features/auth/` exposes the current session through providers; the rest of
