@@ -113,6 +113,19 @@ abstract final class NotificationRunner {
     await _check(preferences, settings);
   }
 
+  /// The check that runs when the app opens, so the newest episodes are in the
+  /// shade without waiting for the next periodic wake-up. It reads the same
+  /// «seen» list as the periodic check, so an episode is announced once.
+  static Future<void> checkNow(SharedPreferences preferences) async {
+    final NotificationPreferences settings = NotificationPreferences.load(
+      preferences,
+    );
+    if (!settings.anyEnabled) return;
+    await _ensureService(preferences);
+    await _flushIfDue(preferences, settings);
+    await _check(preferences, settings);
+  }
+
   /// Delivers anything queued by the quiet hours, if they are over.
   static Future<void> flushIfDue(SharedPreferences preferences) async {
     final NotificationPreferences settings = NotificationPreferences.load(
@@ -303,13 +316,17 @@ abstract final class NotificationRunner {
     final Set<String> shown = <String>{};
     for (final LatestEpisode item in targets) {
       if (!shown.add(item.episodeRef.opaque)) continue;
+      final bool inLibrary = library.contains(item.animeRef.opaque);
       await NotificationService.instance.showLibraryEpisode(
         id: item.episodeRef.opaque.hashCode & 0x7fffffff,
         title: item.animeTitle,
-        body: l10n.episodeAvailableBanner(item.episodeNumber),
+        body: inLibrary
+            ? '${l10n.episodeAvailableBanner(item.episodeNumber)} • '
+                  '${l10n.notificationFromLibrary}'
+            : l10n.episodeAvailableBanner(item.episodeNumber),
         coverUrl: item.coverUrl,
         route: '/watch/${item.episodeRef.opaque}',
-        highPriority: library.contains(item.animeRef.opaque),
+        highPriority: inLibrary,
       );
       if (shown.length >= 4) break;
     }
@@ -325,12 +342,19 @@ abstract final class NotificationRunner {
       ...?preferences.getStringList(StorageKeys.notificationInbox),
     ];
     final DateTime now = DateTime.now();
+    final Set<String> library = <String>{
+      ...?preferences.getStringList(StorageKeys.libraryAlertIndex),
+    };
     for (final LatestEpisode item in items.take(50)) {
+      final bool inLibrary = library.contains(item.animeRef.opaque);
       final AppNotification entry = AppNotification(
         id: 'ep:${item.episodeRef.opaque}',
         kind: AppNotificationKind.episode,
         title: item.animeTitle,
-        body: l10n.episodeAvailableBanner(item.episodeNumber),
+        body: inLibrary
+            ? '${l10n.episodeAvailableBanner(item.episodeNumber)} • '
+                  '${l10n.notificationFromLibrary}'
+            : l10n.episodeAvailableBanner(item.episodeNumber),
         coverUrl: item.coverUrl,
         route: '/watch/${item.episodeRef.opaque}',
         createdAt: now,

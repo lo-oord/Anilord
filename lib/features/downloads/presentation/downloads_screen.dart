@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:percent_indicator/percent_indicator.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -32,16 +31,35 @@ class DownloadsScreen extends ConsumerStatefulWidget {
 class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   int _segment = 0;
 
-  Future<void> _undoDelete(DownloadItem item) async {
+  /// The cross on a running download stops it and drops its files — it never
+  /// queues the episode again, which is what made the button look dead.
+  Future<void> _cancel(DownloadItem item) async {
     final DownloadService service = await ref.read(
       downloadServiceProvider.future,
     );
-    await service.start(
-      anime: item.anime,
-      episode: Episode(
-        ref: item.episodeRef,
-        number: item.episodeNumber,
-        title: item.episodeTitle,
+    await service.cancel(item.id);
+  }
+
+  /// Deleting a finished episode still offers the short undo, which is the one
+  /// place a download is started again from this page.
+  Future<void> _delete(DownloadItem item) async {
+    final DownloadService service = await ref.read(
+      downloadServiceProvider.future,
+    );
+    await service.delete(item.id);
+    if (!mounted) return;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    AppToast.show(
+      context,
+      l10n.downloadDeleted,
+      actionLabel: l10n.downloadUndo,
+      onAction: () => service.start(
+        anime: item.anime,
+        episode: Episode(
+          ref: item.episodeRef,
+          number: item.episodeNumber,
+          title: item.episodeTitle,
+        ),
       ),
     );
   }
@@ -166,12 +184,12 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                     ? _ActiveList(
                         key: const ValueKey<String>('active'),
                         items: active,
-                        onDelete: _undoDelete,
+                        onDelete: _cancel,
                       )
                     : _CompletedList(
                         key: const ValueKey<String>('completed'),
                         items: completed,
-                        onDelete: _undoDelete,
+                        onDelete: _delete,
                       ),
               ),
             ),
@@ -251,6 +269,40 @@ class _StorageSummary extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A bar that glides to each new value instead of restarting from zero, so a
+/// download moves in one continuous sweep.
+class _SmoothProgress extends StatelessWidget {
+  const _SmoothProgress({
+    required this.value,
+    required this.color,
+    required this.track,
+  });
+
+  final double value;
+  final Color color;
+  final Color track;
+
+  @override
+  Widget build(BuildContext context) {
+    final double target = value.clamp(0.0, 1.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: target),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.linear,
+      builder: (BuildContext context, double progress, Widget? child) =>
+          ClipRRect(
+            borderRadius: AppRadii.pillShape,
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 4,
+              backgroundColor: track,
+              color: color,
+            ),
+          ),
     );
   }
 }
@@ -401,16 +453,10 @@ class _ActiveRow extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              LinearPercentIndicator(
-                percent: item.progress.clamp(0, 1),
-                animation: true,
-                animationDuration: 320,
-                lineHeight: 4,
-                barRadius: const Radius.circular(99),
-                padding: EdgeInsets.zero,
-                backgroundColor: scheme.surfaceContainerHighest,
-                progressColor: failed ? scheme.error : scheme.primary,
-                isRTL: Directionality.of(context) == TextDirection.rtl,
+              _SmoothProgress(
+                value: item.progress,
+                color: failed ? scheme.error : scheme.primary,
+                track: scheme.surfaceContainerHighest,
               ),
               const SizedBox(height: 4),
               Text(

@@ -1297,6 +1297,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get notificationFromLibrary => 'From your library';
+
+  @override
   String notificationsEpisodeGroup(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -621,6 +621,7 @@
     }
   },
   "episodeAvailableBanner": "Episode {number} is now available 🎉🎉",
+  "notificationFromLibrary": "From your library",
   "@episodeAvailableBanner": {
     "placeholders": {
       "number": {

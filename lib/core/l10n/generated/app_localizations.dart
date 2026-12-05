@@ -2402,6 +2402,12 @@ abstract class AppLocalizations {
   /// **'الحلقة {number} متوفرة الآن 🎉🎉'**
   String episodeAvailableBanner(int number);
 
+  /// No description provided for @notificationFromLibrary.
+  ///
+  /// In ar, this message translates to:
+  /// **'من مكتبتك'**
+  String get notificationFromLibrary;
+
   /// No description provided for @notificationsEpisodeGroup.
   ///
   /// In ar, this message translates to:

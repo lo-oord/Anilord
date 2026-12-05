@@ -1306,6 +1306,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get notificationFromLibrary => 'من مكتبتك';
+
+  @override
   String notificationsEpisodeGroup(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

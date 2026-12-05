@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -96,9 +97,9 @@ class NotificationService {
     String resumeLabel = '',
     String cancelLabel = '',
   }) async {
-    if (!_ready) {
+    if (!await _ensureReady()) {
       // The hidden log says why a running download has no card in the shade.
-      DiagnosticsLog.instance.event('notify', 'progress dropped: not ready');
+      DiagnosticsLog.instance.event('notify', 'progress dropped: not allowed');
       return;
     }
     final String? cover = await _coverFile(coverUrl);
@@ -151,7 +152,7 @@ class NotificationService {
     String retryLabel = '',
     String cancelLabel = '',
   }) async {
-    if (!_ready) return;
+    if (!await _ensureReady()) return;
     final String? cover = await _coverFile(coverUrl);
     try {
       await _plugin.show(
@@ -203,7 +204,7 @@ class NotificationService {
     required List<String> lines,
     required int progress,
   }) async {
-    if (!_ready) return;
+    if (!await _ensureReady()) return;
     try {
       await _plugin.show(
         id: id,
@@ -273,7 +274,7 @@ class NotificationService {
     String coverUrl = '',
     String route = '/downloads',
   }) async {
-    if (!_ready) return;
+    if (!await _ensureReady()) return;
     final String? cover = await _coverFile(coverUrl);
     try {
       await _plugin.show(
@@ -321,12 +322,39 @@ class NotificationService {
     }
   }
 
+  /// A notification is dropped only when the system itself refuses it.
+  ///
+  /// The switch is re-read instead of being remembered: a user who turns the
+  /// permission on in the system settings gets the very next card, without a
+  /// restart. Android silently refuses a second runtime request, so asking
+  /// again never opens a dialog the user has already answered.
+  Future<bool> _ensureReady() async {
+    if (_ready) return true;
+    if (await areEnabled()) {
+      _ready = true;
+      return true;
+    }
+    return false;
+  }
+
   /// Asks for the Android 13+ permission. Older devices answer yes.
   ///
   /// The answer is kept for the session: Android shows its dialog once, and a
   /// second call would only return the stored answer anyway.
   Future<bool> requestPermission() {
-    return _permission ??= _askPermission();
+    // A granted answer is final for the session; a refusal is asked again the
+    // next time something needs the shade, because the user may have changed
+    // their mind in the system settings since.
+    final Future<bool>? asked = _permission;
+    if (asked != null) return asked;
+    final Future<bool> next = _askPermission();
+    _permission = next;
+    unawaited(
+      next.then((bool granted) {
+        if (!granted) _permission = null;
+      }),
+    );
+    return next;
   }
 
   Future<bool> _askPermission() async {
@@ -337,11 +365,14 @@ class NotificationService {
           >();
       if (android == null) return true;
       final bool granted =
-          await android.requestNotificationsPermission() ?? false;
-      if (!granted) _ready = false;
+          await android.requestNotificationsPermission() ??
+          await android.areNotificationsEnabled() ??
+          false;
+      if (granted) _ready = true;
       return granted;
     } on Object {
-      return false;
+      // Fall back to what the system currently allows.
+      return areEnabled();
     }
   }
 
@@ -367,7 +398,7 @@ class NotificationService {
     required String route,
     bool highPriority = true,
   }) async {
-    if (!_ready) return;
+    if (!await _ensureReady()) return;
     final String? cover = await _coverFile(coverUrl);
     final AndroidBitmap<Object>? bitmap = cover == null
         ? null
@@ -411,7 +442,7 @@ class NotificationService {
     required List<String> lines,
     required String route,
   }) async {
-    if (!_ready) return;
+    if (!await _ensureReady()) return;
     try {
       await _plugin.show(
         id: 9001,

@@ -9,8 +9,8 @@ import 'package:anilord/core/constants/storage_keys.dart';
 @immutable
 class NotificationPreferences {
   const NotificationPreferences({
-    this.newEpisodes = false,
-    this.libraryAlerts = false,
+    this.newEpisodes = true,
+    this.libraryAlerts = true,
     this.quietHours = false,
     this.quietFromMinutes = 0,
     this.quietToMinutes = 8 * 60,
@@ -71,8 +71,8 @@ class NotificationPreferences {
 
   static NotificationPreferences fromJson(Map<String, Object?> json) {
     return NotificationPreferences(
-      newEpisodes: json['newEpisodes'] as bool? ?? false,
-      libraryAlerts: json['libraryAlerts'] as bool? ?? false,
+      newEpisodes: json['newEpisodes'] as bool? ?? true,
+      libraryAlerts: json['libraryAlerts'] as bool? ?? true,
       quietHours: json['quietHours'] as bool? ?? false,
       quietFromMinutes: (json['quietFromMinutes'] as num?)?.toInt() ?? 0,
       quietToMinutes: (json['quietToMinutes'] as num?)?.toInt() ?? 8 * 60,

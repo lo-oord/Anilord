@@ -123,6 +123,9 @@ class HttpDownloadService implements DownloadService {
   static const int _parallelThreshold = 4 * 1024 * 1024;
   static const int _maxAttempts = 3;
   static const Duration _progressInterval = Duration(milliseconds: 400);
+  /// The shade is redrawn far less often than the page: every update replaces
+  /// a notification, and doing that on each tick makes the bar stutter.
+  static const Duration _notifyInterval = Duration(milliseconds: 1200);
   static const Duration _persistInterval = Duration(seconds: 3);
 
   final Dio _dio = Dio(
@@ -139,6 +142,7 @@ class HttpDownloadService implements DownloadService {
   StreamSubscription<List<ConnectivityResult>>? _connectivity;
   DateTime _lastPersist = DateTime.fromMillisecondsSinceEpoch(0);
   final Map<String, DateTime> _lastProgress = <String, DateTime>{};
+  final Map<String, DateTime> _lastNotify = <String, DateTime>{};
   bool _wifi = true;
   bool _disposed = false;
   bool _pumping = false;
@@ -665,31 +669,47 @@ class HttpDownloadService implements DownloadService {
       prefs.fallbackQuality.height,
     ];
 
+    // A source usually publishes one rendition per mirror, so sorting inside a
+    // mirror left the first mirror's 1080p as the only candidate whatever the
+    // user picked. The renditions of every mirror are ranked together instead,
+    // and equal ranks keep the published order.
+    final List<({int position, ResolvedStream stream})> candidates =
+        <({int position, ResolvedStream stream})>[];
     for (final ResolvedServer server in servers) {
-      final List<ResolvedStream> streams = <ResolvedStream>[...server.streams]
-        ..sort(
-          (ResolvedStream a, ResolvedStream b) =>
-              _distance(a, wanted).compareTo(_distance(b, wanted)),
-        );
-      for (final ResolvedStream stream in streams) {
-        if (token.isCancelled) throw _Cancelled();
-        if (stream.url.isEmpty) continue;
-        final bool hls = stream.isHls || stream.format == VideoFormat.hls;
-        if (!hls && stream.format == VideoFormat.dash) continue;
-        try {
-          if (hls) {
-            await _downloadHls(stream, item, token);
-          } else {
-            await _downloadMp4(stream, item, token);
-          }
-          return;
-        } on _Cancelled {
-          rethrow;
-        } on Object catch (error) {
-          if (token.isCancelled) throw _Cancelled();
-          _log('stream', error);
-          // This stream cannot be fetched; try the next one.
+      for (final ResolvedStream stream in server.streams) {
+        candidates.add((position: candidates.length, stream: stream));
+      }
+    }
+    candidates.sort((
+      ({int position, ResolvedStream stream}) a,
+      ({int position, ResolvedStream stream}) b,
+    ) {
+      final int byQuality = _distance(
+        a.stream,
+        wanted,
+      ).compareTo(_distance(b.stream, wanted));
+      return byQuality != 0 ? byQuality : a.position.compareTo(b.position);
+    });
+
+    for (final ({int position, ResolvedStream stream}) candidate in candidates) {
+      final ResolvedStream stream = candidate.stream;
+      if (token.isCancelled) throw _Cancelled();
+      if (stream.url.isEmpty) continue;
+      final bool hls = stream.isHls || stream.format == VideoFormat.hls;
+      if (!hls && stream.format == VideoFormat.dash) continue;
+      try {
+        if (hls) {
+          await _downloadHls(stream, item, token);
+        } else {
+          await _downloadMp4(stream, item, token);
         }
+        return;
+      } on _Cancelled {
+        rethrow;
+      } on Object catch (error) {
+        if (token.isCancelled) throw _Cancelled();
+        _log('stream', error);
+        // This stream cannot be fetched; try the next one.
       }
     }
     throw _Unsupported();
@@ -749,13 +769,29 @@ class HttpDownloadService implements DownloadService {
     final File part = File('${folder.path}/video.part');
     final File target = File('${folder.path}/video.mp4');
 
-    final int existing = await part.exists() ? await part.length() : 0;
-    final bool split =
-        existing == 0 &&
-        stream.supportsRanges &&
-        stream.length >= _parallelThreshold;
+    int existing = await part.exists() ? await part.length() : 0;
+    final bool canSplit =
+        stream.supportsRanges && stream.length >= _parallelThreshold;
 
-    if (split) {
+    // A ranged transfer keeps a full-length file with holes in it, so its size
+    // says nothing about how much arrived: after a pause the file could only
+    // be appended past the end, and the episode finished broken. Such a part
+    // is thrown away and fetched again, while a single-connection transfer
+    // resumes from the byte it stopped at.
+    if (canSplit && existing > 0 && existing != stream.length) {
+      try {
+        await part.delete();
+      } on Object {
+        // A file held by the previous attempt is replaced by the split write.
+      }
+      existing = 0;
+    }
+
+    final bool split = canSplit && existing == 0;
+
+    if (existing > 0 && stream.length > 0 && existing == stream.length) {
+      // Everything arrived before the pause; only the rename is left.
+    } else if (split) {
       await _downloadSplit(stream, part, item, token);
     } else {
       await _downloadSingle(stream, part, item, token, existing);
@@ -1271,6 +1307,11 @@ class HttpDownloadService implements DownloadService {
     );
 
     if (!_prefs.notifications) return;
+    final DateTime? lastNotify = _lastNotify[item.id];
+    if (lastNotify != null && now.difference(lastNotify) < _notifyInterval) {
+      return;
+    }
+    _lastNotify[item.id] = now;
     final AppLocalizations l10n = _localize();
     final int percent = (fraction * 100).clamp(0, 100).round();
     final int remainingBytes = (total - downloaded).clamp(0, total);

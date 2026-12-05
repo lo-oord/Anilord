@@ -59,14 +59,24 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       getNextPageKey: _nextPageKey,
       fetchPage: _fetchPage,
     );
+    // The paged list is drawn from a plain field, so the page it holds only
+    // reaches the screen when the widget rebuilds. Without this the feed kept
+    // its skeleton until another tab forced a rebuild.
+    _controller.addListener(_rebuild);
     _controller.fetchNextPage();
   }
 
   @override
   void dispose() {
     _batch?.cancel();
+    _controller.removeListener(_rebuild);
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Rebuilds for every page or item the paged controller reports.
+  void _rebuild() {
+    if (mounted) setState(() {});
   }
 
   int? _nextPageKey(PagingState<int, LatestEpisode> state) {

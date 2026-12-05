@@ -109,6 +109,9 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
     await NotificationScheduler.initialize();
     await NotificationScheduler.sync(NotificationPreferences.load(preferences));
     await NotificationRunner.flushIfDue(preferences);
+    // The newest episodes reach the shade as the app opens; waiting for the
+    // periodic check would leave a fresh launch silent.
+    unawaited(NotificationRunner.checkNow(preferences));
     await NotificationService.instance.consumeLaunch();
   } on Object {
     // Notifications are an extra; the app itself always starts.

@@ -1,6 +1,5 @@
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:percent_indicator/percent_indicator.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -10,7 +9,12 @@ import 'package:anilord/features/downloads/domain/download_item.dart';
 ///
 /// Every place that shows where an episode stands — the episode tile, the
 /// player, the details page — draws this widget, so a state always looks the
-/// same and always changes with the same scale-and-fade.
+/// same: a download arrow when nothing was asked for, the live percentage in a
+/// ring while it runs, a clock while it waits, a pause glyph when it is
+/// paused, a check when it is on the device, and a retry arrow when it failed.
+///
+/// The ring owns its own animation and the switcher is keyed by the status
+/// alone, so a tick of the percentage never restarts a transition.
 class DownloadStateIcon extends StatelessWidget {
   const DownloadStateIcon({
     required this.item,
@@ -68,7 +72,8 @@ class DownloadStateIcon extends StatelessWidget {
     final Color track = trackColor ?? base.withValues(alpha: 0.18);
 
     final DownloadItem? value = item;
-    final Widget child = switch (value?.status) {
+    final DownloadStatus? status = value?.status;
+    final Widget child = switch (status) {
       null => _button(
         icon: PhosphorIconsRegular.downloadSimple,
         tooltip: idleTooltip,
@@ -77,12 +82,13 @@ class DownloadStateIcon extends StatelessWidget {
       ),
       DownloadStatus.queued => _tap(
         tooltip: busyTooltip,
+        onTap: onTap,
         child: Icon(
           PhosphorIconsRegular.clock,
           size: size * 0.5,
           color: base,
         ).animate(onPlay: (AnimationController c) => c.repeat()).scaleXY(
-          begin: 0.86,
+          begin: 0.9,
           end: 1,
           duration: const Duration(milliseconds: 900),
           curve: Curves.easeInOut,
@@ -90,6 +96,7 @@ class DownloadStateIcon extends StatelessWidget {
       ),
       DownloadStatus.preparing => _tap(
         tooltip: busyTooltip,
+        onTap: onTap,
         child: SizedBox(
           width: size * 0.5,
           height: size * 0.5,
@@ -102,24 +109,28 @@ class DownloadStateIcon extends StatelessWidget {
       ),
       DownloadStatus.downloading => _tap(
         tooltip: busyTooltip,
+        onTap: onTap,
         child: _ring(
           value!.progress,
-          paused: false,
+          glyph: null,
           progressColor: done,
           track: track,
+          showPercent: true,
         ),
       ),
       DownloadStatus.paused => _tap(
         tooltip: pausedTooltip,
+        onTap: onTap,
         child: _ring(
           value!.progress,
-          paused: true,
+          glyph: PhosphorIconsFill.pause,
           progressColor: base,
           track: track,
         ),
       ),
       DownloadStatus.waitingForWifi => _tap(
         tooltip: waitingTooltip,
+        onTap: onTap,
         child: Icon(
           PhosphorIconsRegular.wifiSlash,
           size: size * 0.5,
@@ -132,8 +143,14 @@ class DownloadStateIcon extends StatelessWidget {
         color: done,
         onPressed: onTap,
       ),
-      DownloadStatus.failed || DownloadStatus.cancelled => _button(
-        icon: PhosphorIconsRegular.warning,
+      DownloadStatus.cancelled => _button(
+        icon: PhosphorIconsRegular.warningOctagon,
+        tooltip: failedTooltip,
+        color: failed,
+        onPressed: onRetry ?? onTap,
+      ),
+      DownloadStatus.failed => _button(
+        icon: PhosphorIconsRegular.arrowClockwise,
         tooltip: failedTooltip,
         color: failed,
         onPressed: onRetry ?? onTap,
@@ -151,16 +168,14 @@ class DownloadStateIcon extends StatelessWidget {
             FadeTransition(
               opacity: animation,
               child: ScaleTransition(
-                scale: Tween<double>(begin: 0.82, end: 1).animate(
+                scale: Tween<double>(begin: 0.86, end: 1).animate(
                   CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
                 ),
                 child: child,
               ),
             ),
         child: KeyedSubtree(
-          key: ValueKey<String>(
-            'download:${value?.status.name}:${(value?.progress ?? 0).toStringAsFixed(2)}',
-          ),
+          key: ValueKey<String>('download:${status?.name ?? 'idle'}'),
           child: child,
         ),
       ),
@@ -183,7 +198,11 @@ class DownloadStateIcon extends StatelessWidget {
     );
   }
 
-  Widget _tap({required String? tooltip, required Widget child}) {
+  Widget _tap({
+    required String? tooltip,
+    required Widget child,
+    VoidCallback? onTap,
+  }) {
     return Tooltip(
       message: tooltip ?? '',
       child: GestureDetector(
@@ -198,52 +217,58 @@ class DownloadStateIcon extends StatelessWidget {
     );
   }
 
+  /// The ring is drawn from an animated value, so two ticks close together
+  /// glide into each other instead of jumping.
   Widget _ring(
     double progress, {
-    required bool paused,
+    required IconData? glyph,
     required Color progressColor,
     required Color track,
+    bool showPercent = false,
   }) {
-    final int percent = (progress * 100).clamp(0, 100).round();
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: <Widget>[
-          SizedBox(
-            width: size - 4,
-            height: size - 4,
-            child: CircularPercentIndicator(
-              radius: (size - 4) / 2,
-              lineWidth: 2.4,
-              percent: progress.clamp(0.0, 1.0),
-              animation: true,
-              animationDuration: 300,
-              circularStrokeCap: CircularStrokeCap.round,
-              progressColor: progressColor,
-              backgroundColor: track,
-            ),
-          ),
-          if (paused)
-            Icon(
-              PhosphorIconsFill.pause,
-              size: size * 0.29,
-              color: progressColor,
-            )
-          else
-            Text(
-              '$percent',
-              textDirection: TextDirection.ltr,
-              style: TextStyle(
-                fontSize: size * 0.235,
-                height: 1,
-                fontWeight: FontWeight.w700,
-                color: progressColor,
+    final double target = progress.clamp(0.0, 1.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: target),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.linear,
+      builder: (BuildContext context, double value, Widget? child) {
+        // The number is the real figure, not the frame of the animation.
+        final int percent = (progress * 100).clamp(0, 100).round();
+        return SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              SizedBox(
+                width: size,
+                height: size,
+                child: CircularProgressIndicator(
+                  value: value,
+                  strokeWidth: 2.4,
+                  strokeCap: StrokeCap.round,
+                  color: progressColor,
+                  backgroundColor: track,
+                ),
               ),
-            ),
-        ],
-      ),
+              if (glyph != null)
+                Icon(glyph, size: size * 0.3, color: progressColor)
+              else if (showPercent)
+                Text(
+                  '$percent',
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontSize: size * 0.3,
+                    height: 1,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: progressColor,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

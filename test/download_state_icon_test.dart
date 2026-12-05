@@ -72,7 +72,10 @@ void main() {
     expect(find.byIcon(PhosphorIconsFill.checkCircle), findsOneWidget);
 
     await _pump(tester, _item(DownloadStatus.failed));
-    expect(find.byIcon(PhosphorIconsRegular.warning), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsRegular.arrowClockwise), findsOneWidget);
+
+    await _pump(tester, _item(DownloadStatus.cancelled));
+    expect(find.byIcon(PhosphorIconsRegular.warningOctagon), findsOneWidget);
   });
 
   testWidgets('a state change swaps the mark in place', (
@@ -110,7 +113,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byIcon(PhosphorIconsRegular.warning));
+    await tester.tap(find.byIcon(PhosphorIconsRegular.arrowClockwise));
     expect(retries, 1);
   });
 }

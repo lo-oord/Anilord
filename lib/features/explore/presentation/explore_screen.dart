@@ -86,12 +86,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           .getStringList(StorageKeys.suggestionsHistory),
     };
     _searchFocus.addListener(_onFocusChanged);
+    // A paged controller notifies its listeners, it does not rebuild the
+    // screen: the search results and the suggestions only appeared after
+    // leaving the tab and coming back. Both now rebuild on every change.
+    _suggestions.addListener(_rebuild);
     _suggestions.fetchNextPage();
     WidgetsBinding.instance.addPostFrameCallback((_) => _takeRequest());
   }
 
   /// Rebuilds so the recent searches appear as soon as the field is focused.
   void _onFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Rebuilds for every page the suggestion or result controller reports.
+  void _rebuild() {
     if (mounted) setState(() {});
   }
 
@@ -137,6 +146,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     _shuffle.dispose();
     _resultsBatch?.cancel();
     _suggestionsBatch?.cancel();
+    _suggestions.removeListener(_rebuild);
     _suggestions.dispose();
     _results?.dispose();
     _searchFocus.removeListener(_onFocusChanged);
@@ -337,6 +347,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           },
           fetchPage: (int pageKey) => _fetchResults(pageKey, query, filters),
         );
+    controller.addListener(_rebuild);
     setState(() {
       _query = query;
       _resultsKey = key;
@@ -349,6 +360,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   void _disposeResults() {
     _resultsBatch?.cancel();
     _resultsBatch = null;
+    _results?.removeListener(_rebuild);
     _results?.dispose();
     _results = null;
     _resultsKey = '';
