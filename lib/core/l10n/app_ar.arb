@@ -715,5 +715,23 @@
       }
     }
   },
-  "notificationDeleted": "تم حذف الإشعار"
+  "notificationDeleted": "تم حذف الإشعار",
+  "setupLanguageTitle": "اختر لغتك",
+  "setupAppearanceTitle": "كيف تفضّل المظهر؟",
+  "setupContentTitle": "ماذا تحب أن تشاهد؟",
+  "setupNotificationsTitle": "تنبيهات الحلقات الجديدة",
+  "setupNotificationsCard": "أبلغني عند نزول حلقة جديدة",
+  "setupLater": "يمكنك تغيير ذلك لاحقاً من الإعدادات.",
+  "setupNext": "التالي",
+  "setupBack": "رجوع",
+  "setupStart": "ابدأ",
+  "setupBlack": "أسود",
+  "contentTitle": "المحتوى",
+  "contentAll": "الكل",
+  "contentAnime": "أنمي",
+  "contentDubbed": "أنمي مدبلج",
+  "contentCartoons": "كرتون وكرتون الطفولة",
+  "privacyTitle": "الخصوصية والأمان",
+  "termsTitle": "الشروط والأحكام",
+  "settingsApply": "تطبيق"
 }

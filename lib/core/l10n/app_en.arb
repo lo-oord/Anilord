@@ -652,5 +652,23 @@
       }
     }
   },
-  "notificationDeleted": "Notification removed"
+  "notificationDeleted": "Notification removed",
+  "setupLanguageTitle": "Choose your language",
+  "setupAppearanceTitle": "How should it look?",
+  "setupContentTitle": "What do you like to watch?",
+  "setupNotificationsTitle": "New episode alerts",
+  "setupNotificationsCard": "Tell me when a new episode arrives",
+  "setupLater": "You can change this later in Settings.",
+  "setupNext": "Next",
+  "setupBack": "Back",
+  "setupStart": "Start",
+  "setupBlack": "Black",
+  "contentTitle": "Content",
+  "contentAll": "Everything",
+  "contentAnime": "Anime",
+  "contentDubbed": "Dubbed anime",
+  "contentCartoons": "Cartoons and classics",
+  "privacyTitle": "Privacy and security",
+  "termsTitle": "Terms and conditions",
+  "settingsApply": "Apply"
 }

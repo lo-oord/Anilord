@@ -20,7 +20,9 @@ import 'package:anilord/features/library/presentation/library_screen.dart';
 import 'package:anilord/features/notifications/presentation/notifications_screen.dart';
 import 'package:anilord/features/player/presentation/player_screen.dart';
 import 'package:anilord/features/profile/presentation/profile_screen.dart';
+import 'package:anilord/features/settings/presentation/legal_screens.dart';
 import 'package:anilord/features/settings/presentation/settings_screen.dart';
+import 'package:anilord/features/setup/presentation/setup_screen.dart';
 import 'package:anilord/features/splash/presentation/splash_screen.dart';
 
 abstract final class AppRoutes {
@@ -35,6 +37,9 @@ abstract final class AppRoutes {
   static const String settings = '/settings';
   static const String profile = '/profile';
   static const String notifications = '/notifications';
+  static const String setup = '/setup';
+  static const String privacy = '/privacy';
+  static const String terms = '/terms';
 }
 
 /// Bumps the router whenever the session changes, so redirect reruns.
@@ -73,6 +78,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (auth.isLoading) return null;
 
       final AppUser? user = auth.asData?.value;
+      if (path == AppRoutes.setup) {
+        return user == null ? null : AppRoutes.latest;
+      }
       final bool onAuth = path.startsWith('/auth/');
       // A guest may open the auth screens to turn their session into an
       // account, keeping the library and the watch progress on the device.
@@ -88,6 +96,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
           child: const SplashScreen(),
         ),
+      ),
+      GoRoute(
+        path: AppRoutes.privacy,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const PrivacyScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.terms,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const TermsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.setup,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const SetupScreen()),
       ),
       GoRoute(
         path: AppRoutes.signIn,

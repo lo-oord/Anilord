@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
-import 'package:anilord/core/sources/config/source_config_provider.dart';
+import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/extractors/video_extractors.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
@@ -65,7 +65,7 @@ AnimeRepository buildAnimeRepository({
 /// The single repository every screen reads from. It is rebuilt when the
 /// remote configuration changes, so a new domain applies without a restart.
 final animeRepositoryProvider = Provider<AnimeRepository>((ref) {
-  final SourceConfig config = ref.watch(sourceConfigProvider);
+  final SourceConfig config = ref.watch(effectiveSourceConfigProvider);
   return buildAnimeRepository(config: config);
 });
 

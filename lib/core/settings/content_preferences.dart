@@ -1,0 +1,128 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/sources/config/source_config.dart';
+import 'package:anilord/core/sources/config/source_config_provider.dart';
+import 'package:anilord/core/utils/preferences.dart';
+
+/// What the reader chose to watch. Each choice is backed by one catalogue;
+/// the mapping never leaves this file.
+enum ContentKind {
+  anime(sourceId: 'catalogue'),
+  dubbed(sourceId: 'cartoon-sp'),
+  cartoons(sourceId: 'cartoon-tg');
+
+  const ContentKind({required this.sourceId});
+
+  final String sourceId;
+}
+
+/// The chosen content kinds, at least one.
+@immutable
+class ContentPreferences {
+  const ContentPreferences({required this.kinds});
+
+  const ContentPreferences.all() : kinds = const <ContentKind>{
+    ContentKind.anime,
+    ContentKind.dubbed,
+    ContentKind.cartoons,
+  };
+
+  final Set<ContentKind> kinds;
+
+  Set<String> get sourceIds => <String>{
+    for (final ContentKind kind in kinds) kind.sourceId,
+  };
+
+  bool get isEmpty => kinds.isEmpty;
+
+  ContentPreferences copyWith({Set<ContentKind>? kinds}) =>
+      ContentPreferences(kinds: kinds ?? this.kinds);
+
+  List<String> toJson() => <String>[
+    for (final ContentKind kind in kinds) kind.name,
+  ];
+
+  static ContentPreferences fromJson(List<Object?> names) {
+    final Set<ContentKind> kinds = <ContentKind>{
+      for (final Object? name in names)
+        for (final ContentKind kind in ContentKind.values)
+          if (kind.name == name) kind,
+    };
+    return ContentPreferences(kinds: kinds);
+  }
+}
+
+final contentPreferencesProvider =
+    NotifierProvider<ContentPreferencesController, ContentPreferences>(
+      ContentPreferencesController.new,
+    );
+
+class ContentPreferencesController extends Notifier<ContentPreferences> {
+  @override
+  ContentPreferences build() {
+    final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
+    final String? raw = preferences.getString(StorageKeys.contentKinds);
+    if (raw == null) return const ContentPreferences.all();
+    try {
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is List) {
+        final ContentPreferences value = ContentPreferences.fromJson(decoded);
+        return value.isEmpty ? const ContentPreferences.all() : value;
+      }
+    } on Object {
+      // The default keeps every catalogue available.
+    }
+    return const ContentPreferences.all();
+  }
+
+  Future<void> toggle(ContentKind kind) async {
+    final Set<ContentKind> next = <ContentKind>{...state.kinds};
+    if (!next.remove(kind)) next.add(kind);
+    await select(next);
+  }
+
+  Future<void> select(Set<ContentKind> kinds) async {
+    if (kinds.isEmpty) return;
+    state = state.copyWith(kinds: kinds);
+    await ref
+        .read(sharedPreferencesProvider)
+        .setString(StorageKeys.contentKinds, jsonEncode(state.toJson()));
+  }
+}
+
+/// The remote configuration narrowed by the content choice: an excluded
+/// catalogue is disabled, so it is never constructed and never requested.
+final effectiveSourceConfigProvider = Provider<SourceConfig>((ref) {
+  final SourceConfig config = ref.watch(sourceConfigProvider);
+  final Set<String> allowed = ref
+      .watch(contentPreferencesProvider)
+      .sourceIds;
+  return SourceConfig(
+    version: config.version,
+    minAppVersion: config.minAppVersion,
+    latestAppVersion: config.latestAppVersion,
+    releaseUrl: config.releaseUrl,
+    sources: <String, SourceOverride>{
+      for (final MapEntry<String, SourceOverride> entry in config.sources.entries)
+        entry.key: allowed.contains(entry.key)
+            ? entry.value
+            : SourceOverride(
+                enabled: false,
+                baseUrl: entry.value.baseUrl,
+                mirrors: entry.value.mirrors,
+                headers: entry.value.headers,
+                userAgent: entry.value.userAgent,
+              ),
+    },
+  );
+});
+
+/// The catalogue ids content from the library or history may come from.
+final visibleSourceIdsProvider = Provider<Set<String>>(
+  (ref) => ref.watch(contentPreferencesProvider).sourceIds,
+);

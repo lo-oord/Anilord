@@ -1300,4 +1300,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationDeleted => 'Notification removed';
+
+  @override
+  String get setupLanguageTitle => 'Choose your language';
+
+  @override
+  String get setupAppearanceTitle => 'How should it look?';
+
+  @override
+  String get setupContentTitle => 'What do you like to watch?';
+
+  @override
+  String get setupNotificationsTitle => 'New episode alerts';
+
+  @override
+  String get setupNotificationsCard => 'Tell me when a new episode arrives';
+
+  @override
+  String get setupLater => 'You can change this later in Settings.';
+
+  @override
+  String get setupNext => 'Next';
+
+  @override
+  String get setupBack => 'Back';
+
+  @override
+  String get setupStart => 'Start';
+
+  @override
+  String get setupBlack => 'Black';
+
+  @override
+  String get contentTitle => 'Content';
+
+  @override
+  String get contentAll => 'Everything';
+
+  @override
+  String get contentAnime => 'Anime';
+
+  @override
+  String get contentDubbed => 'Dubbed anime';
+
+  @override
+  String get contentCartoons => 'Cartoons and classics';
+
+  @override
+  String get privacyTitle => 'Privacy and security';
+
+  @override
+  String get termsTitle => 'Terms and conditions';
+
+  @override
+  String get settingsApply => 'Apply';
 }

@@ -4,6 +4,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/notifications/presentation/widgets/notification_bell.dart';
 import 'package:anilord/features/settings/presentation/sections/about_section.dart';
+import 'package:anilord/features/settings/presentation/widgets/app_footer.dart';
 import 'package:anilord/features/settings/presentation/sections/appearance_section.dart';
 import 'package:anilord/features/settings/presentation/sections/downloads_section.dart';
 import 'package:anilord/features/settings/presentation/sections/notifications_section.dart';
@@ -47,8 +48,9 @@ class SettingsScreen extends StatelessWidget {
             const PlayerSection(),
             const DownloadsSection(),
             const NotificationsSection(),
-                const AboutSection(),
-              ],
+            const AboutSection(),
+            const AppFooter(),
+          ],
             ),
             const PositionedDirectional(
               top: 0,

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
@@ -60,9 +62,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
     final NotificationTarget? target = notificationIntent.value;
     final AppUser? user = ref.read(authControllerProvider).asData?.value;
+    final bool configured = ref
+        .read(sharedPreferencesProvider)
+        .getBool(StorageKeys.setupDone) ??
+        false;
     final String next = target != null
         ? target.path
-        : (user == null ? AppRoutes.signIn : AppRoutes.latest);
+        : (!configured
+              ? AppRoutes.setup
+              : (user == null ? AppRoutes.signIn : AppRoutes.latest));
     notificationIntent.value = null;
 
     setState(() => _leaving = true);

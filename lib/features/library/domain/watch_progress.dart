@@ -43,7 +43,7 @@ class WatchProgress {
   final EpisodeRef? nextEpisodeRef;
   final int? nextEpisodeNumber;
 
-  bool get isFinished => isWatched || fraction >= 0.9;
+  bool get isFinished => isWatched || fraction >= 0.5;
 
   /// The share of the episode still ahead, in whole minutes.
   int get remainingMinutes {

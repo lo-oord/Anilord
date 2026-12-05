@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/utils/preferences.dart';
@@ -59,13 +60,21 @@ class ContinueWatchingController
     if (progress.hasError && progress.asData == null) {
       throw progress.error!;
     }
-    return _compose(progress.asData?.value ?? const <WatchProgress>[]);
+    final Set<String> visible = ref.watch(visibleSourceIdsProvider);
+    return _compose(
+      progress.asData?.value ?? const <WatchProgress>[],
+      visible,
+    );
   }
 
-  List<ContinueWatchingEntry> _compose(List<WatchProgress> progress) {
+  List<ContinueWatchingEntry> _compose(
+    List<WatchProgress> progress,
+    Set<String> visible,
+  ) {
     final Map<String, WatchProgress> latest = <String, WatchProgress>{};
     for (final WatchProgress item in progress) {
       if (_hidden.contains(item.animeRef.opaque)) continue;
+      if (!visible.contains(item.animeRef.sourceId)) continue;
       final WatchProgress? seen = latest[item.animeRef.opaque];
       if (seen == null || item.updatedAt.isAfter(seen.updatedAt)) {
         latest[item.animeRef.opaque] = item;
@@ -94,7 +103,9 @@ class ContinueWatchingController
   /// Hides one anime from the shelf without touching its progress.
   Future<void> hide(AnimeRef animeRef) async {
     _hidden = <String>{..._hidden, animeRef.opaque};
-    state = AsyncData(_compose(_current()));
+    state = AsyncData(
+      _compose(_current(), ref.read(visibleSourceIdsProvider)),
+    );
     final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
     await prefs.setStringList(
       StorageKeys.continueWatchingHidden,

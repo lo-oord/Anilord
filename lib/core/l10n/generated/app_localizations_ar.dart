@@ -1312,4 +1312,58 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get notificationDeleted => 'تم حذف الإشعار';
+
+  @override
+  String get setupLanguageTitle => 'اختر لغتك';
+
+  @override
+  String get setupAppearanceTitle => 'كيف تفضّل المظهر؟';
+
+  @override
+  String get setupContentTitle => 'ماذا تحب أن تشاهد؟';
+
+  @override
+  String get setupNotificationsTitle => 'تنبيهات الحلقات الجديدة';
+
+  @override
+  String get setupNotificationsCard => 'أبلغني عند نزول حلقة جديدة';
+
+  @override
+  String get setupLater => 'يمكنك تغيير ذلك لاحقاً من الإعدادات.';
+
+  @override
+  String get setupNext => 'التالي';
+
+  @override
+  String get setupBack => 'رجوع';
+
+  @override
+  String get setupStart => 'ابدأ';
+
+  @override
+  String get setupBlack => 'أسود';
+
+  @override
+  String get contentTitle => 'المحتوى';
+
+  @override
+  String get contentAll => 'الكل';
+
+  @override
+  String get contentAnime => 'أنمي';
+
+  @override
+  String get contentDubbed => 'أنمي مدبلج';
+
+  @override
+  String get contentCartoons => 'كرتون وكرتون الطفولة';
+
+  @override
+  String get privacyTitle => 'الخصوصية والأمان';
+
+  @override
+  String get termsTitle => 'الشروط والأحكام';
+
+  @override
+  String get settingsApply => 'تطبيق';
 }

@@ -748,7 +748,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     final int number = int.tryParse(_episodeRef.key) ?? 0;
     final bool watched = _duration > Duration.zero &&
-        _position.inMilliseconds >= _duration.inMilliseconds * 0.9;
+        _position.inMilliseconds >= _duration.inMilliseconds * 0.5;
 
     final Episode? next = _nextEpisode();
     await ref.read(watchProgressRepositoryProvider).save(

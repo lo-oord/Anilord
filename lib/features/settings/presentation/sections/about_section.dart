@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/settings/data/app_update_service.dart';
@@ -95,40 +97,10 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final AsyncValue<PackageInfo> info = ref.watch(appInfoProvider);
-    final PackageInfo? package = info.asData?.value;
-    final String version = package?.version ?? '';
-    final String build = package?.buildNumber ?? '';
-    final String versionText = version.isEmpty
-        ? ''
-        : l10n.versionLabel(build.isEmpty ? version : '$version ($build)');
+    ref.watch(appInfoProvider);
 
     return SettingsSection(
       title: l10n.settingsSectionAbout,
-      header: Column(
-        children: <Widget>[
-          Image.asset(
-            'assets/branding/logo.png',
-            width: 56,
-            height: 56,
-            filterQuality: FilterQuality.high,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            l10n.appName,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (versionText.isNotEmpty)
-            Text(
-              versionText,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-        ],
-      ),
       children: <Widget>[
         SettingsRow(
           icon: PhosphorIconsRegular.arrowClockwise,
@@ -152,20 +124,13 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
         ),
         SettingsRow(
           icon: PhosphorIconsRegular.shieldCheck,
-          title: l10n.settingsLicenses,
-          onTap: () => showLicensePage(
-            context: context,
-            applicationName: l10n.appName,
-            applicationVersion: version,
-            applicationIcon: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              child: Image.asset(
-                'assets/branding/logo.png',
-                width: 40,
-                height: 40,
-              ),
-            ),
-          ),
+          title: l10n.privacyTitle,
+          onTap: () => context.push(AppRoutes.privacy),
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.fileText,
+          title: l10n.termsTitle,
+          onTap: () => context.push(AppRoutes.terms),
         ),
       ],
     );

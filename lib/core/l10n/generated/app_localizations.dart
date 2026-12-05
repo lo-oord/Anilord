@@ -2383,6 +2383,114 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تم حذف الإشعار'**
   String get notificationDeleted;
+
+  /// No description provided for @setupLanguageTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر لغتك'**
+  String get setupLanguageTitle;
+
+  /// No description provided for @setupAppearanceTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'كيف تفضّل المظهر؟'**
+  String get setupAppearanceTitle;
+
+  /// No description provided for @setupContentTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'ماذا تحب أن تشاهد؟'**
+  String get setupContentTitle;
+
+  /// No description provided for @setupNotificationsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيهات الحلقات الجديدة'**
+  String get setupNotificationsTitle;
+
+  /// No description provided for @setupNotificationsCard.
+  ///
+  /// In ar, this message translates to:
+  /// **'أبلغني عند نزول حلقة جديدة'**
+  String get setupNotificationsCard;
+
+  /// No description provided for @setupLater.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكنك تغيير ذلك لاحقاً من الإعدادات.'**
+  String get setupLater;
+
+  /// No description provided for @setupNext.
+  ///
+  /// In ar, this message translates to:
+  /// **'التالي'**
+  String get setupNext;
+
+  /// No description provided for @setupBack.
+  ///
+  /// In ar, this message translates to:
+  /// **'رجوع'**
+  String get setupBack;
+
+  /// No description provided for @setupStart.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابدأ'**
+  String get setupStart;
+
+  /// No description provided for @setupBlack.
+  ///
+  /// In ar, this message translates to:
+  /// **'أسود'**
+  String get setupBlack;
+
+  /// No description provided for @contentTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المحتوى'**
+  String get contentTitle;
+
+  /// No description provided for @contentAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكل'**
+  String get contentAll;
+
+  /// No description provided for @contentAnime.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنمي'**
+  String get contentAnime;
+
+  /// No description provided for @contentDubbed.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنمي مدبلج'**
+  String get contentDubbed;
+
+  /// No description provided for @contentCartoons.
+  ///
+  /// In ar, this message translates to:
+  /// **'كرتون وكرتون الطفولة'**
+  String get contentCartoons;
+
+  /// No description provided for @privacyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخصوصية والأمان'**
+  String get privacyTitle;
+
+  /// No description provided for @termsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشروط والأحكام'**
+  String get termsTitle;
+
+  /// No description provided for @settingsApply.
+  ///
+  /// In ar, this message translates to:
+  /// **'تطبيق'**
+  String get settingsApply;
 }
 
 class _AppLocalizationsDelegate
