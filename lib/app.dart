@@ -39,6 +39,14 @@ class AnilordApp extends ConsumerStatefulWidget {
 class _AnilordAppState extends ConsumerState<AnilordApp> {
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
     onResume: () => ref.read(sourceConfigProvider.notifier).refreshIfStale(),
+    onPause: () {
+      unawaited(ref.read(syncServiceProvider).flushProgress());
+      unawaited(ref.read(syncServiceProvider).flushStats());
+    },
+    onInactive: () {
+      unawaited(ref.read(syncServiceProvider).flushProgress());
+      unawaited(ref.read(syncServiceProvider).flushStats());
+    },
   );
 
   @override
