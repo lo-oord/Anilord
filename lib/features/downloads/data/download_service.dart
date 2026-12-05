@@ -8,6 +8,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
@@ -205,6 +206,7 @@ class HttpDownloadService implements DownloadService {
       resumed.add(item);
     }
     if (resumed.isNotEmpty) _store.commit(resumed);
+    DiagnosticsLog.instance.event('download', 'restore=${resumed.length}');
     scheduleMicrotask(_pump);
   }
 
@@ -302,6 +304,10 @@ class HttpDownloadService implements DownloadService {
       clearFailure: true,
     );
     await _store.put(queued);
+    DiagnosticsLog.instance.event(
+      'download',
+      'queued ${queued.id} h=${queued.height}',
+    );
     if (_prefs.notifications) {
       final AppLocalizations l10n = _localize();
       unawaited(
@@ -360,6 +366,10 @@ class HttpDownloadService implements DownloadService {
       speed: 0,
     );
     await _store.put(paused);
+    DiagnosticsLog.instance.event(
+      'download',
+      'paused ${paused.id} at=${(paused.progress * 100).round()}%',
+    );
     if (!_prefs.notifications) return;
     final AppLocalizations l10n = _localize();
     unawaited(
@@ -387,11 +397,13 @@ class HttpDownloadService implements DownloadService {
         clearFailure: true,
       ),
     );
+    DiagnosticsLog.instance.event('download', 'resume ${item.id}');
     unawaited(_pump());
   }
 
   @override
   Future<void> cancel(String id) async {
+    DiagnosticsLog.instance.event('download', 'cancel $id');
     _cancelToken(id);
     _networkPaused.remove(id);
     await _removeShared(id);
@@ -402,6 +414,7 @@ class HttpDownloadService implements DownloadService {
 
   @override
   Future<void> delete(String id) async {
+    DiagnosticsLog.instance.event('download', 'delete $id');
     _cancelToken(id);
     _networkPaused.remove(id);
     await _removeShared(id);
@@ -592,7 +605,8 @@ class HttpDownloadService implements DownloadService {
         ),
       );
       _notifyFailed(_localize().downloadFailed, item: item);
-    } on Object {
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('download', error, stack);
       if (_find(id)?.status == DownloadStatus.downloading) {
         await _store.put(
           item.copyWith(
@@ -1339,6 +1353,10 @@ class HttpDownloadService implements DownloadService {
       ),
     );
     _lastProgress.remove(item.id);
+    DiagnosticsLog.instance.event(
+      'download',
+      'completed ${item.id} bytes=$total',
+    );
     await _notifications.clear(item.id);
     final AppLocalizations l10n = _localize();
     if (_prefs.notifications) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
@@ -33,6 +34,18 @@ class LatestEnricher {
 
   /// The item with whatever extra fields its title publishes.
   Future<LatestEpisode> enrich(LatestEpisode item) async {
+    final DiagnosticsSpan span = DiagnosticsLog.instance.startSpan(
+      'latest',
+      'enrich',
+    );
+    try {
+      return await _enrich(item);
+    } finally {
+      span.stop();
+    }
+  }
+
+  Future<LatestEpisode> _enrich(LatestEpisode item) async {
     final bool wantsDetails =
         item.rating == null || item.genres.isEmpty || item.coverUrl.isEmpty;
     final bool wantsDate = item.releasedAt == null;

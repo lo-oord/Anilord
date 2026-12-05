@@ -796,5 +796,12 @@
         "type": "int"
       }
     }
-  }
+  },
+  "diagnosticsTitle": "التشخيص",
+  "diagnosticsHint": "سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.",
+  "diagnosticsExport": "تصدير السجل",
+  "diagnosticsClear": "مسح السجل",
+  "diagnosticsCleared": "تم مسح السجل",
+  "diagnosticsEmpty": "لا يوجد سجل بعد",
+  "diagnosticsExportFailed": "تعذّر تصدير السجل"
 }

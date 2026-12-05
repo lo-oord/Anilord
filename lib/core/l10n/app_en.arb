@@ -716,5 +716,12 @@
         "type": "int"
       }
     }
-  }
+  },
+  "diagnosticsTitle": "Diagnostics",
+  "diagnosticsHint": "An internal log of states, errors and timings. It holds no source names or addresses.",
+  "diagnosticsExport": "Export log",
+  "diagnosticsClear": "Clear log",
+  "diagnosticsCleared": "Log cleared",
+  "diagnosticsEmpty": "No log yet",
+  "diagnosticsExportFailed": "Couldn't export the log"
 }

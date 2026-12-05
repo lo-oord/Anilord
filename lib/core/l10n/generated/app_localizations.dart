@@ -2617,6 +2617,48 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'{count, plural, =1{حلقة واحدة} =2{حلقتان} few{{count} حلقات} many{{count} حلقة} other{{count} حلقة}}'**
   String downloadEpisodesCount(int count);
+
+  /// No description provided for @diagnosticsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'التشخيص'**
+  String get diagnosticsTitle;
+
+  /// No description provided for @diagnosticsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.'**
+  String get diagnosticsHint;
+
+  /// No description provided for @diagnosticsExport.
+  ///
+  /// In ar, this message translates to:
+  /// **'تصدير السجل'**
+  String get diagnosticsExport;
+
+  /// No description provided for @diagnosticsClear.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح السجل'**
+  String get diagnosticsClear;
+
+  /// No description provided for @diagnosticsCleared.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم مسح السجل'**
+  String get diagnosticsCleared;
+
+  /// No description provided for @diagnosticsEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد سجل بعد'**
+  String get diagnosticsEmpty;
+
+  /// No description provided for @diagnosticsExportFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تصدير السجل'**
+  String get diagnosticsExportFailed;
 }
 
 class _AppLocalizationsDelegate

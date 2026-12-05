@@ -1436,4 +1436,26 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get diagnosticsTitle => 'Diagnostics';
+
+  @override
+  String get diagnosticsHint =>
+      'An internal log of states, errors and timings. It holds no source names or addresses.';
+
+  @override
+  String get diagnosticsExport => 'Export log';
+
+  @override
+  String get diagnosticsClear => 'Clear log';
+
+  @override
+  String get diagnosticsCleared => 'Log cleared';
+
+  @override
+  String get diagnosticsEmpty => 'No log yet';
+
+  @override
+  String get diagnosticsExportFailed => 'Couldn\'t export the log';
 }

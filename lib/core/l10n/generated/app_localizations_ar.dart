@@ -1451,4 +1451,26 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get diagnosticsTitle => 'التشخيص';
+
+  @override
+  String get diagnosticsHint =>
+      'سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.';
+
+  @override
+  String get diagnosticsExport => 'تصدير السجل';
+
+  @override
+  String get diagnosticsClear => 'مسح السجل';
+
+  @override
+  String get diagnosticsCleared => 'تم مسح السجل';
+
+  @override
+  String get diagnosticsEmpty => 'لا يوجد سجل بعد';
+
+  @override
+  String get diagnosticsExportFailed => 'تعذّر تصدير السجل';
 }

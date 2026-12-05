@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/app.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/system/night_mode.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
@@ -36,6 +37,8 @@ Future<void> main() async {
   };
 
   WidgetsFlutterBinding.ensureInitialized();
+  // The diagnostics log runs in release too; it only holds internal ids.
+  await DiagnosticsLog.instance.initialize();
   await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
     DeviceOrientation.portraitUp,
   ]);
