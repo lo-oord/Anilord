@@ -1070,6 +1070,12 @@ abstract class AppLocalizations {
   /// **'دائمًا'**
   String get dataSaverAlways;
 
+  /// No description provided for @detailsAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'التفاصيل'**
+  String get detailsAction;
+
   /// No description provided for @settingsSectionAbout.
   ///
   /// In ar, this message translates to:

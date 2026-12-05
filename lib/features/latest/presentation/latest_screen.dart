@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
@@ -24,7 +23,7 @@ import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/latest/presentation/widgets/continue_watching_row.dart';
 import 'package:anilord/features/latest/presentation/widgets/hero_carousel.dart';
-import 'package:anilord/features/player/domain/player_launch.dart';
+import 'package:anilord/features/latest/presentation/widgets/episode_action_sheet.dart';
 
 /// The Latest tab: a featured hero over the newest episodes, with
 /// pull-to-refresh and endless scrolling across every catalogue.
@@ -350,10 +349,8 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     final Widget card = AnimeListCard.episode(
       episode: item,
       pending: !_settled.contains(item.episodeRef.opaque),
-      onTap: () => context.push(
-        '/watch/${item.episodeRef.opaque}',
-        extra: PlayerLaunch(anime: item.anime, episodeRef: item.episodeRef),
-      ),
+      heroTag: item.episodeRef.opaque,
+      onTap: () => showEpisodeActionSheet(context, item),
     );
     final bool isNew = _entered.add(item.episodeRef.opaque);
     if (!isNew) return card;

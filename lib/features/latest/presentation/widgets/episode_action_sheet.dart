@@ -1,0 +1,209 @@
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/sources/models/latest_episode.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/relative_time.dart';
+import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/features/player/domain/player_launch.dart';
+
+const Color _amber = Color(0xFFF5B301);
+
+/// The floating actions for a freshly released episode: play it here, or open
+/// the title it belongs to.
+Future<void> showEpisodeActionSheet(BuildContext context, LatestEpisode item) {
+  return AppSheets.raw<void>(
+    context,
+    builder: (BuildContext sheetContext) => _EpisodeActions(item: item),
+  );
+}
+
+class _EpisodeActions extends ConsumerWidget {
+  const _EpisodeActions({required this.item});
+
+  final LatestEpisode item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final double ratio = MediaQuery.devicePixelRatioOf(context);
+    final TextStyle muted = theme.textTheme.bodySmall!.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Hero(
+                tag: 'anime-cover:${item.episodeRef.opaque}',
+                child: AppNetworkImage(
+                  url: item.coverUrl,
+                  width: 84,
+                  height: 126,
+                  radius: AppRadii.large,
+                  cacheWidth: (84 * ratio).round(),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      item.animeTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      l10n.episodeBadge(item.episodeNumber),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (item.genres.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xxs + 2),
+                      Text(
+                        item.genres.take(3).join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: muted,
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xxs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        if (item.rating != null)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              const Icon(
+                                PhosphorIconsFill.star,
+                                size: 13,
+                                color: _amber,
+                              ),
+                              const SizedBox(width: AppSpacing.xxs),
+                              Text(
+                                item.rating!.toStringAsFixed(1),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        if (item.releasedAt != null)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                PhosphorIconsRegular.clock,
+                                size: 13,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: AppSpacing.xxs),
+                              Text(
+                                relativeReleaseTime(
+                                  context,
+                                  l10n,
+                                  item.releasedAt!,
+                                  DateTime.now(),
+                                ),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: <Widget>[
+              Expanded(
+                flex: 3,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    context.push(
+                      '/watch/${item.episodeRef.opaque}',
+                      extra: PlayerLaunch(
+                        anime: item.anime,
+                        episodeRef: item.episodeRef,
+                      ),
+                    );
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.primary,
+                    foregroundColor: scheme.onPrimary,
+                    minimumSize: const Size.fromHeight(52),
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(PhosphorIconsFill.play, size: 18),
+                  label: Text(
+                    l10n.watchNow,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                flex: 2,
+                child: FilledButton.tonalIcon(
+                  onPressed: () {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    context.push('/anime/${item.animeRef.opaque}');
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerHighest,
+                    foregroundColor: scheme.onSurface,
+                    minimumSize: const Size.fromHeight(52),
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(PhosphorIconsRegular.info, size: 18),
+                  label: Text(
+                    l10n.detailsAction,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ).animate().fadeIn(duration: 180.ms).slideY(begin: 0.03, end: 0),
+    );
+  }
+}

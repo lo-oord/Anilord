@@ -32,6 +32,7 @@ class AnimeListCard extends StatefulWidget {
   AnimeListCard.episode({
     required LatestEpisode episode,
     bool pending = false,
+    String? heroTag,
     VoidCallback? onTap,
     Key? key,
   }) : this._(
@@ -43,6 +44,7 @@ class AnimeListCard extends StatefulWidget {
          rating: episode.rating,
          coverUrl: episode.coverUrl,
          badge: AnimeCardBadge.episode(episode.episodeNumber),
+         heroTag: heroTag,
          releasedAt: episode.releasedAt,
          onTap: onTap,
        );

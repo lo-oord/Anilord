@@ -566,6 +566,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dataSaverAlways => 'دائمًا';
 
   @override
+  String get detailsAction => 'التفاصيل';
+
+  @override
   String get settingsSectionAbout => 'حول التطبيق';
 
   @override

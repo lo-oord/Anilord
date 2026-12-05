@@ -255,6 +255,7 @@
   "dataSaverOff": "Off",
   "dataSaverMobile": "On mobile data only",
   "dataSaverAlways": "Always",
+  "detailsAction": "Details",
   "settingsSectionAbout": "About",
   "settingsLanguage": "Language",
   "languageArabic": "Arabic",

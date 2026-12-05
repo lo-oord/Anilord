@@ -558,6 +558,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataSaverAlways => 'Always';
 
   @override
+  String get detailsAction => 'Details';
+
+  @override
   String get settingsSectionAbout => 'About';
 
   @override
