@@ -153,13 +153,13 @@ class _GoogleMarkPainter extends CustomPainter {
     }
 
     const double pi = 3.1415926535897932;
-    // Clockwise from the opening on the right: blue, green, yellow, red.
-    arc(_blue, -pi * 0.42, pi * 0.42);
-    arc(_green, 0.08, pi * 0.42);
-    arc(_yellow, pi * 0.5, pi * 0.5);
-    arc(_red, pi, pi * 0.42);
+    // Four equal arcs, one per colour, centred on the four sides.
+    arc(_blue, -3 * pi / 4, pi / 2);
+    arc(_green, -pi / 4, pi / 2);
+    arc(_yellow, pi / 4, pi / 2);
+    arc(_red, 3 * pi / 4, pi / 2);
 
-    // The red bar that reaches from the middle to the right edge.
+    // The blue bar that reaches from the middle to the right edge.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(
@@ -170,7 +170,7 @@ class _GoogleMarkPainter extends CustomPainter {
         ),
         Radius.circular(stroke / 2),
       ),
-      Paint()..color = _red,
+      Paint()..color = _blue,
     );
   }
 
