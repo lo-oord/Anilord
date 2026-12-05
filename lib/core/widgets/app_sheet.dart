@@ -100,6 +100,70 @@ abstract final class AppSheets {
     );
   }
 
+  /// The same floating surface, centred on the screen instead of docked to the
+  /// bottom: for a short, self-contained task that should not cover the page.
+  static Future<T?> centered<T>(
+    BuildContext context, {
+    required WidgetBuilder builder,
+    bool dismissible = true,
+  }) {
+    final ThemeData theme = Theme.of(context);
+    return showGeneralDialog<T>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: dismissible,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.black.withValues(alpha: AppMotion.sheetBarrierAlpha),
+      transitionDuration: AppDurations.dialog,
+      pageBuilder:
+          (
+            BuildContext dialogContext,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+          ) {
+            return PopScope(
+              canPop: dismissible,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Material(
+                      color: AppSheets.surfaceColor(theme),
+                      elevation: AppSheets.surfaceElevation(theme),
+                      shadowColor: Colors.black.withValues(
+                        alpha: AppMotion.sheetShadowAlpha,
+                      ),
+                      shape: AppSheets.surfaceShape(theme),
+                      clipBehavior: Clip.antiAlias,
+                      child: Builder(builder: builder),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+      transitionBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) => FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: AppCurves.standard,
+            ),
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.94, end: 1).animate(
+                CurvedAnimation(parent: animation, curve: AppCurves.standard),
+              ),
+              child: child,
+            ),
+          ),
+    );
+  }
+
   /// A centred dialog for a short question and its answer.
   static Future<T?> dialog<T>(
     BuildContext context, {

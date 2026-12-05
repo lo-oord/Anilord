@@ -8,7 +8,6 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
@@ -32,7 +31,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   static const Duration _minimumDisplay = Duration(milliseconds: 1500);
   static const Duration _fade = Duration(milliseconds: 900);
 
-  bool _visible = false;
   bool _leaving = false;
 
   @override
@@ -47,7 +45,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     // before the route crossfade so the image is already decoded.
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    setState(() => _visible = true);
 
     final Future<void> ready = Future.wait<void>(<Future<void>>[
       ref
@@ -88,21 +85,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Match the native window, which follows the system appearance, so the
-    // hand-off is the same colour on every mode.
-    // Follow the chosen appearance; «النظام» follows the device.
-    final AppThemeMode mode = ref.watch(themeControllerProvider);
-    final bool nativeDark = switch (mode) {
-      AppThemeMode.light => false,
-      AppThemeMode.dark => true,
-      AppThemeMode.system =>
-        MediaQuery.platformBrightnessOf(context) == Brightness.dark,
-    };
+    // The canvas is the one the app itself is drawn on, so the hand-off from
+    // the native window never changes colour — whatever the appearance is.
+    final bool nativeDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: nativeDark ? Colors.black : Colors.white,
       body: AnimatedOpacity(
-        opacity: _leaving ? 0 : (_visible ? 1 : 0),
+        // The native splash already shows the mark, so the first Flutter frame
+        // paints it at full opacity: no blink while the image decodes.
+        opacity: _leaving ? 0 : 1,
         duration: _fade,
         curve: Curves.easeInOut,
         child: Center(

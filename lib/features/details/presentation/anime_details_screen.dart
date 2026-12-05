@@ -20,6 +20,7 @@ import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
@@ -488,13 +489,16 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    summary.title,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      height: 1.15,
+                  GestureDetector(
+                    onLongPress: () => copyAnimeTitle(context, summary.title),
+                    child: Text(
+                      summary.title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                      ),
                     ),
                   ),
                   if (summary.alternativeTitle != null &&

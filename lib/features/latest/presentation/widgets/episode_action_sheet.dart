@@ -7,6 +7,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/utils/relative_time.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
@@ -17,7 +18,7 @@ const Color _amber = Color(0xFFF5B301);
 /// The floating actions for a freshly released episode: play it here, or open
 /// the title it belongs to.
 Future<void> showEpisodeActionSheet(BuildContext context, LatestEpisode item) {
-  return AppSheets.raw<void>(
+  return AppSheets.centered<void>(
     context,
     builder: (BuildContext sheetContext) => _EpisodeActions(item: item),
   );
@@ -67,13 +68,17 @@ class _EpisodeActions extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      item.animeTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
+                    GestureDetector(
+                      onLongPress: () =>
+                          copyAnimeTitle(context, item.animeTitle),
+                      child: Text(
+                        item.animeTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),

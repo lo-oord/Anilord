@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <!-- The periodic episode check survives a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Offered once, in its own card, so long downloads are not killed by the
+         system's battery saver. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <!-- Writing a finished episode into the shared Movies folder on Android
          7–9; Android 10 and newer use MediaStore instead. -->
     <uses-permission

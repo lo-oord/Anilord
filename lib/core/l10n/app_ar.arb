@@ -803,5 +803,33 @@
   "diagnosticsClear": "مسح السجل",
   "diagnosticsCleared": "تم مسح السجل",
   "diagnosticsEmpty": "لا يوجد سجل بعد",
-  "diagnosticsExportFailed": "تعذّر تصدير السجل"
+  "diagnosticsExportFailed": "تعذّر تصدير السجل",
+  "titleCopied": "تم نسخ اسم العمل",
+  "permissionsTitle": "قبل أن نبدأ",
+  "permissionsIntro": "كل صلاحية تُطلب في وقتها، بشرح واضح، ولا تُستخدم إلا لما هو مذكور.",
+  "permissionsStep": "الصلاحية {step} من {total}",
+  "@permissionsStep": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "permissionsAllow": "السماح",
+  "permissionsOpenSettings": "فتح الإعدادات",
+  "permissionsLater": "لاحقاً",
+  "permissionsGranted": "تم",
+  "permissionsDenied": "لم يُمنح الإذن، يمكنك تفعيله من إعدادات الجهاز",
+  "permissionNotificationsTitle": "الإشعارات",
+  "permissionNotificationsBody": "حتى يظهر تنزيل الحلقات وتقدّمه في لوحة إشعارات جهازك، وتصلك الحلقات الجديدة.",
+  "permissionStorageTitle": "التخزين",
+  "permissionStorageBody": "لحفظ الحلقات المنزّلة في ذاكرة الجهاز وقراءتها دون إنترنت.",
+  "permissionBackgroundTitle": "العمل في الخلفية",
+  "permissionBackgroundBody": "ليكمل التنزيل وفحص الحلقات الجديدة بينما التطبيق في الخلفية.",
+  "permissionBatteryTitle": "تحسين البطارية",
+  "permissionBatteryBody": "استثناء التطبيق من تحسين البطارية يمنع النظام من قطع التنزيل الطويل.",
+  "permissionAllDone": "كل شيء جاهز"
 }

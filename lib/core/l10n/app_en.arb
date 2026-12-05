@@ -723,5 +723,33 @@
   "diagnosticsClear": "Clear log",
   "diagnosticsCleared": "Log cleared",
   "diagnosticsEmpty": "No log yet",
-  "diagnosticsExportFailed": "Couldn't export the log"
+  "diagnosticsExportFailed": "Couldn't export the log",
+  "titleCopied": "Title copied",
+  "permissionsTitle": "Before we start",
+  "permissionsIntro": "Each permission is asked for at its own moment, in plain words, and used only for what it says.",
+  "permissionsStep": "Permission {step} of {total}",
+  "@permissionsStep": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "permissionsAllow": "Allow",
+  "permissionsOpenSettings": "Open settings",
+  "permissionsLater": "Later",
+  "permissionsGranted": "Done",
+  "permissionsDenied": "Not granted — you can turn it on in the device settings",
+  "permissionNotificationsTitle": "Notifications",
+  "permissionNotificationsBody": "So downloads and their progress show in your device's notification shade, and new episodes reach you.",
+  "permissionStorageTitle": "Storage",
+  "permissionStorageBody": "To keep downloaded episodes on the device and read them offline.",
+  "permissionBackgroundTitle": "Background work",
+  "permissionBackgroundBody": "So a download and the new-episode check continue while the app is in the background.",
+  "permissionBatteryTitle": "Battery optimisation",
+  "permissionBatteryBody": "Exempting the app stops the system from cutting a long download short.",
+  "permissionAllDone": "All set"
 }

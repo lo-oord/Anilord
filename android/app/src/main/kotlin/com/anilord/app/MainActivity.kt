@@ -1,6 +1,7 @@
 package com.anilord.app
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.UiModeManager
 import android.content.ContentValues
 import android.content.Context
@@ -11,6 +12,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
 import java.io.File
@@ -41,6 +43,19 @@ class MainActivity : FlutterActivity() {
             (if (night == Configuration.UI_MODE_NIGHT_UNDEFINED)
                 newBase.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             else night)
+        // Android 12 and newer draw the very first splash themselves, from the
+        // app's own night mode: keep that in step with the saved appearance so a
+        // light app never opens on a dark splash.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val manager = newBase.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
+            manager.setApplicationNightMode(
+                when (stored) {
+                    "light" -> UiModeManager.MODE_NIGHT_NO
+                    "dark" -> UiModeManager.MODE_NIGHT_YES
+                    else -> UiModeManager.MODE_NIGHT_AUTO
+                }
+            )
+        }
         super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
     private val mediaChannel = "com.anilord.app/media"
@@ -64,6 +79,30 @@ class MainActivity : FlutterActivity() {
                         }
                         startActivity(intent)
                         result.success(null)
+                    }
+                    "storageStatus" -> result.success(storageGranted())
+                    "backgroundStatus" -> result.success(!backgroundRestricted())
+                    "backgroundSettings" -> {
+                        openSystemSettings(Settings.ACTION_APP_BATTERY_USAGE)
+                        result.success(null)
+                    }
+                    "batteryStatus" -> result.success(ignoringBatteryOptimizations())
+                    "requestIgnoreBattery" -> {
+                        val asked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            try {
+                                startActivity(
+                                    Intent(
+                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        Uri.parse("package:$packageName")
+                                    )
+                                )
+                                true
+                            } catch (error: Throwable) {
+                                false
+                            }
+                        } else false
+                        if (!asked) openSystemSettings(Settings.ACTION_APP_BATTERY_USAGE)
+                        result.success(asked)
                     }
                     "setNightMode" -> {
                         val mode = call.argument<String>("mode") ?: "system"
@@ -110,6 +149,46 @@ class MainActivity : FlutterActivity() {
     }
 
     // ------------------------------------------------------------ permission
+
+    /// The shared Movies folder needs a permission only on Android 9 and older;
+    /// from Android 10 the app writes through MediaStore without one.
+    private fun storageGranted(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return true
+        return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun backgroundRestricted(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        return manager.isBackgroundRestricted
+    }
+
+    private fun ignoringBatteryOptimizations(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        val manager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return manager.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    /// The app's own background page on every skin, with the details screen as
+    /// the fallback when a manufacturer hides it.
+    private fun openSystemSettings(action: String) {
+        val intent = Intent(action, Uri.parse("package:$packageName"))
+        try {
+            startActivity(intent)
+        } catch (error: Throwable) {
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (ignored: Throwable) {
+                // Nothing else to open.
+            }
+        }
+    }
 
     private fun requestStoragePermission(result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

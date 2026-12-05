@@ -6,6 +6,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
+import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/relative_time.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
@@ -105,6 +106,8 @@ class _AnimeListCardState extends State<AnimeListCard> {
       curve: AppCurves.standard,
       child: InkWell(
         onTap: widget.onTap,
+        // A long press is the quiet way to take the title with you.
+        onLongPress: () => copyAnimeTitle(context, widget.title),
         onHighlightChanged: (bool highlighted) =>
             setState(() => _pressed = highlighted),
         borderRadius: AppRadii.largeShape,

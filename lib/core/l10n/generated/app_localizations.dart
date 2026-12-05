@@ -2659,6 +2659,114 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تعذّر تصدير السجل'**
   String get diagnosticsExportFailed;
+
+  /// No description provided for @titleCopied.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم نسخ اسم العمل'**
+  String get titleCopied;
+
+  /// No description provided for @permissionsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قبل أن نبدأ'**
+  String get permissionsTitle;
+
+  /// No description provided for @permissionsIntro.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل صلاحية تُطلب في وقتها، بشرح واضح، ولا تُستخدم إلا لما هو مذكور.'**
+  String get permissionsIntro;
+
+  /// No description provided for @permissionsStep.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصلاحية {step} من {total}'**
+  String permissionsStep(int step, int total);
+
+  /// No description provided for @permissionsAllow.
+  ///
+  /// In ar, this message translates to:
+  /// **'السماح'**
+  String get permissionsAllow;
+
+  /// No description provided for @permissionsOpenSettings.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح الإعدادات'**
+  String get permissionsOpenSettings;
+
+  /// No description provided for @permissionsLater.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقاً'**
+  String get permissionsLater;
+
+  /// No description provided for @permissionsGranted.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم'**
+  String get permissionsGranted;
+
+  /// No description provided for @permissionsDenied.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُمنح الإذن، يمكنك تفعيله من إعدادات الجهاز'**
+  String get permissionsDenied;
+
+  /// No description provided for @permissionNotificationsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإشعارات'**
+  String get permissionNotificationsTitle;
+
+  /// No description provided for @permissionNotificationsBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'حتى يظهر تنزيل الحلقات وتقدّمه في لوحة إشعارات جهازك، وتصلك الحلقات الجديدة.'**
+  String get permissionNotificationsBody;
+
+  /// No description provided for @permissionStorageTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'التخزين'**
+  String get permissionStorageTitle;
+
+  /// No description provided for @permissionStorageBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'لحفظ الحلقات المنزّلة في ذاكرة الجهاز وقراءتها دون إنترنت.'**
+  String get permissionStorageBody;
+
+  /// No description provided for @permissionBackgroundTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'العمل في الخلفية'**
+  String get permissionBackgroundTitle;
+
+  /// No description provided for @permissionBackgroundBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'ليكمل التنزيل وفحص الحلقات الجديدة بينما التطبيق في الخلفية.'**
+  String get permissionBackgroundBody;
+
+  /// No description provided for @permissionBatteryTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحسين البطارية'**
+  String get permissionBatteryTitle;
+
+  /// No description provided for @permissionBatteryBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'استثناء التطبيق من تحسين البطارية يمنع النظام من قطع التنزيل الطويل.'**
+  String get permissionBatteryBody;
+
+  /// No description provided for @permissionAllDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل شيء جاهز'**
+  String get permissionAllDone;
 }
 
 class _AppLocalizationsDelegate

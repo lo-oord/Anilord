@@ -106,7 +106,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       children: [
         Center(
           child: Image.asset(
-            'assets/branding/logo.png',
+            'assets/branding/logo_cutout.png',
             width: 96,
             fit: BoxFit.contain,
           ),

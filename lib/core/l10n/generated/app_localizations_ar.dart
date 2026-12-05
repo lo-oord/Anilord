@@ -1473,4 +1473,66 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get diagnosticsExportFailed => 'تعذّر تصدير السجل';
+
+  @override
+  String get titleCopied => 'تم نسخ اسم العمل';
+
+  @override
+  String get permissionsTitle => 'قبل أن نبدأ';
+
+  @override
+  String get permissionsIntro =>
+      'كل صلاحية تُطلب في وقتها، بشرح واضح، ولا تُستخدم إلا لما هو مذكور.';
+
+  @override
+  String permissionsStep(int step, int total) {
+    return 'الصلاحية $step من $total';
+  }
+
+  @override
+  String get permissionsAllow => 'السماح';
+
+  @override
+  String get permissionsOpenSettings => 'فتح الإعدادات';
+
+  @override
+  String get permissionsLater => 'لاحقاً';
+
+  @override
+  String get permissionsGranted => 'تم';
+
+  @override
+  String get permissionsDenied =>
+      'لم يُمنح الإذن، يمكنك تفعيله من إعدادات الجهاز';
+
+  @override
+  String get permissionNotificationsTitle => 'الإشعارات';
+
+  @override
+  String get permissionNotificationsBody =>
+      'حتى يظهر تنزيل الحلقات وتقدّمه في لوحة إشعارات جهازك، وتصلك الحلقات الجديدة.';
+
+  @override
+  String get permissionStorageTitle => 'التخزين';
+
+  @override
+  String get permissionStorageBody =>
+      'لحفظ الحلقات المنزّلة في ذاكرة الجهاز وقراءتها دون إنترنت.';
+
+  @override
+  String get permissionBackgroundTitle => 'العمل في الخلفية';
+
+  @override
+  String get permissionBackgroundBody =>
+      'ليكمل التنزيل وفحص الحلقات الجديدة بينما التطبيق في الخلفية.';
+
+  @override
+  String get permissionBatteryTitle => 'تحسين البطارية';
+
+  @override
+  String get permissionBatteryBody =>
+      'استثناء التطبيق من تحسين البطارية يمنع النظام من قطع التنزيل الطويل.';
+
+  @override
+  String get permissionAllDone => 'كل شيء جاهز';
 }

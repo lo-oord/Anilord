@@ -1458,4 +1458,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diagnosticsExportFailed => 'Couldn\'t export the log';
+
+  @override
+  String get titleCopied => 'Title copied';
+
+  @override
+  String get permissionsTitle => 'Before we start';
+
+  @override
+  String get permissionsIntro =>
+      'Each permission is asked for at its own moment, in plain words, and used only for what it says.';
+
+  @override
+  String permissionsStep(int step, int total) {
+    return 'Permission $step of $total';
+  }
+
+  @override
+  String get permissionsAllow => 'Allow';
+
+  @override
+  String get permissionsOpenSettings => 'Open settings';
+
+  @override
+  String get permissionsLater => 'Later';
+
+  @override
+  String get permissionsGranted => 'Done';
+
+  @override
+  String get permissionsDenied =>
+      'Not granted — you can turn it on in the device settings';
+
+  @override
+  String get permissionNotificationsTitle => 'Notifications';
+
+  @override
+  String get permissionNotificationsBody =>
+      'So downloads and their progress show in your device\'s notification shade, and new episodes reach you.';
+
+  @override
+  String get permissionStorageTitle => 'Storage';
+
+  @override
+  String get permissionStorageBody =>
+      'To keep downloaded episodes on the device and read them offline.';
+
+  @override
+  String get permissionBackgroundTitle => 'Background work';
+
+  @override
+  String get permissionBackgroundBody =>
+      'So a download and the new-episode check continue while the app is in the background.';
+
+  @override
+  String get permissionBatteryTitle => 'Battery optimisation';
+
+  @override
+  String get permissionBatteryBody =>
+      'Exempting the app stops the system from cutting a long download short.';
+
+  @override
+  String get permissionAllDone => 'All set';
 }

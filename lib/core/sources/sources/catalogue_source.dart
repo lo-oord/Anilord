@@ -181,17 +181,27 @@ class CatalogueSource implements AnimeSource {
 
   @override
   Future<AnimeDetails> getDetails(AnimeRef ref) async {
-    final body = await _index.query(
-      index: 'series',
-      params: <String, Object?>{
-        'page': 0,
-        'hitsPerPage': 1,
-        'attributesToRetrieve': seriesAttributes,
-        'facetFilters': <String>['objectID:${ref.key}', 'anime_id:${ref.key}'],
-      },
-    );
-    var source = body.list('hits').firstOrNull;
-    if (source is! Map) {
+    // Algolia combines several facet filters with AND, and a document carries
+    // either `objectID` or `anime_id` — never both — so they are asked for one
+    // at a time instead of together.
+    Map<String, dynamic>? source;
+    for (final String field in <String>['objectID', 'anime_id']) {
+      final body = await _index.query(
+        index: 'series',
+        params: <String, Object?>{
+          'page': 0,
+          'hitsPerPage': 1,
+          'attributesToRetrieve': seriesAttributes,
+          'facetFilters': <String>['$field:${ref.key}'],
+        },
+      );
+      final Object? hit = body.list('hits').firstOrNull;
+      if (hit is Map) {
+        source = hit.cast<String, dynamic>();
+        break;
+      }
+    }
+    if (source == null) {
       final fallback = await _index.query(
         index: 'series',
         params: <String, Object?>{
@@ -201,10 +211,11 @@ class CatalogueSource implements AnimeSource {
           'attributesToRetrieve': seriesAttributes,
         },
       );
-      source = fallback.list('hits').firstOrNull;
+      final Object? hit = fallback.list('hits').firstOrNull;
+      if (hit is Map) source = hit.cast<String, dynamic>();
     }
-    if (source is! Map) throw const NotFoundFailure();
-    return _mapDetails(source.cast<String, dynamic>());
+    if (source == null) throw const NotFoundFailure();
+    return _mapDetails(source);
   }
 
   @override
@@ -353,7 +364,7 @@ class CatalogueSource implements AnimeSource {
       ref: AnimeRef(
         sourceId: id,
         key: itemId,
-        path: _canonicalPath(hit.str('doc_ref'), itemId),
+        path: _canonicalPath(hit.str('doc_ref'), hit.str('path'), itemId),
       ),
       title:
           hit.str('name') ??
@@ -418,7 +429,7 @@ class CatalogueSource implements AnimeSource {
     final episodeName = pick('episode_name');
     final episodeNumber =
         _firstNumber(episodeId) ?? _firstNumber(episodeName) ?? 0;
-    final path = _canonicalPath(pick('doc_ref'), animeId);
+    final path = _canonicalPath(pick('doc_ref'), pick('path'), animeId);
     final cover =
         pick('poster_uri') ??
         pick('poster_url_aniList') ??
@@ -511,10 +522,8 @@ class CatalogueSource implements AnimeSource {
     }
   }
 
-  static String _canonicalPath(String? docRef, String key) {
-    final clean = (docRef ?? '').trim();
-    return clean.isEmpty ? 'anime_list/$key' : clean;
-  }
+  static String _canonicalPath(String? docRef, String? path, String key) =>
+      canonicalAnimePath(docRef: docRef, path: path, key: key);
 
   /// The score a hit publishes, from the nested map or the flat field.
   static double? _ratingOf(Map<String, dynamic> hit) {
@@ -563,6 +572,27 @@ class CatalogueSource implements AnimeSource {
     if (!kDebugMode) return;
     debugPrint('[catalogue:$step] ${error.runtimeType}');
   }
+}
+
+/// The Firestore path of one title, whatever the index published.
+///
+/// A good share of the catalogue's records carry their document reference with
+/// a leading slash (`/anime_list/…`), which Firestore rejects as a document
+/// path and which silently hid every episode of those titles. The clean
+/// `path` field is preferred, the slashes are always trimmed, and a bare key is
+/// expanded into the `anime_list` collection.
+String canonicalAnimePath({
+  String? docRef,
+  String? path,
+  required String key,
+}) {
+  String clean = (path ?? '').trim();
+  if (clean.isEmpty) clean = (docRef ?? '').trim();
+  clean = clean.replaceFirst(RegExp(r'^/+'), '');
+  clean = clean.replaceFirst(RegExp(r'/+$'), '');
+  if (clean.isEmpty) return 'anime_list/$key';
+  if (!clean.contains('/')) return 'anime_list/$clean';
+  return clean;
 }
 
 enum _Flavor { pixelDrain, mediaFire, direct, browser }

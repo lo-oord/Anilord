@@ -306,6 +306,21 @@ class NotificationService {
     }
   }
 
+  /// Whether the system will actually show a notification right now: the
+  /// permission, the channel and the app's own switch all have to agree.
+  Future<bool> areEnabled() async {
+    try {
+      final AndroidFlutterLocalNotificationsPlugin? android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android == null) return _ready;
+      return await android.areNotificationsEnabled() ?? _ready;
+    } on Object {
+      return _ready;
+    }
+  }
+
   /// Asks for the Android 13+ permission. Older devices answer yes.
   ///
   /// The answer is kept for the session: Android shows its dialog once, and a
