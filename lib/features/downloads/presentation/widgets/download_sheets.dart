@@ -12,6 +12,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_selection_sheet.dart';
 
 Future<T?> _sheet<T>(
   BuildContext context,
@@ -299,10 +300,25 @@ Future<void> showEpisodeDownloadMenu(
           label: l10n.downloadRemaining,
           onTap: () => Navigator.of(context).pop(remaining.length),
         ),
+      _option(
+        context,
+        icon: PhosphorIconsRegular.listChecks,
+        label: l10n.downloadSelectEpisodes,
+        onTap: () => Navigator.of(context).pop(-1),
+      ),
     ],
     subtitle: anime.title,
   );
   if (pick == null || !context.mounted) return;
+  if (pick < 0) {
+    await showDownloadSelectionSheet(
+      context,
+      anime,
+      episodes,
+      resumeNumber: resumeNumber,
+    );
+    return;
+  }
   unawaited(_enqueue(context, anime, remaining.take(pick).toList()));
 }
 

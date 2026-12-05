@@ -42,13 +42,15 @@ class NotificationSettingsController extends Notifier<NotificationPreferences> {
     NotificationPreferences next, {
     required bool askPermission,
   }) async {
-    if (askPermission && !await NotificationService.instance.requestPermission()) {
-      return false;
+    var granted = true;
+    if (askPermission) {
+      granted = await NotificationService.instance.requestPermission();
     }
     final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
     state = next;
     await next.save(preferences);
     await NotificationScheduler.sync(next);
-    return true;
+    // A refusal keeps the switch on so the centre still records everything.
+    return granted;
   }
 }

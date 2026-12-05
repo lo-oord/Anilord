@@ -11,8 +11,10 @@ import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
+import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:anilord/features/notifications/domain/app_notification.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
 
 const String _checkTask = 'anilord_episode_check';
@@ -47,7 +49,7 @@ abstract final class NotificationScheduler {
     }
   }
 
-  /// The check runs every two hours, on a network, with enough battery.
+  /// The check runs every twenty minutes, on a network, with enough battery.
   static Future<void> sync(NotificationPreferences preferences) async {
     await initialize();
     if (!_initialized) return;
@@ -56,7 +58,7 @@ abstract final class NotificationScheduler {
         await Workmanager().registerPeriodicTask(
           _checkTask,
           _checkTask,
-          frequency: const Duration(hours: 2),
+          frequency: const Duration(minutes: 20),
           constraints: Constraints(
             networkType: NetworkType.connected,
             requiresBatteryNotLow: true,
@@ -134,6 +136,14 @@ abstract final class NotificationRunner {
     }
   }
 
+  /// The remote catalogue configuration the app last accepted, so a domain
+  /// change applies to the background check too.
+  static SourceConfig _sourceConfig(SharedPreferences preferences) =>
+      SourceConfig.tryParse(
+        preferences.getString(StorageKeys.sourceConfig),
+      ) ??
+      SourceConfig.bundled;
+
   static AppLocalizations _localizations(SharedPreferences preferences) {
     final String? code = preferences.getString(StorageKeys.locale);
     return lookupAppLocalizations(
@@ -145,7 +155,9 @@ abstract final class NotificationRunner {
     SharedPreferences preferences,
     NotificationPreferences settings,
   ) async {
-    final AnimeRepository repository = buildAnimeRepository();
+    final AnimeRepository repository = buildAnimeRepository(
+      config: _sourceConfig(preferences),
+    );
     final PagedResult<LatestEpisode> feed;
     try {
       feed = await repository.latestEpisodes();
@@ -266,31 +278,68 @@ abstract final class NotificationRunner {
       }
     }
 
+    final List<LatestEpisode> targets = <LatestEpisode>[
+      if (settings.libraryAlerts) ...libraryItems,
+      if (settings.newEpisodes) ...otherItems,
+    ];
+    if (targets.isEmpty) return;
+
     final AppLocalizations l10n = _localizations(preferences);
 
-    if (settings.libraryAlerts) {
-      final Set<String> titleSeen = <String>{};
-      for (final LatestEpisode item in libraryItems) {
-        if (!titleSeen.add(item.animeRef.opaque)) continue;
-        await NotificationService.instance.showLibraryEpisode(
-          id: item.episodeRef.opaque.hashCode & 0x7fffffff,
-          title: item.animeTitle,
-          body: l10n.notificationEpisodeAvailable(item.episodeNumber),
-          coverUrl: item.coverUrl,
-          route: '/watch/${item.episodeRef.opaque}',
-        );
-        if (titleSeen.length >= 4) break;
-      }
+    // The centre records them whether or not the system allows a banner.
+    await _record(preferences, l10n, targets);
+
+    if (targets.length > 3) {
+      await NotificationService.instance.showDigest(
+        title: l10n.notificationsEpisodeGroup(targets.length),
+        lines: <String>[
+          for (final LatestEpisode item in targets.take(5)) item.animeTitle,
+        ],
+        route: AppRoutes.notifications,
+      );
+      return;
     }
 
-    if (settings.newEpisodes && otherItems.isNotEmpty) {
-      await NotificationService.instance.showDigest(
-        title: l10n.notificationEpisodesCount(otherItems.length),
-        lines: <String>[
-          for (final LatestEpisode item in otherItems.take(5)) item.animeTitle,
-        ],
-        route: AppRoutes.latest,
+    final Set<String> shown = <String>{};
+    for (final LatestEpisode item in targets) {
+      if (!shown.add(item.episodeRef.opaque)) continue;
+      await NotificationService.instance.showLibraryEpisode(
+        id: item.episodeRef.opaque.hashCode & 0x7fffffff,
+        title: item.animeTitle,
+        body: l10n.episodeAvailableBanner(item.episodeNumber),
+        coverUrl: item.coverUrl,
+        route: '/watch/${item.episodeRef.opaque}',
+        highPriority: library.contains(item.animeRef.opaque),
       );
+      if (shown.length >= 4) break;
     }
+  }
+
+  /// Appends to the small inbox the app folds into its Hive store.
+  static Future<void> _record(
+    SharedPreferences preferences,
+    AppLocalizations l10n,
+    List<LatestEpisode> items,
+  ) async {
+    final List<String> inbox = <String>[
+      ...?preferences.getStringList(StorageKeys.notificationInbox),
+    ];
+    final DateTime now = DateTime.now();
+    for (final LatestEpisode item in items.take(50)) {
+      final AppNotification entry = AppNotification(
+        id: 'ep:${item.episodeRef.opaque}',
+        kind: AppNotificationKind.episode,
+        title: item.animeTitle,
+        body: l10n.episodeAvailableBanner(item.episodeNumber),
+        coverUrl: item.coverUrl,
+        route: '/watch/${item.episodeRef.opaque}',
+        createdAt: now,
+      );
+      inbox.add(jsonEncode(entry.toJson()));
+    }
+    await preferences.setStringList(
+      StorageKeys.notificationInbox,
+      inbox.length > 60 ? inbox.sublist(inbox.length - 60) : inbox,
+    );
   }
 }

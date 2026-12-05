@@ -16,20 +16,29 @@ class DownloadNotifications {
     required String title,
     required String body,
     required int percent,
+    String coverUrl = '',
   }) {
     return NotificationService.instance.showDownloadProgress(
       id: _idOf(downloadId),
       title: title,
       body: body,
       progress: percent,
+      coverUrl: coverUrl,
     );
   }
 
-  Future<void> completed({required String title, required String body}) {
+  Future<void> completed({
+    required String title,
+    required String body,
+    String coverUrl = '',
+    String route = '/downloads',
+  }) {
     return NotificationService.instance.showDownloadComplete(
       id: summaryId,
       title: title,
       body: body,
+      coverUrl: coverUrl,
+      route: route,
     );
   }
 

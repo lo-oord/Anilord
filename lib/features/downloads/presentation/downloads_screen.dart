@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:percent_indicator/percent_indicator.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -11,6 +12,7 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
@@ -69,10 +71,13 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     final bool anyActive = active.any(
       (DownloadItem item) =>
           item.status == DownloadStatus.downloading ||
+          item.status == DownloadStatus.preparing ||
           item.status == DownloadStatus.queued,
     );
     final bool anyPaused = active.any(
-      (DownloadItem item) => item.status == DownloadStatus.paused,
+      (DownloadItem item) =>
+          item.status == DownloadStatus.paused ||
+          item.status == DownloadStatus.waitingForWifi,
     );
 
     return Scaffold(
@@ -175,11 +180,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     );
   }
 
-  void _message(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
+  void _message(String text) => AppToast.show(context, text);
 }
 
 class _StorageSummary extends ConsumerWidget {
@@ -403,14 +404,17 @@ class _ActiveRow extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              ClipRRect(
-                borderRadius: AppRadii.pillShape,
-                child: LinearProgressIndicator(
-                  value: failed ? 0 : item.progress.clamp(0, 1),
-                  minHeight: 3,
-                  backgroundColor: scheme.surfaceContainerHighest,
-                  color: failed ? scheme.error : scheme.primary,
-                ),
+              LinearPercentIndicator(
+                percent: item.progress.clamp(0, 1),
+                animation: true,
+                animationDuration: 320,
+                lineHeight: 4,
+                barRadius: const Radius.circular(99),
+                padding: EdgeInsets.zero,
+                backgroundColor: scheme.surfaceContainerHighest,
+                progressColor: failed ? scheme.error : scheme.primary,
+                isRTL:
+                    Directionality.of(context) == TextDirection.rtl,
               ),
               const SizedBox(height: 4),
               Text(
@@ -462,6 +466,11 @@ class _ActiveRow extends ConsumerWidget {
   ) {
     if (item.status == DownloadStatus.paused) return l10n.downloadPaused;
     if (item.status == DownloadStatus.queued) return l10n.downloadQueued;
+    if (item.status == DownloadStatus.preparing) return l10n.downloadPreparing;
+    if (item.status == DownloadStatus.waitingForWifi) {
+      return l10n.downloadWaitingWifi;
+    }
+    if (item.status == DownloadStatus.cancelled) return l10n.downloadFailed;
     final String done = formatBytes(context, item.downloadedBytes);
     final String total = item.totalBytes > 0
         ? formatBytes(context, item.totalBytes)

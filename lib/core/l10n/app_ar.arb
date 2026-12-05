@@ -614,5 +614,106 @@
   "routeFailedTitle": "هذه الصفحة غير متاحة",
   "routeFailedBody": "الرابط غير صالح. ارجع ثم أعد المحاولة.",
   "backToHome": "العودة للرئيسية",
-  "librarySaveFailed": "تعذّر الحفظ في المكتبة. أعد المحاولة."
+  "librarySaveFailed": "تعذّر الحفظ في المكتبة. أعد المحاولة.",
+  "notificationsTitle": "الإشعارات",
+  "notificationsMarkAllRead": "تعليم الكل كمقروء",
+  "notificationsClearAllTitle": "مسح كل الإشعارات؟",
+  "notificationsClearAllBody": "ستُفرَّغ القائمة بالكامل. لا يمكن التراجع عن هذا الإجراء.",
+  "notificationsToday": "اليوم",
+  "notificationsYesterday": "أمس",
+  "notificationsOlder": "أقدم",
+  "notificationsEmpty": "لا إشعارات بعد",
+  "notificationsDownloadDone": "تم تنزيل الحلقة {number}",
+  "@notificationsDownloadDone": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsDownloadFailed": "تعذّر تنزيل الحلقة {number}",
+  "@notificationsDownloadFailed": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadPreparing": "جارٍ التحضير",
+  "downloadWaitingWifi": "بانتظار Wi-Fi",
+  "downloadEtaMinutes": "متبقٍ {minutes} د",
+  "@downloadEtaMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDownloadNotifications": "إشعارات التنزيل",
+  "settingsAutoResume": "استئناف التنزيلات تلقائياً",
+  "downloadSelectEpisodes": "اختيار الحلقات",
+  "downloadSelectAll": "الكل",
+  "downloadSelectUnwatched": "غير المُشاهدة",
+  "downloadSelectCurrentRange": "النطاق الحالي",
+  "downloadSelectFromTo": "من – إلى",
+  "downloadSelectedCount": "تنزيل ({count})",
+  "@downloadSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadSelectTitle": "اختيار الحلقات",
+  "downloadSelectQuality": "الجودة",
+  "downloadEstimatedSize": "~ {size}",
+  "@downloadEstimatedSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "episodeAvailableBanner": "الحلقة {number} متوفرة الآن 🎉🎉",
+  "@episodeAvailableBanner": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsEpisodeGroup": "{count, plural, =0{لا حلقات جديدة} =1{حلقة جديدة} =2{حلقتان جديدتان} few{{count} حلقات جديدة} many{{count} حلقة جديدة} other{{count} حلقات جديدة}}",
+  "@notificationsEpisodeGroup": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeNow": "الآن",
+  "timeMinutesAgo": "قبل {minutes} د",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHoursAgo": "قبل {hours} س",
+  "@timeHoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "timeDaysAgo": "قبل {days} ي",
+  "@timeDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationDeleted": "تم حذف الإشعار"
 }

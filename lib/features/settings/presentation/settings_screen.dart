@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/features/notifications/presentation/widgets/notification_bell.dart';
 import 'package:anilord/features/settings/presentation/sections/about_section.dart';
 import 'package:anilord/features/settings/presentation/sections/appearance_section.dart';
 import 'package:anilord/features/settings/presentation/sections/downloads_section.dart';
@@ -21,10 +22,12 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.md,
-            AppSpacing.xl,
+        child: Stack(
+          children: <Widget>[
+            ListView(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.md,
+                AppSpacing.xl,
             AppSpacing.md,
             FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
           ),
@@ -44,7 +47,14 @@ class SettingsScreen extends StatelessWidget {
             const PlayerSection(),
             const DownloadsSection(),
             const NotificationsSection(),
-            const AboutSection(),
+                const AboutSection(),
+              ],
+            ),
+            const PositionedDirectional(
+              top: 0,
+              end: AppSpacing.sm,
+              child: NotificationBell(),
+            ),
           ],
         ),
       ),

@@ -2197,6 +2197,192 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تعذّر الحفظ في المكتبة. أعد المحاولة.'**
   String get librarySaveFailed;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإشعارات'**
+  String get notificationsTitle;
+
+  /// No description provided for @notificationsMarkAllRead.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعليم الكل كمقروء'**
+  String get notificationsMarkAllRead;
+
+  /// No description provided for @notificationsClearAllTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح كل الإشعارات؟'**
+  String get notificationsClearAllTitle;
+
+  /// No description provided for @notificationsClearAllBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستُفرَّغ القائمة بالكامل. لا يمكن التراجع عن هذا الإجراء.'**
+  String get notificationsClearAllBody;
+
+  /// No description provided for @notificationsToday.
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم'**
+  String get notificationsToday;
+
+  /// No description provided for @notificationsYesterday.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمس'**
+  String get notificationsYesterday;
+
+  /// No description provided for @notificationsOlder.
+  ///
+  /// In ar, this message translates to:
+  /// **'أقدم'**
+  String get notificationsOlder;
+
+  /// No description provided for @notificationsEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا إشعارات بعد'**
+  String get notificationsEmpty;
+
+  /// No description provided for @notificationsDownloadDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تنزيل الحلقة {number}'**
+  String notificationsDownloadDone(int number);
+
+  /// No description provided for @notificationsDownloadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تنزيل الحلقة {number}'**
+  String notificationsDownloadFailed(int number);
+
+  /// No description provided for @downloadPreparing.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التحضير'**
+  String get downloadPreparing;
+
+  /// No description provided for @downloadWaitingWifi.
+  ///
+  /// In ar, this message translates to:
+  /// **'بانتظار Wi-Fi'**
+  String get downloadWaitingWifi;
+
+  /// No description provided for @downloadEtaMinutes.
+  ///
+  /// In ar, this message translates to:
+  /// **'متبقٍ {minutes} د'**
+  String downloadEtaMinutes(int minutes);
+
+  /// No description provided for @settingsDownloadNotifications.
+  ///
+  /// In ar, this message translates to:
+  /// **'إشعارات التنزيل'**
+  String get settingsDownloadNotifications;
+
+  /// No description provided for @settingsAutoResume.
+  ///
+  /// In ar, this message translates to:
+  /// **'استئناف التنزيلات تلقائياً'**
+  String get settingsAutoResume;
+
+  /// No description provided for @downloadSelectEpisodes.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار الحلقات'**
+  String get downloadSelectEpisodes;
+
+  /// No description provided for @downloadSelectAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكل'**
+  String get downloadSelectAll;
+
+  /// No description provided for @downloadSelectUnwatched.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير المُشاهدة'**
+  String get downloadSelectUnwatched;
+
+  /// No description provided for @downloadSelectCurrentRange.
+  ///
+  /// In ar, this message translates to:
+  /// **'النطاق الحالي'**
+  String get downloadSelectCurrentRange;
+
+  /// No description provided for @downloadSelectFromTo.
+  ///
+  /// In ar, this message translates to:
+  /// **'من – إلى'**
+  String get downloadSelectFromTo;
+
+  /// No description provided for @downloadSelectedCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنزيل ({count})'**
+  String downloadSelectedCount(int count);
+
+  /// No description provided for @downloadSelectTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار الحلقات'**
+  String get downloadSelectTitle;
+
+  /// No description provided for @downloadSelectQuality.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجودة'**
+  String get downloadSelectQuality;
+
+  /// No description provided for @downloadEstimatedSize.
+  ///
+  /// In ar, this message translates to:
+  /// **'~ {size}'**
+  String downloadEstimatedSize(String size);
+
+  /// No description provided for @episodeAvailableBanner.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة {number} متوفرة الآن 🎉🎉'**
+  String episodeAvailableBanner(int number);
+
+  /// No description provided for @notificationsEpisodeGroup.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{لا حلقات جديدة} =1{حلقة جديدة} =2{حلقتان جديدتان} few{{count} حلقات جديدة} many{{count} حلقة جديدة} other{{count} حلقات جديدة}}'**
+  String notificationsEpisodeGroup(int count);
+
+  /// No description provided for @timeNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'الآن'**
+  String get timeNow;
+
+  /// No description provided for @timeMinutesAgo.
+  ///
+  /// In ar, this message translates to:
+  /// **'قبل {minutes} د'**
+  String timeMinutesAgo(int minutes);
+
+  /// No description provided for @timeHoursAgo.
+  ///
+  /// In ar, this message translates to:
+  /// **'قبل {hours} س'**
+  String timeHoursAgo(int hours);
+
+  /// No description provided for @timeDaysAgo.
+  ///
+  /// In ar, this message translates to:
+  /// **'قبل {days} ي'**
+  String timeDaysAgo(int days);
+
+  /// No description provided for @notificationDeleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حذف الإشعار'**
+  String get notificationDeleted;
 }
 
 class _AppLocalizationsDelegate

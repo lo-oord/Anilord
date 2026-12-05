@@ -5,14 +5,28 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 
 /// Where an episode download stands.
-enum DownloadStatus { queued, downloading, paused, completed, failed }
+enum DownloadStatus {
+  queued,
+  preparing,
+  downloading,
+  paused,
+  waitingForWifi,
+  completed,
+  failed,
+  cancelled,
+}
 
 extension DownloadStatusX on DownloadStatus {
   bool get isActive =>
-      this == DownloadStatus.queued || this == DownloadStatus.downloading;
+      this == DownloadStatus.queued ||
+      this == DownloadStatus.preparing ||
+      this == DownloadStatus.downloading ||
+      this == DownloadStatus.waitingForWifi;
 
   bool get isFinished =>
-      this == DownloadStatus.completed || this == DownloadStatus.failed;
+      this == DownloadStatus.completed ||
+      this == DownloadStatus.failed ||
+      this == DownloadStatus.cancelled;
 }
 
 /// One downloaded (or downloading) episode, persisted across restarts.

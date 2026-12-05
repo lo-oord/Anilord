@@ -77,6 +77,20 @@ jobs:
           mv app-armeabi-v7a-release.apk "Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk"
           mv app-release.apk "Anilord-v${{ steps.version.outputs.version }}-universal.apk"
 
+      - name: Report signing certificate
+        run: |
+          set -euo pipefail
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          if [ -f android/key.properties ]; then
+            echo "Signing: repository keystore (stable)."
+          else
+            echo "Signing: no keystore secret was supplied; the APKs are signed with the runner's debug key and their fingerprints are NOT stable."
+          fi
+          for apk in build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk; do
+            echo "== ${apk}"
+            "$BT/apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-1|SHA-256) digest"
+          done
+
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
         with:

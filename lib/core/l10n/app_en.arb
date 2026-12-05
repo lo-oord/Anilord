@@ -551,5 +551,106 @@
   "routeFailedTitle": "This page is not available",
   "routeFailedBody": "The link was not valid. Go back and try again.",
   "backToHome": "Back to home",
-  "librarySaveFailed": "Could not save to the library. Try again."
+  "librarySaveFailed": "Could not save to the library. Try again.",
+  "notificationsTitle": "Notifications",
+  "notificationsMarkAllRead": "Mark all as read",
+  "notificationsClearAllTitle": "Clear every notification?",
+  "notificationsClearAllBody": "The list is emptied. This cannot be undone.",
+  "notificationsToday": "Today",
+  "notificationsYesterday": "Yesterday",
+  "notificationsOlder": "Older",
+  "notificationsEmpty": "No notifications yet",
+  "notificationsDownloadDone": "Episode {number} finished downloading",
+  "@notificationsDownloadDone": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsDownloadFailed": "Episode {number} could not be downloaded",
+  "@notificationsDownloadFailed": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadPreparing": "Preparing",
+  "downloadWaitingWifi": "Waiting for Wi-Fi",
+  "downloadEtaMinutes": "{minutes} min left",
+  "@downloadEtaMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDownloadNotifications": "Download notifications",
+  "settingsAutoResume": "Resume downloads automatically",
+  "downloadSelectEpisodes": "Choose episodes",
+  "downloadSelectAll": "All",
+  "downloadSelectUnwatched": "Unwatched",
+  "downloadSelectCurrentRange": "Current range",
+  "downloadSelectFromTo": "From – to",
+  "downloadSelectedCount": "Download ({count})",
+  "@downloadSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadSelectTitle": "Choose episodes",
+  "downloadSelectQuality": "Quality",
+  "downloadEstimatedSize": "~ {size}",
+  "@downloadEstimatedSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "episodeAvailableBanner": "Episode {number} is now available 🎉🎉",
+  "@episodeAvailableBanner": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsEpisodeGroup": "{count, plural, =0{No new episodes} =1{1 new episode} other{{count} new episodes}}",
+  "@notificationsEpisodeGroup": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeNow": "Now",
+  "timeMinutesAgo": "{minutes} min ago",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHoursAgo": "{hours} h ago",
+  "@timeHoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "timeDaysAgo": "{days} d ago",
+  "@timeDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationDeleted": "Notification removed"
 }

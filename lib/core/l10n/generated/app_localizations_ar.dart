@@ -1188,4 +1188,128 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get librarySaveFailed => 'تعذّر الحفظ في المكتبة. أعد المحاولة.';
+
+  @override
+  String get notificationsTitle => 'الإشعارات';
+
+  @override
+  String get notificationsMarkAllRead => 'تعليم الكل كمقروء';
+
+  @override
+  String get notificationsClearAllTitle => 'مسح كل الإشعارات؟';
+
+  @override
+  String get notificationsClearAllBody =>
+      'ستُفرَّغ القائمة بالكامل. لا يمكن التراجع عن هذا الإجراء.';
+
+  @override
+  String get notificationsToday => 'اليوم';
+
+  @override
+  String get notificationsYesterday => 'أمس';
+
+  @override
+  String get notificationsOlder => 'أقدم';
+
+  @override
+  String get notificationsEmpty => 'لا إشعارات بعد';
+
+  @override
+  String notificationsDownloadDone(int number) {
+    return 'تم تنزيل الحلقة $number';
+  }
+
+  @override
+  String notificationsDownloadFailed(int number) {
+    return 'تعذّر تنزيل الحلقة $number';
+  }
+
+  @override
+  String get downloadPreparing => 'جارٍ التحضير';
+
+  @override
+  String get downloadWaitingWifi => 'بانتظار Wi-Fi';
+
+  @override
+  String downloadEtaMinutes(int minutes) {
+    return 'متبقٍ $minutes د';
+  }
+
+  @override
+  String get settingsDownloadNotifications => 'إشعارات التنزيل';
+
+  @override
+  String get settingsAutoResume => 'استئناف التنزيلات تلقائياً';
+
+  @override
+  String get downloadSelectEpisodes => 'اختيار الحلقات';
+
+  @override
+  String get downloadSelectAll => 'الكل';
+
+  @override
+  String get downloadSelectUnwatched => 'غير المُشاهدة';
+
+  @override
+  String get downloadSelectCurrentRange => 'النطاق الحالي';
+
+  @override
+  String get downloadSelectFromTo => 'من – إلى';
+
+  @override
+  String downloadSelectedCount(int count) {
+    return 'تنزيل ($count)';
+  }
+
+  @override
+  String get downloadSelectTitle => 'اختيار الحلقات';
+
+  @override
+  String get downloadSelectQuality => 'الجودة';
+
+  @override
+  String downloadEstimatedSize(String size) {
+    return '~ $size';
+  }
+
+  @override
+  String episodeAvailableBanner(int number) {
+    return 'الحلقة $number متوفرة الآن 🎉🎉';
+  }
+
+  @override
+  String notificationsEpisodeGroup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count حلقات جديدة',
+      many: '$count حلقة جديدة',
+      few: '$count حلقات جديدة',
+      two: 'حلقتان جديدتان',
+      one: 'حلقة جديدة',
+      zero: 'لا حلقات جديدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timeNow => 'الآن';
+
+  @override
+  String timeMinutesAgo(int minutes) {
+    return 'قبل $minutes د';
+  }
+
+  @override
+  String timeHoursAgo(int hours) {
+    return 'قبل $hours س';
+  }
+
+  @override
+  String timeDaysAgo(int days) {
+    return 'قبل $days ي';
+  }
+
+  @override
+  String get notificationDeleted => 'تم حذف الإشعار';
 }

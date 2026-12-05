@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/app.dart';
@@ -14,6 +15,7 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_error_fallback.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
+import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/notifications/data/notification_worker.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
@@ -39,9 +41,15 @@ Future<void> main() async {
   MediaKit.ensureInitialized();
 
   final SharedPreferences preferences = await SharedPreferences.getInstance();
+  await Hive.initFlutter();
   await _warmBottomLayer();
   await openDownloadStorage();
   await openLibraryStorage();
+  try {
+    await NotificationStore.open();
+  } on Object {
+    // The centre stays empty when storage cannot open.
+  }
   await _startNotifications(preferences);
 
   runApp(

@@ -41,6 +41,8 @@ class DownloadPreferences {
     this.maxSpeedMbps = 0,
     this.concurrentDownloads = 2,
     this.deleteAfterWatch = false,
+    this.notifications = true,
+    this.autoResume = true,
   });
 
   /// The preferred resolution; [fallbackQuality] is used when it is missing.
@@ -55,6 +57,12 @@ class DownloadPreferences {
   final int concurrentDownloads;
   final bool deleteAfterWatch;
 
+  /// System notifications for progress, completion and failure.
+  final bool notifications;
+
+  /// Whether queued work picks itself up again after a restart.
+  final bool autoResume;
+
   DownloadPreferences copyWith({
     DownloadQuality? quality,
     DownloadQuality? fallbackQuality,
@@ -62,6 +70,8 @@ class DownloadPreferences {
     int? maxSpeedMbps,
     int? concurrentDownloads,
     bool? deleteAfterWatch,
+    bool? notifications,
+    bool? autoResume,
   }) {
     return DownloadPreferences(
       quality: quality ?? this.quality,
@@ -70,6 +80,8 @@ class DownloadPreferences {
       maxSpeedMbps: maxSpeedMbps ?? this.maxSpeedMbps,
       concurrentDownloads: concurrentDownloads ?? this.concurrentDownloads,
       deleteAfterWatch: deleteAfterWatch ?? this.deleteAfterWatch,
+      notifications: notifications ?? this.notifications,
+      autoResume: autoResume ?? this.autoResume,
     );
   }
 
@@ -80,6 +92,8 @@ class DownloadPreferences {
     'maxSpeedMbps': maxSpeedMbps,
     'concurrentDownloads': concurrentDownloads,
     'deleteAfterWatch': deleteAfterWatch,
+    'notifications': notifications,
+    'autoResume': autoResume,
   };
 
   static DownloadPreferences fromJson(Map<String, Object?> json) {
@@ -92,6 +106,8 @@ class DownloadPreferences {
       maxSpeedMbps: (json['maxSpeedMbps'] as num?)?.toInt() ?? 0,
       concurrentDownloads: (json['concurrentDownloads'] as num?)?.toInt() ?? 2,
       deleteAfterWatch: json['deleteAfterWatch'] as bool? ?? false,
+      notifications: json['notifications'] as bool? ?? true,
+      autoResume: json['autoResume'] as bool? ?? true,
     );
   }
 }

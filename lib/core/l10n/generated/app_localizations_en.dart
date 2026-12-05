@@ -1179,4 +1179,125 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get librarySaveFailed => 'Could not save to the library. Try again.';
+
+  @override
+  String get notificationsTitle => 'Notifications';
+
+  @override
+  String get notificationsMarkAllRead => 'Mark all as read';
+
+  @override
+  String get notificationsClearAllTitle => 'Clear every notification?';
+
+  @override
+  String get notificationsClearAllBody =>
+      'The list is emptied. This cannot be undone.';
+
+  @override
+  String get notificationsToday => 'Today';
+
+  @override
+  String get notificationsYesterday => 'Yesterday';
+
+  @override
+  String get notificationsOlder => 'Older';
+
+  @override
+  String get notificationsEmpty => 'No notifications yet';
+
+  @override
+  String notificationsDownloadDone(int number) {
+    return 'Episode $number finished downloading';
+  }
+
+  @override
+  String notificationsDownloadFailed(int number) {
+    return 'Episode $number could not be downloaded';
+  }
+
+  @override
+  String get downloadPreparing => 'Preparing';
+
+  @override
+  String get downloadWaitingWifi => 'Waiting for Wi-Fi';
+
+  @override
+  String downloadEtaMinutes(int minutes) {
+    return '$minutes min left';
+  }
+
+  @override
+  String get settingsDownloadNotifications => 'Download notifications';
+
+  @override
+  String get settingsAutoResume => 'Resume downloads automatically';
+
+  @override
+  String get downloadSelectEpisodes => 'Choose episodes';
+
+  @override
+  String get downloadSelectAll => 'All';
+
+  @override
+  String get downloadSelectUnwatched => 'Unwatched';
+
+  @override
+  String get downloadSelectCurrentRange => 'Current range';
+
+  @override
+  String get downloadSelectFromTo => 'From – to';
+
+  @override
+  String downloadSelectedCount(int count) {
+    return 'Download ($count)';
+  }
+
+  @override
+  String get downloadSelectTitle => 'Choose episodes';
+
+  @override
+  String get downloadSelectQuality => 'Quality';
+
+  @override
+  String downloadEstimatedSize(String size) {
+    return '~ $size';
+  }
+
+  @override
+  String episodeAvailableBanner(int number) {
+    return 'Episode $number is now available 🎉🎉';
+  }
+
+  @override
+  String notificationsEpisodeGroup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new episodes',
+      one: '1 new episode',
+      zero: 'No new episodes',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timeNow => 'Now';
+
+  @override
+  String timeMinutesAgo(int minutes) {
+    return '$minutes min ago';
+  }
+
+  @override
+  String timeHoursAgo(int hours) {
+    return '$hours h ago';
+  }
+
+  @override
+  String timeDaysAgo(int days) {
+    return '$days d ago';
+  }
+
+  @override
+  String get notificationDeleted => 'Notification removed';
 }

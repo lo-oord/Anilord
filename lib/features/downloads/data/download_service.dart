@@ -16,6 +16,8 @@ import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/data/hls_playlist.dart';
+import 'package:anilord/features/notifications/data/notification_store.dart';
+import 'package:anilord/features/notifications/domain/app_notification.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
 
@@ -155,9 +157,20 @@ class HttpDownloadService implements DownloadService {
   @override
   Future<void> restore() async {
     final List<DownloadItem> resumed = <DownloadItem>[];
+    final bool autoResume = _prefs.autoResume;
     for (final DownloadItem item in _store.items) {
-      if (item.status == DownloadStatus.downloading) {
-        resumed.add(item.copyWith(status: DownloadStatus.queued));
+      final bool interrupted =
+          item.status == DownloadStatus.downloading ||
+          item.status == DownloadStatus.preparing;
+      if (interrupted) {
+        resumed.add(
+          item.copyWith(
+            status: autoResume
+                ? DownloadStatus.queued
+                : DownloadStatus.paused,
+            speed: 0,
+          ),
+        );
       } else {
         resumed.add(item);
       }
@@ -177,13 +190,17 @@ class HttpDownloadService implements DownloadService {
       }
       for (final DownloadItem item in items) {
         if (item.status == DownloadStatus.downloading ||
+            item.status == DownloadStatus.preparing ||
             item.status == DownloadStatus.queued) {
           _networkPaused.add(item.id);
           _cancelToken(item.id);
-          _mutate(item.id, (DownloadItem value) => value.copyWith(
-            status: DownloadStatus.paused,
-            speed: 0,
-          ));
+          _mutate(
+            item.id,
+            (DownloadItem value) => value.copyWith(
+              status: DownloadStatus.waitingForWifi,
+              speed: 0,
+            ),
+          );
         }
       }
       _notifyFailed(_localize().downloadPausedOffWifi);
@@ -194,8 +211,15 @@ class HttpDownloadService implements DownloadService {
     _networkPaused.clear();
     for (final String id in ids) {
       final DownloadItem? item = _find(id);
-      if (item != null && item.status == DownloadStatus.paused) {
+      if (item == null) continue;
+      if (item.status == DownloadStatus.waitingForWifi ||
+          item.status == DownloadStatus.paused) {
         unawaited(resume(id));
+      }
+    }
+    for (final DownloadItem item in items) {
+      if (item.status == DownloadStatus.waitingForWifi) {
+        unawaited(resume(item.id));
       }
     }
     _pump();
@@ -397,7 +421,18 @@ class HttpDownloadService implements DownloadService {
     try {
       while (!_disposed) {
         final DownloadPreferences prefs = _prefs;
-        if (prefs.wifiOnly && !_wifi) return;
+        if (prefs.wifiOnly && !_wifi) {
+          for (final DownloadItem item in items) {
+            if (item.status == DownloadStatus.queued) {
+              _mutate(
+                item.id,
+                (DownloadItem value) =>
+                    value.copyWith(status: DownloadStatus.waitingForWifi),
+              );
+            }
+          }
+          return;
+        }
         final int active = items
             .where((DownloadItem item) => item.status == DownloadStatus.downloading)
             .length;
@@ -428,7 +463,30 @@ class HttpDownloadService implements DownloadService {
     _tokens[id] = token;
 
     try {
-      await _resolve(item, token);
+      _mutate(
+        id,
+        (DownloadItem value) => value.copyWith(
+          status: DownloadStatus.preparing,
+          speed: 0,
+        ),
+      );
+      var attempt = 0;
+      while (true) {
+        try {
+          await _resolve(item, token);
+          break;
+        } on _Cancelled {
+          rethrow;
+        } on _Unsupported {
+          rethrow;
+        } on Object {
+          attempt++;
+          if (token.isCancelled) throw _Cancelled();
+          if (attempt >= _maxAttempts) rethrow;
+          await Future<void>.delayed(Duration(seconds: 2 * attempt));
+          if (token.isCancelled) throw _Cancelled();
+        }
+      }
     } on _Cancelled {
       // The pause or cancel path already stored the new state.
     } on _Unsupported {
@@ -439,7 +497,7 @@ class HttpDownloadService implements DownloadService {
           failure: _localize().downloadUnavailable,
         ),
       );
-      _notifyFailed(_localize().downloadFailed);
+      _notifyFailed(_localize().downloadFailed, item: item);
     } on Object {
       if (_find(id)?.status == DownloadStatus.downloading) {
         await _store.put(
@@ -449,7 +507,22 @@ class HttpDownloadService implements DownloadService {
             failure: _localize().downloadFailed,
           ),
         );
-        _notifyFailed(_localize().downloadFailed);
+        _notifyFailed(_localize().downloadFailed, item: item);
+        unawaited(
+          _record(
+            AppNotification(
+              id: 'dl:${item.id}:failed:${DateTime.now().millisecondsSinceEpoch ~/ 60000}',
+              kind: AppNotificationKind.downloadFailed,
+              title: item.anime.title,
+              body: _localize().notificationsDownloadFailed(
+                item.episodeNumber,
+              ),
+              coverUrl: item.anime.coverUrl,
+              route: '/downloads',
+              createdAt: DateTime.now(),
+            ),
+          ),
+        );
       }
     } finally {
       _tokens.remove(id);
@@ -825,11 +898,16 @@ class HttpDownloadService implements DownloadService {
     _lastProgress[item.id] = now;
 
     final DownloadItem? current = _find(item.id);
-    if (current == null || current.status != DownloadStatus.downloading) return;
+    if (current == null ||
+        (current.status != DownloadStatus.downloading &&
+            current.status != DownloadStatus.preparing)) {
+      return;
+    }
 
     _mutate(
       item.id,
       (DownloadItem value) => value.copyWith(
+        status: DownloadStatus.downloading,
         progress: fraction.clamp(0, 1),
         downloadedBytes: downloaded,
         totalBytes: total,
@@ -838,14 +916,26 @@ class HttpDownloadService implements DownloadService {
       ),
     );
 
+    if (!_prefs.notifications) return;
+    final AppLocalizations l10n = _localize();
+    final int percent = (fraction * 100).clamp(0, 100).round();
+    final int remainingBytes = (total - downloaded).clamp(0, total);
+    final String? eta = speed > 0 && remainingBytes > 0
+        ? l10n.downloadEtaMinutes(
+            (remainingBytes / speed / 60).ceil().clamp(1, 999),
+          )
+        : null;
     unawaited(
       _notifications.progress(
         downloadId: item.id,
         title: item.anime.title,
-        body:
-            '${_localize().episodeBadge(item.episodeNumber)} • '
-            '${(fraction * 100).clamp(0, 100).toStringAsFixed(0)}%',
-        percent: (fraction * 100).clamp(0, 100).round(),
+        body: <String>[
+          l10n.episodeBadge(item.episodeNumber),
+          '$percent%',
+          ?eta,
+        ].join(' • '),
+        percent: percent,
+        coverUrl: item.anime.coverUrl,
       ),
     );
   }
@@ -874,21 +964,47 @@ class HttpDownloadService implements DownloadService {
     );
     _lastProgress.remove(item.id);
     await _notifications.clear(item.id);
+    final AppLocalizations l10n = _localize();
+    if (_prefs.notifications) {
+      unawaited(
+        _notifications.completed(
+          title: item.anime.title,
+          body: l10n.downloadCompleteBody(item.episodeNumber),
+          coverUrl: item.anime.coverUrl,
+          route: '/downloads',
+        ),
+      );
+    }
     unawaited(
-      _notifications.completed(
-        title: item.anime.title,
-        body: _localize().downloadCompleteBody(item.episodeNumber),
+      _record(
+        AppNotification(
+          id: 'dl:${item.id}:done',
+          kind: AppNotificationKind.downloadDone,
+          title: item.anime.title,
+          body: l10n.downloadCompleteBody(item.episodeNumber),
+          coverUrl: item.anime.coverUrl,
+          route: '/downloads',
+          createdAt: DateTime.now(),
+        ),
       ),
     );
   }
 
-  void _notifyFailed(String body) {
+  void _notifyFailed(String body, {DownloadItem? item}) {
     unawaited(
       _notifications.completed(
-        title: _localize().downloadsTitle,
+        title: item?.anime.title ?? _localize().downloadsTitle,
         body: body,
+        coverUrl: item?.anime.coverUrl ?? '',
+        route: '/downloads',
       ),
     );
+  }
+
+  Future<void> _record(AppNotification notification) async {
+    final NotificationStore? store = NotificationStore.instance;
+    if (store == null) return;
+    await store.add(notification);
   }
 
   @override

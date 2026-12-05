@@ -83,8 +83,10 @@ class NotificationService {
     required String title,
     required String body,
     required int progress,
+    String coverUrl = '',
   }) async {
     if (!_ready) return;
+    final String? cover = await _coverFile(coverUrl);
     try {
       await _plugin.show(
         id: id,
@@ -93,6 +95,7 @@ class NotificationService {
         payload: jsonEncode(<String, String>{'r': '/downloads'}),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
+            largeIcon: cover == null ? null : FilePathAndroidBitmap(cover),
             downloadsChannelId,
             _downloadsChannelName,
             importance: Importance.low,
@@ -117,16 +120,20 @@ class NotificationService {
     required int id,
     required String title,
     required String body,
+    String coverUrl = '',
+    String route = '/downloads',
   }) async {
     if (!_ready) return;
+    final String? cover = await _coverFile(coverUrl);
     try {
       await _plugin.show(
         id: id,
         title: title,
         body: body,
-        payload: jsonEncode(<String, String>{'r': '/downloads'}),
+        payload: jsonEncode(<String, String>{'r': route}),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
+            largeIcon: cover == null ? null : FilePathAndroidBitmap(cover),
             downloadsChannelId,
             _downloadsChannelName,
             importance: Importance.defaultImportance,
@@ -183,6 +190,7 @@ class NotificationService {
     required String body,
     required String coverUrl,
     required String route,
+    bool highPriority = true,
   }) async {
     if (!_ready) return;
     final String? cover = await _coverFile(coverUrl);
@@ -197,11 +205,13 @@ class NotificationService {
         payload: jsonEncode(<String, String>{'r': route}),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            libraryChannelId,
-            _libraryChannelName,
-            importance: Importance.high,
-            priority: Priority.high,
-            groupKey: libraryChannelId,
+            highPriority ? libraryChannelId : episodesChannelId,
+            highPriority ? _libraryChannelName : _episodesChannelName,
+            importance: highPriority
+                ? Importance.high
+                : Importance.defaultImportance,
+            priority: highPriority ? Priority.high : Priority.defaultPriority,
+            groupKey: highPriority ? libraryChannelId : episodesChannelId,
             styleInformation: bitmap == null
                 ? null
                 : BigPictureStyleInformation(
