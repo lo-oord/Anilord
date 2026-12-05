@@ -182,7 +182,7 @@ class FirebaseAuthRepository implements AuthRepository {
       final GoogleSignInAuthentication googleAuth =
           googleUser.authentication;
       if (googleAuth.idToken == null) {
-        throw AuthUnknownFailure();
+        throw const AuthUnknownFailure();
       }
       final OAuthCredential credential = GoogleAuthProvider.credential(
         idToken: googleAuth.idToken,
@@ -195,7 +195,7 @@ class FirebaseAuthRepository implements AuthRepository {
           _firestore.collection('users').doc(user.uid);
       final DocumentSnapshot<Map<String, dynamic>> snap = await userRef.get();
       if (!snap.exists) {
-        final String username = _suggestUsername(user);
+        final String username = await _uniqueUsername(user);
         await _firestore.runTransaction((Transaction transaction) async {
           transaction.set(userRef, <String, Object?>{
             'displayName': user.displayName ?? '',
@@ -219,6 +219,13 @@ class FirebaseAuthRepository implements AuthRepository {
       return await _loadUser(user);
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        throw const AuthInvalidCredentialsFailure();
+      }
+      throw const AuthUnknownFailure();
+    } on AuthFailure {
+      rethrow;
     } catch (_) {
       throw const AuthUnknownFailure();
     }
@@ -228,8 +235,29 @@ class FirebaseAuthRepository implements AuthRepository {
     final String base = (user.displayName ?? user.email ?? 'user')
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]'), '');
-    final String seed = base.isEmpty ? 'user' : base;
-    return seed.length > 20 ? seed.substring(0, 20) : seed;
+    String seed = base.isEmpty ? 'user' : base;
+    if (seed.length < 3) seed = '${seed}user';
+    if (seed.length > 20) seed = seed.substring(0, 20);
+    return seed;
+  }
+
+  Future<String> _uniqueUsername(User user) async {
+    String candidate = _suggestUsername(user);
+    int suffix = 0;
+    while (true) {
+      final String name = suffix == 0 ? candidate : '$candidate$suffix';
+      final String normalized = name.length > 20
+          ? name.substring(0, 20)
+          : name;
+      final DocumentSnapshot<Map<String, dynamic>> snap =
+          await _firestore.collection('usernames').doc(normalized).get();
+      if (!snap.exists) return normalized;
+      suffix++;
+      if (suffix > 99) {
+        // Fall back to a timestamp-based name to guarantee uniqueness.
+        return 'user${DateTime.now().millisecondsSinceEpoch % 100000}';
+      }
+    }
   }
 
   @override

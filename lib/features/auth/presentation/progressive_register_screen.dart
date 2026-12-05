@@ -71,9 +71,11 @@ class ProgressiveRegisterScreen extends ConsumerStatefulWidget {
 
 class _ProgressiveRegisterScreenState
     extends ConsumerState<ProgressiveRegisterScreen> {
-  // Step index 0..7
+  // Step index 0..6
   int _step = 0;
   bool _busy = false;
+  bool _obscure = true;
+  bool _googleMode = false;
 
   // Values
   String _email = '';
@@ -103,6 +105,7 @@ class _ProgressiveRegisterScreenState
   @override
   void initState() {
     super.initState();
+    _googleMode = widget.googleMode;
     if (widget.resumeMode || widget.googleMode) {
       final AppUser? user =
           ref.read(authControllerProvider).asData?.value;
@@ -115,23 +118,24 @@ class _ProgressiveRegisterScreenState
         _usernameCtrl.text = user.username ?? '';
         _avatarDataUrl = user.avatarUrl;
         _countryCode = user.countryCode;
-        // Determine first missing step (start at 3 for display name).
-        int start = 3;
-        if (_displayName.trim().isNotEmpty) start = 4;
-        if (_username.trim().isNotEmpty) start = 5;
-        if (_avatarDataUrl != null) start = 6;
-        if (user.age != null) start = 7;
-        if (_countryCode != null) start = 8; // done
-        if (start > 7) start = 7;
+        if (user.providers.contains('google')) _googleMode = true;
+        // Determine first missing step.
+        int start = _googleMode ? 2 : 0;
+        if (!_googleMode) {
+          if (_email.trim().isNotEmpty) start = 1;
+        }
+        if (_displayName.trim().isNotEmpty) start = 3;
+        if (_username.trim().isNotEmpty) start = 4;
+        if (_avatarDataUrl != null) start = 5;
+        if (user.age != null) start = 6;
+        if (_countryCode != null) start = 7; // done
+        if (start > 6) start = 6;
         _step = start;
       } else {
-        _step = widget.googleMode ? 3 : 0;
+        _step = _googleMode ? 2 : 0;
       }
     }
-    if (widget.googleMode) {
-      // Google accounts skip email/password; start at display name.
-      if (_step < 3) _step = 3;
-    }
+    if (_googleMode && _step < 2) _step = 2;
   }
 
   @override
@@ -154,7 +158,6 @@ class _ProgressiveRegisterScreenState
     if (_busy) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
 
-    // Validate current step
     switch (_step) {
       case 0:
         final String? e = validateEmail(l10n, _emailCtrl.text);
@@ -165,7 +168,6 @@ class _ProgressiveRegisterScreenState
         _email = _emailCtrl.text.trim();
         break;
       case 1:
-        // password rules
         final String p = _passwordCtrl.text;
         if (p.length < 8 ||
             !RegExp(r'[A-Za-z]').hasMatch(p) ||
@@ -174,14 +176,12 @@ class _ProgressiveRegisterScreenState
           _showError(l10n.authPasswordTooShort);
           return;
         }
-        _password = p;
-        break;
-      case 2:
-        if (_confirmCtrl.text != _password) {
+        if (_confirmCtrl.text != p) {
           _showError(l10n.authPasswordMismatch);
           return;
         }
-        if (!widget.resumeMode && !widget.googleMode) {
+        _password = p;
+        if (!_googleMode) {
           // Create account now
           setState(() => _busy = true);
           try {
@@ -192,7 +192,6 @@ class _ProgressiveRegisterScreenState
           } on AuthFailure catch (failure) {
             _showError(authFailureMessage(l10n, failure));
             setState(() => _busy = false);
-            // email already in use -> back to step 0
             if (failure is AuthEmailInUseFailure) {
               setState(() => _step = 0);
             }
@@ -205,7 +204,7 @@ class _ProgressiveRegisterScreenState
           setState(() => _busy = false);
         }
         break;
-      case 3:
+      case 2:
         final String? e = validateDisplayName(l10n, _nameCtrl.text);
         if (e != null) {
           _showError(e);
@@ -213,33 +212,32 @@ class _ProgressiveRegisterScreenState
         }
         _displayName = _nameCtrl.text.trim();
         break;
-      case 4:
+      case 3:
         if (_usernameAvailable != true) {
           _showError(l10n.authUsernameInvalid);
           return;
         }
         _username = _usernameCtrl.text.trim().toLowerCase();
         break;
-      case 5:
-        // photo optional, nothing to validate
+      case 4:
+        // photo optional
         break;
-      case 6:
+      case 5:
         if (_birthYear == null) {
           _showError(l10n.authErrorUnknown);
           return;
         }
         break;
-      case 7:
+      case 6:
         if (_countryCode == null) {
           _showError(l10n.authErrorUnknown);
           return;
         }
-        // Commit transaction
         await _commitProfile();
         return;
     }
 
-    if (_step < 7) setState(() => _step++);
+    if (_step < 6) setState(() => _step++);
   }
 
   Future<void> _commitProfile() async {
@@ -258,16 +256,15 @@ class _ProgressiveRegisterScreenState
         profileComplete: true,
       );
       if (!mounted) return;
-      if (widget.resumeMode || widget.googleMode) {
+      if (widget.resumeMode || _googleMode) {
         context.go(AppRoutes.latest);
       } else {
         context.go(AppRoutes.verifyEmail);
       }
     } on AuthFailure catch (failure) {
       _showError(authFailureMessage(l10n, failure));
-      // username taken meanwhile -> back to step 4
       if (failure is AuthUsernameTakenFailure) {
-        setState(() => _step = 4);
+        setState(() => _step = 3);
       }
     } catch (_) {
       _showError(l10n.authErrorUnknown);
@@ -296,7 +293,6 @@ class _ProgressiveRegisterScreenState
         imageQuality: 88,
       );
       if (picked == null || !mounted) return;
-      // Crop to a square avatar.
       final CroppedFile? cropped = await ImageCropper().cropImage(
         sourcePath: picked.path,
         aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
@@ -420,9 +416,8 @@ class _ProgressiveRegisterScreenState
       onBack: _back,
       children: <Widget>[
         const SizedBox(height: AppSpacing.lg),
-        // Progress indicator
         LinearProgressIndicator(
-          value: (_step + 1) / 8,
+          value: (_step + 1) / 7,
           backgroundColor: scheme.surfaceContainerHighest,
           valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
         ),
@@ -432,13 +427,11 @@ class _ProgressiveRegisterScreenState
           style: theme.textTheme.headlineMedium,
         ),
         const SizedBox(height: AppSpacing.lg),
-        // Collapsed completed rows
         ..._buildCompletedRows(theme, scheme, l10n),
-        // Active step
         _buildActiveStep(theme, scheme, l10n),
         const SizedBox(height: AppSpacing.xl),
         AuthPrimaryButton(
-          label: _step == 7 ? l10n.registerAction : 'التالي',
+          label: _step == 6 ? l10n.registerAction : 'التالي',
           loading: _busy,
           onPressed: _busy ? null : _advance,
         ),
@@ -462,28 +455,28 @@ class _ProgressiveRegisterScreenState
         setState(() => _step = 1);
       }));
     }
-    if (_step > 3) {
+    if (_step > 2) {
       rows.add(_collapsedRow(theme, scheme, l10n.labelDisplayName, _displayName,
+          () {
+        setState(() => _step = 2);
+      }));
+    }
+    if (_step > 3) {
+      rows.add(_collapsedRow(theme, scheme, l10n.labelUsername, '@$_username',
           () {
         setState(() => _step = 3);
       }));
     }
-    if (_step > 4) {
-      rows.add(_collapsedRow(theme, scheme, l10n.labelUsername, '@$_username',
-          () {
+    if (_step > 4 && _avatarDataUrl != null) {
+      rows.add(_collapsedRow(theme, scheme, 'الصورة', '✓', () {
         setState(() => _step = 4);
       }));
     }
-    if (_step > 5 && _avatarDataUrl != null) {
-      rows.add(_collapsedRow(theme, scheme, 'الصورة', '✓', () {
-        setState(() => _step = 5);
-      }));
-    }
-    if (_step > 6 && _birthYear != null) {
+    if (_step > 5 && _birthYear != null) {
       rows.add(_collapsedRow(
           theme, scheme, l10n.ageLabel, '$_birthDay/$_birthMonth/$_birthYear',
           () {
-        setState(() => _step = 6);
+        setState(() => _step = 5);
       }));
     }
     if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpacing.sm));
@@ -547,27 +540,31 @@ class _ProgressiveRegisterScreenState
               controller: _passwordCtrl,
               label: l10n.labelPassword,
               icon: PhosphorIconsRegular.lockSimple,
-              obscureText: true,
+              obscureText: _obscure,
               textInputAction: TextInputAction.next,
               autofillHints: const <String>[AutofillHints.newPassword],
               enabled: !_busy,
+              visibilityLabel: l10n.passwordVisibility,
+              onToggleVisibility: () => setState(() => _obscure = !_obscure),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: AppSpacing.sm),
             _passwordChecklist(theme, scheme, _passwordCtrl.text),
+            const SizedBox(height: AppSpacing.sm),
+            AuthTextField(
+              controller: _confirmCtrl,
+              label: l10n.labelConfirmPassword,
+              icon: PhosphorIconsRegular.lockSimple,
+              obscureText: _obscure,
+              textInputAction: TextInputAction.done,
+              enabled: !_busy,
+              visibilityLabel: l10n.passwordVisibility,
+              onToggleVisibility: () => setState(() => _obscure = !_obscure),
+              onChanged: (_) => setState(() {}),
+            ),
           ],
         );
       case 2:
-        return AuthTextField(
-          controller: _confirmCtrl,
-          label: l10n.labelConfirmPassword,
-          icon: PhosphorIconsRegular.lockSimple,
-          obscureText: true,
-          textInputAction: TextInputAction.done,
-          enabled: !_busy,
-          onChanged: (_) => setState(() {}),
-        );
-      case 3:
         return AuthTextField(
           controller: _nameCtrl,
           label: l10n.labelDisplayName,
@@ -577,7 +574,7 @@ class _ProgressiveRegisterScreenState
           enabled: !_busy,
           onChanged: (_) => setState(() {}),
         );
-      case 4:
+      case 3:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -602,7 +599,9 @@ class _ProgressiveRegisterScreenState
               ],
               onChanged: _onUsernameChanged,
             ),
-            if (_checkingUsername || _usernameAvailable != null || _usernameReason != null)
+            if (_checkingUsername ||
+                _usernameAvailable != null ||
+                _usernameReason != null)
               Padding(
                 padding: const EdgeInsetsDirectional.only(
                   start: AppSpacing.xs,
@@ -664,7 +663,7 @@ class _ProgressiveRegisterScreenState
               ),
           ],
         );
-      case 5:
+      case 4:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -689,7 +688,7 @@ class _ProgressiveRegisterScreenState
             ),
           ],
         );
-      case 6:
+      case 5:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -709,7 +708,7 @@ class _ProgressiveRegisterScreenState
               ),
           ],
         );
-      case 7:
+      case 6:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[

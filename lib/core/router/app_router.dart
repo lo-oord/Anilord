@@ -113,15 +113,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       final bool onAuth = path.startsWith('/auth/');
       if (user != null && !user.isGuest) {
-        if (!user.emailVerified &&
+        if (!user.profileComplete &&
+            path != AppRoutes.complete &&
+            path != AppRoutes.verifyEmail &&
+            !path.startsWith('/auth/')) {
+          return AppRoutes.complete;
+        }
+        if (user.profileComplete &&
+            !user.emailVerified &&
             path != AppRoutes.verifyEmail &&
             !path.startsWith('/auth/')) {
           return AppRoutes.verifyEmail;
-        }
-        if (user.emailVerified &&
-            !user.profileComplete &&
-            path != AppRoutes.complete) {
-          return AppRoutes.complete;
         }
       }
       // A guest may open the auth screens to turn their session into an
@@ -180,11 +182,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.complete,
-        pageBuilder: (BuildContext context, GoRouterState state) =>
-            _authTransition(
-              state,
-              const ProgressiveRegisterScreen(resumeMode: true),
-            ),
+        pageBuilder: (BuildContext context, GoRouterState state) {
+          final AppUser? user =
+              ref.read(authControllerProvider).asData?.value;
+          final bool google =
+              user?.providers.contains('google') ?? false;
+          return _authTransition(
+            state,
+            ProgressiveRegisterScreen(resumeMode: true, googleMode: google),
+          );
+        },
       ),
       GoRoute(
         path: '/anime/:ref',

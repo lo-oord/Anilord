@@ -23,8 +23,8 @@ service cloud.firestore {
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() <= 30
         && request.resource.data.username is string
-        && request.resource.data.username.size() >= 3
         && request.resource.data.username.size() <= 20
+        && (request.resource.data.username == '' || request.resource.data.username.size() >= 3)
         && request.resource.data.keys().hasAll(['displayName', 'username', 'createdAt', 'updatedAt'])
         && request.resource.data.keys().hasOnly([
              'displayName', 'username', 'email', 'birthDate', 'country',
