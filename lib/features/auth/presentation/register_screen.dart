@@ -13,6 +13,8 @@ import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
+import 'package:flutter/services.dart';
+import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_buttons.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
@@ -44,7 +46,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Timer? _usernameTimer;
   bool? _usernameAvailable;
   bool _checkingUsername = false;
-  String? _usernameSuggestion;
+  int _takenCount = 0;
+  List<String> _suggestions = const <String>[];
+  String? _usernameReason;
 
   bool get _busy => _pending != null;
 
@@ -95,28 +99,50 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   void _onUsernameChanged(String value) {
     _usernameTimer?.cancel();
-    final String text = value.trim().toLowerCase();
-    if (text.isEmpty || !RegExp(r'^[a-z0-9._]{3,20}$').hasMatch(text)) {
+    final String text = normalizeUsername(value);
+    final String? reason = usernameInvalidReason(text);
+    if (text.isEmpty) {
       setState(() {
         _usernameAvailable = null;
-        _usernameSuggestion = null;
+        _usernameReason = null;
+        _suggestions = const <String>[];
       });
       return;
     }
-    _usernameTimer = Timer(const Duration(milliseconds: 450), () async {
+    if (reason != null) {
+      setState(() {
+        _usernameAvailable = false;
+        _usernameReason = reason;
+        _suggestions = const <String>[];
+      });
+      return;
+    }
+    setState(() {
+      _checkingUsername = true;
+      _usernameAvailable = null;
+      _usernameReason = null;
+    });
+    _usernameTimer = Timer(const Duration(milliseconds: 400), () async {
       if (!mounted) return;
-      setState(() => _checkingUsername = true);
       try {
         final bool available = await ref
             .read(authControllerProvider.notifier)
             .checkUsernameAvailable(text);
         if (!mounted) return;
         setState(() {
-          _usernameAvailable = available;
-          _usernameSuggestion = available
-              ? null
-              : '$text${DateTime.now().millisecondsSinceEpoch % 1000}';
           _checkingUsername = false;
+          _usernameAvailable = available;
+          if (!available) {
+            _takenCount++;
+            if (_takenCount >= 2) {
+              _suggestions = suggestUsernames(
+                text,
+                _displayName.text.trim(),
+              );
+            }
+          } else {
+            _suggestions = const <String>[];
+          }
         });
       } catch (_) {
         if (!mounted) return;
@@ -204,26 +230,86 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 autofillHints: const <String>[AutofillHints.username],
                 enabled: !_busy,
                 nextFocus: _emailFocus,
+                inputFormatters: <TextInputFormatter>[
+                  TextInputFormatter.withFunction(
+                    (TextEditingValue oldValue, TextEditingValue newValue) =>
+                        newValue.copyWith(
+                          text: formatUsernameInput(newValue.text),
+                          selection: TextSelection.collapsed(
+                            offset: formatUsernameInput(newValue.text).length,
+                          ),
+                        ),
+                  ),
+                ],
                 onChanged: _onUsernameChanged,
                 validator: (String? value) => validateUsername(l10n, value),
               ),
-              if (_checkingUsername || _usernameAvailable != null)
+              if (_checkingUsername ||
+                  _usernameAvailable != null ||
+                  _usernameReason != null)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(
                     start: AppSpacing.xs,
                     bottom: AppSpacing.xs,
                   ),
-                  child: Text(
-                    _checkingUsername
-                        ? '…'
-                        : (_usernameAvailable == true
-                            ? '✓'
-                            : '✗  ${_usernameSuggestion ?? ''}'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: _usernameAvailable == true
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.error,
-                    ),
+                  child: Row(
+                    children: <Widget>[
+                      if (_checkingUsername)
+                        const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else if (_usernameAvailable == true)
+                        Icon(
+                          PhosphorIconsRegular.check,
+                          size: 14,
+                          color: theme.colorScheme.primary,
+                        )
+                      else
+                        Icon(
+                          PhosphorIconsRegular.x,
+                          size: 14,
+                          color: theme.colorScheme.error,
+                        ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          _checkingUsername
+                              ? 'checking…'
+                              : (_usernameAvailable == true
+                                  ? 'متوفر'
+                                  : (_usernameReason != null
+                                      ? _usernameReason!
+                                      : 'مأخوذ')),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: _usernameAvailable == true
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (_suggestions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.xs,
+                    bottom: AppSpacing.sm,
+                  ),
+                  child: Wrap(
+                    spacing: AppSpacing.xs,
+                    children: <Widget>[
+                      for (final String s in _suggestions)
+                        ActionChip(
+                          label: Text(s),
+                          onPressed: () {
+                            _username.text = s;
+                            _onUsernameChanged(s);
+                          },
+                        ),
+                    ],
                   ),
                 ),
               const SizedBox(height: AppSpacing.sm),

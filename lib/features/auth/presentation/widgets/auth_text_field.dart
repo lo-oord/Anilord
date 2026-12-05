@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
@@ -22,6 +23,7 @@ class AuthTextField extends StatelessWidget {
     this.enabled = true,
     this.onFieldSubmitted,
     this.onChanged,
+    this.inputFormatters,
     this.prefixText,
     this.nextFocus,
     super.key,
@@ -42,6 +44,9 @@ class AuthTextField extends StatelessWidget {
   final bool enabled;
   final ValueChanged<String>? onFieldSubmitted;
   final ValueChanged<String>? onChanged;
+
+  /// Input formatters applied to the field.
+  final List<TextInputFormatter>? inputFormatters;
 
   /// Fixed text shown inside the field before the value, e.g. «@».
   final String? prefixText;
@@ -69,6 +74,7 @@ class AuthTextField extends StatelessWidget {
       autofillHints: autofillHints,
       obscureText: obscureText,
       validator: validator,
+      inputFormatters: inputFormatters,
       onChanged: onChanged,
       onFieldSubmitted: (String value) {
         onFieldSubmitted?.call(value);

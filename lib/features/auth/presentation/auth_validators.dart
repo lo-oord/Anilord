@@ -1,8 +1,7 @@
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/features/auth/presentation/username_rules.dart';
 
 final RegExp _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-final RegExp _username = RegExp(r'^[a-z0-9._]{3,20}$');
-
 String? validateEmail(AppLocalizations l10n, String? value) {
   final String text = value?.trim() ?? '';
   if (text.isEmpty) return l10n.authEmailRequired;
@@ -24,9 +23,9 @@ String? validateDisplayName(AppLocalizations l10n, String? value) {
 }
 
 String? validateUsername(AppLocalizations l10n, String? value) {
-  final String text = value?.trim() ?? '';
+  final String text = normalizeUsername(value ?? '');
   if (text.isEmpty) return l10n.authUsernameRequired;
-  if (!_username.hasMatch(text)) return l10n.authUsernameInvalid;
+  if (!isValidUsername(text)) return l10n.authUsernameInvalid;
   return null;
 }
 
