@@ -177,6 +177,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authPasswordMismatch => 'The passwords don\'t match.';
 
   @override
+  String get passwordRuleLength => '8 characters or more';
+
+  @override
+  String get passwordRuleLetter => 'a letter';
+
+  @override
+  String get passwordRuleNumber => 'a number';
+
+  @override
+  String get passwordRuleSymbol => 'a symbol';
+
+  @override
   String get authErrorInvalidCredentials =>
       'The email or password is incorrect.';
 

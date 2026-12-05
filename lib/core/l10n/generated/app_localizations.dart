@@ -374,6 +374,30 @@ abstract class AppLocalizations {
   /// **'كلمتا المرور غير متطابقتين.'**
   String get authPasswordMismatch;
 
+  /// No description provided for @passwordRuleLength.
+  ///
+  /// In ar, this message translates to:
+  /// **'٨ أحرف أو أكثر'**
+  String get passwordRuleLength;
+
+  /// No description provided for @passwordRuleLetter.
+  ///
+  /// In ar, this message translates to:
+  /// **'حرف'**
+  String get passwordRuleLetter;
+
+  /// No description provided for @passwordRuleNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم'**
+  String get passwordRuleNumber;
+
+  /// No description provided for @passwordRuleSymbol.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمز'**
+  String get passwordRuleSymbol;
+
   /// No description provided for @authErrorInvalidCredentials.
   ///
   /// In ar, this message translates to:

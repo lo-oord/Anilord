@@ -187,6 +187,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get authPasswordMismatch => 'كلمتا المرور غير متطابقتين.';
 
   @override
+  String get passwordRuleLength => '٨ أحرف أو أكثر';
+
+  @override
+  String get passwordRuleLetter => 'حرف';
+
+  @override
+  String get passwordRuleNumber => 'رقم';
+
+  @override
+  String get passwordRuleSymbol => 'رمز';
+
+  @override
   String get authErrorInvalidCredentials =>
       'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
 

@@ -549,7 +549,7 @@ class _ProgressiveRegisterScreenState
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: AppSpacing.sm),
-            _passwordChecklist(theme, scheme, _passwordCtrl.text),
+            _passwordChecklist(theme, scheme, l10n, _passwordCtrl.text),
             const SizedBox(height: AppSpacing.sm),
             AuthTextField(
               controller: _confirmCtrl,
@@ -744,13 +744,17 @@ class _ProgressiveRegisterScreenState
   Widget _passwordChecklist(
     ThemeData theme,
     ColorScheme scheme,
+    AppLocalizations l10n,
     String password,
   ) {
     final List<MapEntry<String, bool>> items = <MapEntry<String, bool>>[
-      MapEntry<String, bool>('8 characters or more', password.length >= 8),
-      MapEntry<String, bool>('a letter', RegExp(r'[A-Za-z]').hasMatch(password)),
-      MapEntry<String, bool>('a number', RegExp(r'[0-9]').hasMatch(password)),
-      MapEntry<String, bool>('a symbol', RegExp(r'[^A-Za-z0-9]').hasMatch(password)),
+      MapEntry<String, bool>(l10n.passwordRuleLength, password.length >= 8),
+      MapEntry<String, bool>(l10n.passwordRuleLetter,
+          RegExp(r'[A-Za-z]').hasMatch(password)),
+      MapEntry<String, bool>(l10n.passwordRuleNumber,
+          RegExp(r'[0-9]').hasMatch(password)),
+      MapEntry<String, bool>(l10n.passwordRuleSymbol,
+          RegExp(r'[^A-Za-z0-9]').hasMatch(password)),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

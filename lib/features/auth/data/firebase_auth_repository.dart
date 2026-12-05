@@ -19,7 +19,10 @@ class FirebaseAuthRepository implements AuthRepository {
 
   Future<void> _ensureGoogle() async {
     if (_googleInitialized) return;
-    await _googleSignIn.initialize();
+    await _googleSignIn.initialize(
+      serverClientId:
+          '496044404727-1m6t25v2tjs43vr3vstc2srei9h5rdmi.apps.googleusercontent.com',
+    );
     _googleInitialized = true;
   }
 
