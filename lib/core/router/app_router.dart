@@ -113,6 +113,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       final bool onAuth = path.startsWith('/auth/');
       if (user != null && !user.isGuest) {
+        // Never pull an in-progress registration off the register screen;
+        // otherwise it restarts at the password step.
+        if (path == AppRoutes.register) return null;
         if (!user.profileComplete &&
             path != AppRoutes.complete &&
             path != AppRoutes.verifyEmail &&

@@ -106,9 +106,15 @@ class _ProgressiveRegisterScreenState
   void initState() {
     super.initState();
     _googleMode = widget.googleMode;
-    if (widget.resumeMode || widget.googleMode) {
-      final AppUser? user =
-          ref.read(authControllerProvider).asData?.value;
+    // Always resume from the signed-in account when one exists, so the screen
+    // never restarts at the password step after account creation (which made
+    // the password step repeat and hid the later fields).
+    final AppUser? existingUser =
+        ref.read(authControllerProvider).asData?.value;
+    final bool hasSignedInUser =
+        existingUser != null && !existingUser.isGuest;
+    if (hasSignedInUser || widget.resumeMode || widget.googleMode) {
+      final AppUser? user = existingUser;
       if (user != null) {
         _emailCtrl.text = user.email ?? '';
         _email = user.email ?? '';
@@ -119,10 +125,11 @@ class _ProgressiveRegisterScreenState
         _avatarDataUrl = user.avatarUrl;
         _countryCode = user.countryCode;
         if (user.providers.contains('google')) _googleMode = true;
-        // Determine first missing step.
+        // Determine first missing step. For an email account the password was
+        // already provided during registration, so we never restart at step 1.
         int start = _googleMode ? 2 : 0;
         if (!_googleMode) {
-          if (_email.trim().isNotEmpty) start = 1;
+          if (_email.trim().isNotEmpty) start = 2;
         }
         if (_displayName.trim().isNotEmpty) start = 3;
         if (_username.trim().isNotEmpty) start = 4;
