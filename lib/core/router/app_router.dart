@@ -12,7 +12,7 @@ import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
 import 'package:anilord/features/auth/presentation/email_verification_screen.dart';
-import 'package:anilord/features/auth/presentation/register_screen.dart';
+import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
 import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
 import 'package:anilord/features/details/presentation/anime_details_screen.dart';
 import 'package:anilord/features/downloads/presentation/downloads_screen.dart';
@@ -164,7 +164,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.register,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _authTransition(state, const RegisterScreen()),
+            _authTransition(state, const ProgressiveRegisterScreen()),
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,

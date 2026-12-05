@@ -55,10 +55,10 @@ class LocalAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser> registerWithEmail({
-    required String displayName,
-    required String username,
     required String email,
     required String password,
+    String displayName = '',
+    String username = '',
   }) async {
     await _wait(_registerLatency);
 
@@ -67,7 +67,8 @@ class LocalAuthRepository implements AuthRepository {
     if (!_emailPattern.hasMatch(normalizedEmail)) {
       throw const AuthInvalidCredentialsFailure();
     }
-    if (!_usernamePattern.hasMatch(normalizedUsername)) {
+    if (normalizedUsername.isNotEmpty &&
+        !_usernamePattern.hasMatch(normalizedUsername)) {
       throw const AuthUsernameTakenFailure();
     }
     if (password.length < _minimumPasswordLength) {
@@ -78,10 +79,13 @@ class LocalAuthRepository implements AuthRepository {
     if (accounts.any((account) => account.email == normalizedEmail)) {
       throw const AuthEmailInUseFailure();
     }
-    if (accounts.any((account) => account.username == normalizedUsername)) {
+    if (normalizedUsername.isNotEmpty &&
+        accounts.any((account) => account.username == normalizedUsername)) {
       throw const AuthUsernameTakenFailure();
     }
 
+    final bool complete =
+        displayName.trim().isNotEmpty && normalizedUsername.isNotEmpty;
     final account = _LocalAccount(
       id: 'local-${DateTime.now().microsecondsSinceEpoch}',
       displayName: displayName.trim(),
@@ -91,6 +95,7 @@ class LocalAuthRepository implements AuthRepository {
       secret: _seal(password),
       joinedAt: DateTime.now(),
       providers: const <String>['email'],
+      profileComplete: complete,
     );
     accounts.add(account);
     await _writeAccounts(accounts);

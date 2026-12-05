@@ -34,16 +34,16 @@ class AuthController extends AsyncNotifier<AppUser?> {
   }
 
   Future<void> registerWithEmail({
-    required String displayName,
-    required String username,
     required String email,
     required String password,
+    String displayName = '',
+    String username = '',
   }) async {
     final user = await _repository.registerWithEmail(
-      displayName: displayName,
-      username: username,
       email: email,
       password: password,
+      displayName: displayName,
+      username: username,
     );
     state = AsyncData(user);
     await _setCrashlyticsUser(user);

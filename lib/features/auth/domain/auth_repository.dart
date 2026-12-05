@@ -9,10 +9,10 @@ abstract interface class AuthRepository {
   Future<AppUser> signInWithEmail(String email, String password);
 
   Future<AppUser> registerWithEmail({
-    required String displayName,
-    required String username,
     required String email,
     required String password,
+    String displayName = '',
+    String username = '',
   });
 
   Future<AppUser> signInWithGoogle();

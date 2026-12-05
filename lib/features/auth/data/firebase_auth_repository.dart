@@ -116,10 +116,10 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser> registerWithEmail({
-    required String displayName,
-    required String username,
     required String email,
     required String password,
+    String displayName = '',
+    String username = '',
   }) async {
     try {
       final UserCredential credential =
@@ -128,21 +128,27 @@ class FirebaseAuthRepository implements AuthRepository {
         password: password,
       );
       final User user = credential.user!;
-      await user.updateDisplayName(displayName.trim());
+      if (displayName.trim().isNotEmpty) {
+        await user.updateDisplayName(displayName.trim());
+      }
       await user.sendEmailVerification();
       final String normalizedUsername = username.trim().toLowerCase();
+      final bool complete =
+          displayName.trim().isNotEmpty && normalizedUsername.isNotEmpty;
       await _firestore.runTransaction((Transaction transaction) async {
-        final DocumentReference<Map<String, dynamic>> usernameRef =
-            _firestore.collection('usernames').doc(normalizedUsername);
-        final DocumentSnapshot<Map<String, dynamic>> existing =
-            await transaction.get(usernameRef);
-        if (existing.exists) {
-          throw const AuthUsernameTakenFailure();
+        if (normalizedUsername.isNotEmpty) {
+          final DocumentReference<Map<String, dynamic>> usernameRef =
+              _firestore.collection('usernames').doc(normalizedUsername);
+          final DocumentSnapshot<Map<String, dynamic>> existing =
+              await transaction.get(usernameRef);
+          if (existing.exists) {
+            throw const AuthUsernameTakenFailure();
+          }
+          transaction.set(usernameRef, <String, Object?>{
+            'uid': user.uid,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
         }
-        transaction.set(usernameRef, <String, Object?>{
-          'uid': user.uid,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
         transaction.set(_firestore.collection('users').doc(user.uid),
             <String, Object?>{
           'displayName': displayName.trim(),
@@ -150,7 +156,7 @@ class FirebaseAuthRepository implements AuthRepository {
           'email': email.trim().toLowerCase(),
           'providers': <String>['email'],
           'syncEnabled': true,
-          'profileComplete': true,
+          'profileComplete': complete,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
