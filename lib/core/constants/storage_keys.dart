@@ -35,4 +35,7 @@ abstract final class StorageKeys {
 
   static const String dataSaverMode = 'settings.dataSaverMode';
   static const String randomHistory = 'explore.randomHistory';
+
+  /// The titles the last session's suggestions opened with.
+  static const String suggestionsHistory = 'explore.suggestionsHistory';
 }

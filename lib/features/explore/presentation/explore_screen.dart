@@ -9,6 +9,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
@@ -56,6 +57,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   late final PagingController<int, AnimeSummary> _suggestions;
   bool _suggestionsMore = true;
 
+  // Every launch shuffles the suggestions with a new seed, and the titles the
+  // previous session opened with are moved behind the rest.
+  late final int _launchSeed = DateTime.now().microsecondsSinceEpoch;
+  Set<String> _recentSuggestions = <String>{};
+
   PagingController<int, AnimeSummary>? _results;
   String _resultsKey = '';
   bool _resultsMore = true;
@@ -74,6 +80,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       },
       fetchPage: _fetchSuggestions,
     );
+    _recentSuggestions = <String>{
+      ...?ref
+          .read(sharedPreferencesProvider)
+          .getStringList(StorageKeys.suggestionsHistory),
+    };
     _searchFocus.addListener(_onFocusChanged);
     _suggestions.fetchNextPage();
     WidgetsBinding.instance.addPostFrameCallback((_) => _takeRequest());
@@ -183,7 +194,16 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           if (!first.isCompleted) first.complete(const <AnimeSummary>[]);
         },
       );
-      return first.future;
+      final List<AnimeSummary> items = await first.future;
+      if (items.isEmpty) return items;
+      final List<AnimeSummary> rotated = rotateAvoiding(
+        items,
+        seed: _launchSeed,
+        recent: _recentSuggestions,
+        keyOf: (AnimeSummary item) => item.ref.opaque,
+      );
+      unawaited(_rememberSuggestions(rotated));
+      return rotated;
     }
 
     final Set<String> known = <String>{
@@ -196,6 +216,17 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       for (final AnimeSummary item in next.items)
         if (!known.contains(item.ref.opaque)) item,
     ];
+  }
+
+  /// Keeps the titles this session opened with, so the next launch pushes
+  /// them behind the rest of the pool.
+  Future<void> _rememberSuggestions(List<AnimeSummary> items) async {
+    await ref.read(sharedPreferencesProvider).setStringList(
+      StorageKeys.suggestionsHistory,
+      <String>[
+        for (final AnimeSummary item in items.take(12)) item.ref.opaque,
+      ],
+    );
   }
 
   Future<List<AnimeSummary>> _fetchResults(

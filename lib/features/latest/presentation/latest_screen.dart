@@ -15,6 +15,7 @@ import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
@@ -335,9 +336,15 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         ),
       ),
       data: (PagedResult<AnimeSummary> value) {
-        final List<AnimeSummary> items = value.items
-            .take(_heroLimit)
+        // A wider pool, rotated into a new set every two hours: the hero
+        // does not change on every rebuild, and does not stay the same all day.
+        final List<AnimeSummary> pool = value.items
+            .take(_heroLimit * 3)
             .toList(growable: false);
+        final List<AnimeSummary> items = rotate(
+          pool,
+          seed: timeBucketSeed(DateTime.now()),
+        ).take(_heroLimit).toList(growable: false);
         if (items.isEmpty) return const SizedBox.shrink();
         return HeroCarousel(items: items);
       },
