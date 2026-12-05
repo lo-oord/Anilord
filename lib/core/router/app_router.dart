@@ -11,6 +11,7 @@ import 'package:anilord/core/widgets/shell_navigator_container.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
+import 'package:anilord/features/auth/presentation/email_verification_screen.dart';
 import 'package:anilord/features/auth/presentation/register_screen.dart';
 import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
 import 'package:anilord/features/details/presentation/anime_details_screen.dart';
@@ -56,6 +57,7 @@ abstract final class AppRoutes {
   static const String signIn = '/auth/sign-in';
   static const String register = '/auth/register';
   static const String forgotPassword = '/auth/forgot-password';
+  static const String verifyEmail = '/auth/verify-email';
 
   static const String latest = '/latest';
   static const String explore = '/explore';
@@ -109,9 +111,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         return user == null ? null : AppRoutes.latest;
       }
       final bool onAuth = path.startsWith('/auth/');
+      if (user != null && !user.isGuest) {
+        if (!user.emailVerified &&
+            path != AppRoutes.verifyEmail &&
+            !path.startsWith('/auth/')) {
+          return AppRoutes.verifyEmail;
+        }
+        if (user.emailVerified &&
+            !user.profileComplete &&
+            path != AppRoutes.profile) {
+          return AppRoutes.profile;
+        }
+      }
       // A guest may open the auth screens to turn their session into an
       // account, keeping the library and the watch progress on the device.
-      if (onAuth && user != null && !user.isGuest) return AppRoutes.latest;
+      if (onAuth && user != null && !user.isGuest) {
+        if (path == AppRoutes.verifyEmail) return null;
+        return AppRoutes.latest;
+      }
       if (!onAuth && user == null) return AppRoutes.signIn;
       return null;
     },
@@ -153,6 +170,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.forgotPassword,
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _authTransition(state, const ForgotPasswordScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.verifyEmail,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _authTransition(state, const EmailVerificationScreen()),
       ),
       GoRoute(
         path: '/anime/:ref',

@@ -64,6 +64,7 @@ class FirebaseAuthRepository implements AuthRepository {
           : providers,
       syncEnabled: data?['syncEnabled'] as bool? ?? true,
       emailVerified: firebaseUser.emailVerified,
+      profileComplete: data?['profileComplete'] as bool? ?? true,
     );
   }
 
@@ -215,6 +216,57 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> sendEmailVerification() async {
+    final User? user = _auth.currentUser;
+    if (user == null) throw const AuthInvalidCredentialsFailure();
+    try {
+      await user.sendEmailVerification();
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<bool> refreshEmailVerified() async {
+    final User? user = _auth.currentUser;
+    if (user == null) return false;
+    try {
+      await user.reload();
+      return _auth.currentUser?.emailVerified ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> verifyBeforeUpdateEmail(String newEmail) async {
+    final User? user = _auth.currentUser;
+    if (user == null) throw const AuthInvalidCredentialsFailure();
+    try {
+      await user.verifyBeforeUpdateEmail(newEmail.trim());
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<bool> checkUsernameAvailable(String username) async {
+    final String normalized = username.trim().toLowerCase();
+    if (normalized.isEmpty) return false;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> snap =
+          await _firestore.collection('usernames').doc(normalized).get();
+      return !snap.exists;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
   Future<void> sendPasswordReset(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
@@ -267,6 +319,7 @@ class FirebaseAuthRepository implements AuthRepository {
         final Map<String, Object?> updates = <String, Object?>{
           'displayName': displayName.trim(),
           'username': normalizedUsername,
+          'profileComplete': true,
           'updatedAt': FieldValue.serverTimestamp(),
         };
         if (clearAvatar) {

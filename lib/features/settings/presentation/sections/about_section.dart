@@ -12,6 +12,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/settings/data/app_update_service.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
+import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 
 final appInfoProvider = FutureProvider<PackageInfo>(
   (ref) => PackageInfo.fromPlatform(),
@@ -120,6 +121,14 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
           icon: PhosphorIconsRegular.fileText,
           title: l10n.termsTitle,
           onTap: () => context.push(AppRoutes.terms),
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.warningCircle,
+          title: l10n.reportProblemAction,
+          onTap: () => AppSheets.raw<void>(
+            context,
+            builder: (BuildContext context) => const ProblemReportSheet(),
+          ),
         ),
       ],
     );

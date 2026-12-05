@@ -2923,6 +2923,60 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'{count, plural, =0{0 يوم} =1{يوم واحد} =2{يومان} few{{count} أيام} many{{count} يوماً} other{{count} يوم}}'**
   String watchStatsDaysCount(num count);
+
+  /// No description provided for @emailVerificationTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحقق من بريدك'**
+  String get emailVerificationTitle;
+
+  /// No description provided for @emailVerificationBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرسلنا رابطاً إلى {email}. افتحه للتحقق من حسابك، ثم عد إلى هنا.'**
+  String emailVerificationBody(String email);
+
+  /// No description provided for @emailVerificationSent.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إرسال بريد التحقق.'**
+  String get emailVerificationSent;
+
+  /// No description provided for @emailVerificationResend.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة إرسال بريد التحقق'**
+  String get emailVerificationResend;
+
+  /// No description provided for @emailVerificationCheck.
+  ///
+  /// In ar, this message translates to:
+  /// **'لقد تحققت'**
+  String get emailVerificationCheck;
+
+  /// No description provided for @reportProblemTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإبلاغ عن مشكلة'**
+  String get reportProblemTitle;
+
+  /// No description provided for @reportProblemHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'صف ما حدث…'**
+  String get reportProblemHint;
+
+  /// No description provided for @reportProblemSubmit.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال'**
+  String get reportProblemSubmit;
+
+  /// No description provided for @reportProblemAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإبلاغ عن مشكلة'**
+  String get reportProblemAction;
 }
 
 class _AppLocalizationsDelegate

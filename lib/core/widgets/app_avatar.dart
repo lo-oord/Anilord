@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -30,15 +31,25 @@ class AppAvatar extends StatelessWidget {
       child: ClipOval(
         child: path == null || path.isEmpty
             ? _fallback(scheme, size)
-            : Image.file(
-                File(path),
-                fit: BoxFit.cover,
-                cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                    .round(),
-                errorBuilder:
-                    (BuildContext context, Object error, StackTrace? stack) =>
-                        _fallback(scheme, size),
-              ),
+            : (path.startsWith('data:')
+                ? Image.memory(
+                    base64Decode(path.split(',').last),
+                    fit: BoxFit.cover,
+                    cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                    errorBuilder:
+                        (BuildContext context, Object error, StackTrace? stack) =>
+                            _fallback(scheme, size),
+                  )
+                : Image.file(
+                    File(path),
+                    fit: BoxFit.cover,
+                    cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                    errorBuilder:
+                        (BuildContext context, Object error, StackTrace? stack) =>
+                            _fallback(scheme, size),
+                  )),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
@@ -24,6 +25,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<void> signInWithEmail(String email, String password) async {
     final user = await _repository.signInWithEmail(email, password);
     state = AsyncData(user);
+    await _setCrashlyticsUser(user);
   }
 
   Future<void> registerWithEmail({
@@ -39,20 +41,35 @@ class AuthController extends AsyncNotifier<AppUser?> {
       password: password,
     );
     state = AsyncData(user);
+    await _setCrashlyticsUser(user);
   }
 
   Future<void> signInWithGoogle() async {
     final user = await _repository.signInWithGoogle();
     state = AsyncData(user);
+    await _setCrashlyticsUser(user);
   }
 
   Future<void> continueAsGuest() async {
     final user = await _repository.continueAsGuest();
     state = AsyncData(user);
+    await _setCrashlyticsUser(user);
   }
 
   Future<void> sendPasswordReset(String email) =>
       _repository.sendPasswordReset(email);
+
+  Future<void> sendEmailVerification() =>
+      _repository.sendEmailVerification();
+
+  Future<bool> refreshEmailVerified() =>
+      _repository.refreshEmailVerified();
+
+  Future<void> verifyBeforeUpdateEmail(String newEmail) =>
+      _repository.verifyBeforeUpdateEmail(newEmail);
+
+  Future<bool> checkUsernameAvailable(String username) =>
+      _repository.checkUsernameAvailable(username);
 
   Future<AppUser> updateProfile({
     required String displayName,
@@ -109,6 +126,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<void> signOut() async {
     await _repository.signOut();
     state = const AsyncData(null);
+    await FirebaseCrashlytics.instance.setUserIdentifier('');
   }
 
   /// Turns the current guest into a real account.
@@ -131,4 +149,13 @@ class AuthController extends AsyncNotifier<AppUser?> {
   }
 
   AuthRepository get _repository => ref.read(authRepositoryProvider);
+
+  Future<void> _setCrashlyticsUser(AppUser? user) async {
+    try {
+      await FirebaseCrashlytics.instance
+          .setUserIdentifier(user?.isGuest == true ? 'guest' : (user?.id ?? ''));
+    } catch (_) {
+      // Crashlytics is best-effort.
+    }
+  }
 }

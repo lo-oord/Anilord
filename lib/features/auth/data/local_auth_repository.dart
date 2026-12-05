@@ -119,6 +119,18 @@ class LocalAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> sendEmailVerification() async {}
+
+  @override
+  Future<bool> refreshEmailVerified() async => true;
+
+  @override
+  Future<void> verifyBeforeUpdateEmail(String newEmail) async {}
+
+  @override
+  Future<bool> checkUsernameAvailable(String username) async => true;
+
+  @override
   Future<void> sendPasswordReset(String email) async {
     await _wait(_resetLatency);
   }

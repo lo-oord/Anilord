@@ -1618,4 +1618,33 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get emailVerificationTitle => 'Verify your email';
+
+  @override
+  String emailVerificationBody(String email) {
+    return 'We sent a link to $email. Open it to verify your account, then come back.';
+  }
+
+  @override
+  String get emailVerificationSent => 'Verification email sent.';
+
+  @override
+  String get emailVerificationResend => 'Resend verification email';
+
+  @override
+  String get emailVerificationCheck => 'I\'ve verified it';
+
+  @override
+  String get reportProblemTitle => 'Report a problem';
+
+  @override
+  String get reportProblemHint => 'Describe what went wrong…';
+
+  @override
+  String get reportProblemSubmit => 'Send';
+
+  @override
+  String get reportProblemAction => 'Report a problem';
 }

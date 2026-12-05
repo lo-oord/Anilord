@@ -1639,4 +1639,33 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get emailVerificationTitle => 'تحقق من بريدك';
+
+  @override
+  String emailVerificationBody(String email) {
+    return 'أرسلنا رابطاً إلى $email. افتحه للتحقق من حسابك، ثم عد إلى هنا.';
+  }
+
+  @override
+  String get emailVerificationSent => 'تم إرسال بريد التحقق.';
+
+  @override
+  String get emailVerificationResend => 'إعادة إرسال بريد التحقق';
+
+  @override
+  String get emailVerificationCheck => 'لقد تحققت';
+
+  @override
+  String get reportProblemTitle => 'الإبلاغ عن مشكلة';
+
+  @override
+  String get reportProblemHint => 'صف ما حدث…';
+
+  @override
+  String get reportProblemSubmit => 'إرسال';
+
+  @override
+  String get reportProblemAction => 'الإبلاغ عن مشكلة';
 }

@@ -1,10 +1,10 @@
-import 'dart:io';
+import 'dart:convert';
 
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -136,17 +136,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         imageQuality: 88,
       );
       if (picked == null || !mounted) return;
-      final Directory directory = await getApplicationSupportDirectory();
-      final File target = File('${directory.path}/avatar_${_user.id}.jpg');
-      await target.writeAsBytes(await picked.readAsBytes(), flush: true);
+      final List<int> compressed =
+          await FlutterImageCompress.compressWithFile(
+        picked.path,
+        minWidth: 256,
+        minHeight: 256,
+        quality: 70,
+        format: CompressFormat.jpeg,
+      ) ??
+          await picked.readAsBytes();
       if (!mounted) return;
+      final String dataUrl =
+          'data:image/jpeg;base64,${base64Encode(compressed)}';
       await _guard(() async {
         await ref
             .read(authControllerProvider.notifier)
             .updateProfile(
               displayName: _user.displayName,
               username: _user.username ?? '',
-              avatarUrl: target.path,
+              avatarUrl: dataUrl,
             );
         if (mounted) _message(l10n.profileSaved);
       });

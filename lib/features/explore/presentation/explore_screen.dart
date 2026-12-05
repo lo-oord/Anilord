@@ -20,6 +20,7 @@ import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_grid_card.dart';
+import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
@@ -744,7 +745,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
         itemBuilder: (BuildContext context, AnimeSummary item, int index) {
           _prefetchNear(_suggestions, index);
-          return AnimeGridCard(anime: item, onTap: () => _openDetails(item));
+          return AnimeGridCard(
+            anime: item,
+            onTap: () => _openDetails(item),
+            onLongPress: () => copyAnimeTitle(context, item.title),
+          );
         },
         firstPageProgressIndicatorBuilder: (BuildContext context) =>
             const CardsSkeleton(),
@@ -784,7 +789,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
         itemBuilder: (BuildContext context, AnimeSummary item, int index) {
           _prefetchNear(results, index);
-          return AnimeGridCard(anime: item, onTap: () => _openDetails(item));
+          return AnimeGridCard(
+            anime: item,
+            onTap: () => _openDetails(item),
+            onLongPress: () => copyAnimeTitle(context, item.title),
+          );
         },
         firstPageProgressIndicatorBuilder: (BuildContext context) =>
             const CardsSkeleton(),

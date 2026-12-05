@@ -21,6 +21,18 @@ abstract interface class AuthRepository {
 
   Future<void> sendPasswordReset(String email);
 
+  /// Sends a verification email to the signed-in account.
+  Future<void> sendEmailVerification();
+
+  /// Reloads the signed-in account and returns its verified state.
+  Future<bool> refreshEmailVerified();
+
+  /// Triggers Firebase's verify-before-update flow for a new email.
+  Future<void> verifyBeforeUpdateEmail(String newEmail);
+
+  /// Whether [username] is free to claim.
+  Future<bool> checkUsernameAvailable(String username);
+
   /// Updates the signed-in account's profile. A null [avatarUrl] keeps the
   /// current photo, [clearAvatar] removes it.
   Future<AppUser> updateProfile({

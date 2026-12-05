@@ -17,6 +17,7 @@ class AppUser {
     this.providers = const <String>[],
     this.syncEnabled = true,
     this.emailVerified = true,
+    this.profileComplete = true,
   });
 
   /// The guest session. Guests can use the whole app and upgrade later.
@@ -33,8 +34,8 @@ class AppUser {
       joinedAt = null,
       providers = const <String>[],
       syncEnabled = false,
-      emailVerified = true;
-
+      emailVerified = true,
+      profileComplete = true;
   final String id;
   final String displayName;
 
@@ -61,6 +62,9 @@ class AppUser {
   /// Whether the account's email address has been verified.
   final bool emailVerified;
 
+  /// Whether the user has finished the profile completion step.
+  final bool profileComplete;
+
   bool hasProvider(String provider) => providers.contains(provider);
 
   AppUser copyWith({
@@ -78,6 +82,7 @@ class AppUser {
     List<String>? providers,
     bool? syncEnabled,
     bool? emailVerified,
+    bool? profileComplete,
   }) {
     return AppUser(
       id: id ?? this.id,
@@ -93,6 +98,7 @@ class AppUser {
       providers: providers ?? this.providers,
       syncEnabled: syncEnabled ?? this.syncEnabled,
       emailVerified: emailVerified ?? this.emailVerified,
+      profileComplete: profileComplete ?? this.profileComplete,
     );
   }
 
@@ -110,6 +116,7 @@ class AppUser {
     'providers': providers,
     'syncEnabled': syncEnabled,
     'emailVerified': emailVerified,
+    'profileComplete': profileComplete,
   };
 
   static AppUser fromJson(Map<String, Object?> json) => AppUser(
@@ -130,6 +137,7 @@ class AppUser {
     ],
     syncEnabled: json['syncEnabled'] as bool? ?? true,
     emailVerified: json['emailVerified'] as bool? ?? true,
+    profileComplete: json['profileComplete'] as bool? ?? true,
   );
 
   @override
@@ -147,6 +155,7 @@ class AppUser {
       other.joinedAt == joinedAt &&
       other.syncEnabled == syncEnabled &&
       other.emailVerified == emailVerified &&
+      other.profileComplete == profileComplete &&
       listEquals(other.providers, providers);
 
   @override
@@ -163,6 +172,7 @@ class AppUser {
     joinedAt,
     syncEnabled,
     emailVerified,
+    profileComplete,
     Object.hashAll(providers),
   );
 }
