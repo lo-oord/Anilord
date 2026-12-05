@@ -476,6 +476,35 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> reauthenticate({String? password, bool google = false}) async {
+    final User? firebaseUser = _auth.currentUser;
+    if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
+    try {
+      if (google) {
+        await _ensureGoogle();
+        final GoogleSignInAccount googleUser =
+            await _googleSignIn.authenticate();
+        final GoogleSignInAuthentication googleAuth =
+            googleUser.authentication;
+        final AuthCredential credential = GoogleAuthProvider.credential(
+          idToken: googleAuth.idToken,
+        );
+        await firebaseUser.reauthenticateWithCredential(credential);
+      } else if (password != null && firebaseUser.email != null) {
+        final AuthCredential credential = EmailAuthProvider.credential(
+          email: firebaseUser.email!,
+          password: password,
+        );
+        await firebaseUser.reauthenticateWithCredential(credential);
+      }
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
   Future<void> deleteAccount() async {
     final User? firebaseUser = _auth.currentUser;
     if (firebaseUser == null) return;

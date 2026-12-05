@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
+import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
 
 /// The authentication backend used by every screen. Swapping this provider's
@@ -127,6 +128,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
     return user;
   }
 
+  Future<void> reauthenticate({String? password, bool google = false}) =>
+      _repository.reauthenticate(password: password, google: google);
+
   Future<void> deleteAccount() async {
     await _repository.deleteAccount();
     state = const AsyncData(null);
@@ -135,6 +139,20 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<void> signOut() async {
     try {
       await ref.read(syncServiceProvider).detach();
+    } catch (_) {}
+    // Clear the account's synced data (downloads stay).
+    try {
+      final prefs = ref.read(sharedPreferencesProvider);
+      for (final String key in prefs.getKeys().toList()) {
+        if (key.startsWith('auth.')) continue;
+        if (key.startsWith('notifications.')) continue;
+        if (key.startsWith('downloads.')) continue;
+        if (key == 'settings.dataSaverMode') continue;
+        if (key.startsWith('sources.')) continue;
+        if (key == 'app.updateDismissed') continue;
+        if (key == 'sync_outbox') continue;
+        await prefs.remove(key);
+      }
     } catch (_) {}
     await _repository.signOut();
     state = const AsyncData(null);

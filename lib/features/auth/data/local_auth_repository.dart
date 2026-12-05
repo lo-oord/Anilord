@@ -247,6 +247,11 @@ class LocalAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> reauthenticate({String? password, bool google = false}) async {
+    await _wait(const Duration(milliseconds: 150));
+  }
+
+  @override
   Future<void> deleteAccount() async {
     await _wait(_profileLatency);
     final session = _readSession();

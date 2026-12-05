@@ -62,5 +62,7 @@ abstract interface class AuthRepository {
   Future<void> signOut();
 
   /// Deletes the signed-in account and its stored data.
+  Future<void> reauthenticate({String? password, bool google = false});
+
   Future<void> deleteAccount();
 }

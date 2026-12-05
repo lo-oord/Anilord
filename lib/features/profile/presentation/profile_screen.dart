@@ -19,6 +19,7 @@ import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
+import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
@@ -285,11 +286,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _deleteAccount() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppUser user = _user;
     final bool? confirmed = await AppSheets.raw<bool>(
       context,
       builder: (BuildContext context) => _DeleteDialog(l10n: l10n),
     );
     if (confirmed != true || !mounted) return;
+
+    // Re-authentication: password for email accounts, Google for Google accounts.
+    if (user.hasProvider('email') && !user.hasProvider('google')) {
+      final String? password = await AppSheets.raw<String>(
+        context,
+        builder: (BuildContext context) => ReauthPasswordSheet(l10n: l10n),
+      );
+      if (password == null || password.isEmpty || !mounted) return;
+      try {
+        await ref
+            .read(authControllerProvider.notifier)
+            .reauthenticate(password: password);
+      } catch (_) {
+        _message(l10n.authErrorUnknown);
+        return;
+      }
+    } else if (user.hasProvider('google')) {
+      try {
+        await ref
+            .read(authControllerProvider.notifier)
+            .reauthenticate(google: true);
+      } catch (_) {
+        _message(l10n.authErrorUnknown);
+        return;
+      }
+    }
+
     await _guard(() async {
       await ref.read(authControllerProvider.notifier).deleteAccount();
       if (mounted) _message(l10n.accountDeleted);
