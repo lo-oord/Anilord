@@ -467,20 +467,50 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   int _preferred(List<VideoStream> streams) {
-    // Data saver: start at the best rendition at or below 480p; the quality
-    // menu still offers every other one.
+    final int chosen = _matchPreferred(streams);
+    // Data saver caps the start below 480p on top of the chosen quality; the
+    // quality menu still offers every other rendition.
     if (ref.read(dataSaverActiveProvider)) {
       final int capped = streams.lastIndexWhere(
         (VideoStream item) => item.qualityRank > 0 && item.qualityRank <= 480,
       );
-      if (capped >= 0) return capped;
+      if (capped >= 0 &&
+          (chosen < 0 ||
+              chosen >= streams.length ||
+              streams[chosen].qualityRank > 480)) {
+        return capped;
+      }
     }
+    return chosen;
+  }
+
+  /// Exact height, then the nearest lower, then the nearest available above.
+  int _matchPreferred(List<VideoStream> streams) {
     final String? wanted = _prefs.quality;
     if (wanted == null) return 0;
-    final int index = streams.indexWhere(
-      (VideoStream item) => item.quality == wanted,
-    );
-    return index < 0 ? 0 : index;
+    final int target = VideoStream.rankOf(wanted);
+    if (target <= 0) {
+      final int exact = streams.indexWhere(
+        (VideoStream item) =>
+            item.quality.toLowerCase() == wanted.toLowerCase(),
+      );
+      return exact < 0 ? 0 : exact;
+    }
+    int below = -1;
+    int above = -1;
+    for (int index = 0; index < streams.length; index++) {
+      final int rank = streams[index].qualityRank;
+      if (rank == target) return index;
+      if (rank <= 0) continue;
+      if (rank < target && (below < 0 || rank > streams[below].qualityRank)) {
+        below = index;
+      }
+      if (rank > target && (above < 0 || rank < streams[above].qualityRank)) {
+        above = index;
+      }
+    }
+    if (below >= 0) return below;
+    return above < 0 ? 0 : above;
   }
 
   List<_Candidate> _buildCandidates(int server, int stream) {

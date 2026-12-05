@@ -24,9 +24,7 @@ class VideoSubtitle {
 
   @override
   bool operator ==(Object other) =>
-      other is VideoSubtitle &&
-      other.url == url &&
-      other.language == language;
+      other is VideoSubtitle && other.url == url && other.language == language;
 
   @override
   int get hashCode => Object.hash(url, language);
@@ -54,9 +52,22 @@ class VideoStream {
   final List<VideoSubtitle> subtitles;
 
   /// Number of pixels the quality label advertises, `0` when it names none.
-  int get qualityRank {
-    final digits = RegExp(r'\d+').firstMatch(quality)?.group(0);
-    return int.tryParse(digits ?? '') ?? 0;
+  int get qualityRank => rankOf(quality);
+
+  /// Reads a height out of any label a source may use — `480`, `480p`, `HD`,
+  /// `FHD`, `4K`, or text containing one of them — so settings and streams can
+  /// be compared without knowing each source's wording.
+  static int rankOf(String label) {
+    final String text = label.toLowerCase();
+    final int digits =
+        int.tryParse(RegExp(r'\d+').firstMatch(text)?.group(0) ?? '') ?? 0;
+    if (digits >= 360) return digits;
+    if (text.contains('8k')) return 4320;
+    if (text.contains('4k') || text.contains('uhd')) return 2160;
+    if (text.contains('fhd') || text.contains('full hd')) return 1080;
+    if (text.contains('hd')) return 720;
+    if (text.contains('sd')) return 480;
+    return digits;
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
