@@ -21,6 +21,7 @@ class AuthTextField extends StatelessWidget {
     this.validator,
     this.enabled = true,
     this.onFieldSubmitted,
+    this.onChanged,
     this.prefixText,
     this.nextFocus,
     super.key,
@@ -40,6 +41,7 @@ class AuthTextField extends StatelessWidget {
   final String? Function(String? value)? validator;
   final bool enabled;
   final ValueChanged<String>? onFieldSubmitted;
+  final ValueChanged<String>? onChanged;
 
   /// Fixed text shown inside the field before the value, e.g. «@».
   final String? prefixText;
@@ -67,6 +69,7 @@ class AuthTextField extends StatelessWidget {
       autofillHints: autofillHints,
       obscureText: obscureText,
       validator: validator,
+      onChanged: onChanged,
       onFieldSubmitted: (String value) {
         onFieldSubmitted?.call(value);
         if (textInputAction == TextInputAction.next) nextFocus?.requestFocus();

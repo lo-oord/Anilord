@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -39,10 +41,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _obscure = true;
   _Action? _pending;
 
+  Timer? _usernameTimer;
+  bool? _usernameAvailable;
+  bool _checkingUsername = false;
+  String? _usernameSuggestion;
+
   bool get _busy => _pending != null;
 
   @override
   void dispose() {
+    _usernameTimer?.cancel();
     _displayName.dispose();
     _username.dispose();
     _email.dispose();
@@ -83,6 +91,38 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     } finally {
       _finish();
     }
+  }
+
+  void _onUsernameChanged(String value) {
+    _usernameTimer?.cancel();
+    final String text = value.trim().toLowerCase();
+    if (text.isEmpty || !RegExp(r'^[a-z0-9._]{3,20}$').hasMatch(text)) {
+      setState(() {
+        _usernameAvailable = null;
+        _usernameSuggestion = null;
+      });
+      return;
+    }
+    _usernameTimer = Timer(const Duration(milliseconds: 450), () async {
+      if (!mounted) return;
+      setState(() => _checkingUsername = true);
+      try {
+        final bool available = await ref
+            .read(authControllerProvider.notifier)
+            .checkUsernameAvailable(text);
+        if (!mounted) return;
+        setState(() {
+          _usernameAvailable = available;
+          _usernameSuggestion = available
+              ? null
+              : '$text${DateTime.now().millisecondsSinceEpoch % 1000}';
+          _checkingUsername = false;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _checkingUsername = false);
+      }
+    });
   }
 
   Future<void> _signInWithGoogle() async {
@@ -164,8 +204,28 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 autofillHints: const <String>[AutofillHints.username],
                 enabled: !_busy,
                 nextFocus: _emailFocus,
+                onChanged: _onUsernameChanged,
                 validator: (String? value) => validateUsername(l10n, value),
               ),
+              if (_checkingUsername || _usernameAvailable != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.xs,
+                    bottom: AppSpacing.xs,
+                  ),
+                  child: Text(
+                    _checkingUsername
+                        ? '…'
+                        : (_usernameAvailable == true
+                            ? '✓'
+                            : '✗  ${_usernameSuggestion ?? ''}'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: _usernameAvailable == true
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.error,
+                    ),
+                  ),
+                ),
               const SizedBox(height: AppSpacing.sm),
               AuthTextField(
                 controller: _email,

@@ -20,7 +20,10 @@ import 'package:anilord/core/widgets/app_scroll_behavior.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
+import 'package:anilord/features/auth/domain/app_user.dart';
+import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
+import 'package:anilord/features/sync/data/sync_providers.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/notifications/data/library_alert_index.dart';
@@ -41,6 +44,19 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   @override
   void initState() {
     super.initState();
+    ref.listen<AsyncValue<AppUser?>>(authControllerProvider, (
+      AsyncValue<AppUser?>? previous,
+      AsyncValue<AppUser?> next,
+    ) {
+      final AppUser? user = next.asData?.value;
+      if (user == null || user.isGuest || !user.syncEnabled) {
+        unawaited(ref.read(syncServiceProvider).detach());
+        return;
+      }
+      unawaited(
+        ref.read(syncServiceProvider).attach(user.id, enabled: true),
+      );
+    });
     notificationIntent.addListener(_openNotification);
     downloadNotificationIntent.addListener(_applyDownloadIntent);
     WidgetsBinding.instance.addPostFrameCallback((_) {

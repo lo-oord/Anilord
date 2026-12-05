@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
+import 'package:anilord/features/sync/data/sync_providers.dart';
 
 /// The authentication backend used by every screen. Swapping this provider's
 /// implementation for Firebase is the only change the screens ever need.
@@ -26,6 +27,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
     final user = await _repository.signInWithEmail(email, password);
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
+    await _syncFor(user);
   }
 
   Future<void> registerWithEmail({
@@ -42,12 +44,14 @@ class AuthController extends AsyncNotifier<AppUser?> {
     );
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
+    await _syncFor(user);
   }
 
   Future<void> signInWithGoogle() async {
     final user = await _repository.signInWithGoogle();
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
+    await _syncFor(user);
   }
 
   Future<void> continueAsGuest() async {
@@ -124,6 +128,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
   }
 
   Future<void> signOut() async {
+    try {
+      await ref.read(syncServiceProvider).detach();
+    } catch (_) {}
     await _repository.signOut();
     state = const AsyncData(null);
     await FirebaseCrashlytics.instance.setUserIdentifier('');
@@ -149,6 +156,16 @@ class AuthController extends AsyncNotifier<AppUser?> {
   }
 
   AuthRepository get _repository => ref.read(authRepositoryProvider);
+
+  Future<void> _syncFor(AppUser? user) async {
+    if (user == null || user.isGuest) return;
+    if (!user.syncEnabled) return;
+    try {
+      await ref.read(syncServiceProvider).attach(user.id, enabled: true);
+    } catch (_) {
+      // Sync is best-effort; the app works offline.
+    }
+  }
 
   Future<void> _setCrashlyticsUser(AppUser? user) async {
     try {
