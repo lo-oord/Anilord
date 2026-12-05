@@ -44,6 +44,11 @@ class AppNetworkImage extends ConsumerWidget {
     final bool saver = ref.watch(dataSaverActiveProvider);
     int? scaled(int? value) =>
         value == null || !saver ? value : (value * 0.6).round();
+    // Only one decoded dimension is ever given: passing both makes the codec
+    // resize to a fixed width AND height, which squeezes the picture and
+    // defeats BoxFit.cover.
+    final int? targetWidth = scaled(cacheWidth);
+    final int? targetHeight = targetWidth == null ? scaled(cacheHeight) : null;
     if (url.isEmpty) {
       return ClipRRect(
         borderRadius: shape,
@@ -59,8 +64,8 @@ class AppNetworkImage extends ConsumerWidget {
         height: height,
         fit: BoxFit.cover,
         alignment: alignment,
-        memCacheWidth: scaled(cacheWidth),
-        memCacheHeight: scaled(cacheHeight),
+        memCacheWidth: targetWidth,
+        memCacheHeight: targetHeight,
         fadeInDuration: fadeIn
             ? const Duration(milliseconds: 250)
             : Duration.zero,
