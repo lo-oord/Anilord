@@ -327,7 +327,9 @@ class _ProgressiveRegisterScreenState
       if (!mounted) return;
       setState(() => _avatarDataUrl =
           'data:image/jpeg;base64,${base64Encode(compressed)}');
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) _showError('تعذّر اختيار الصورة: $e');
+    }
   }
 
   Future<void> _pickBirthDate() async {
@@ -683,15 +685,24 @@ class _ProgressiveRegisterScreenState
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            if (_avatarDataUrl != null)
-              Center(
-                child: CircleAvatar(
-                  radius: 40,
-                  backgroundImage: MemoryImage(
-                    base64Decode(_avatarDataUrl!.split(',').last),
-                  ),
-                ),
+            Center(
+              child: CircleAvatar(
+                radius: 48,
+                backgroundColor: scheme.surfaceContainerHighest,
+                backgroundImage: _avatarDataUrl == null
+                    ? null
+                    : MemoryImage(
+                        base64Decode(_avatarDataUrl!.split(',').last),
+                      ),
+                child: _avatarDataUrl == null
+                    ? Icon(
+                        PhosphorIconsRegular.user,
+                        size: 40,
+                        color: scheme.onSurfaceVariant,
+                      )
+                    : null,
               ),
+            ),
             const SizedBox(height: AppSpacing.md),
             OutlinedButton.icon(
               onPressed: _pickPhoto,

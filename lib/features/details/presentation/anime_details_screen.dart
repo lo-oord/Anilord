@@ -34,6 +34,7 @@ import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_button.dart';
+import 'package:anilord/features/auth/presentation/widgets/guest_prompt.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_sheets.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 
@@ -219,6 +220,16 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                       details.synopsis!.trim().isNotEmpty)
                     _synopsis(details.synopsis!, l10n),
                   if (_infoRows(details).isNotEmpty) _infoCard(details, l10n),
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                      child: Image.asset(
+                        'assets/branding/logo_mark.png',
+                        height: 28,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
                   _episodesHeader(episodes.length, visible, summary, l10n),
                   if (rangeCount > 1)
                     _ranges(chronological, activeRange, rangeCount, l10n),
@@ -641,7 +652,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 ? PhosphorIconsRegular.bookmarkSimple
                 : entry.section.activeIcon,
             active: entry != null,
-            onPressed: () => showLibrarySheet(context, summary),
+            onPressed: () async {
+              final blocked = await showGuestAccountPrompt(context, ref);
+              if (blocked || !mounted) return;
+              showLibrarySheet(context, summary);
+            },
           ),
           const SizedBox(width: AppSpacing.xs),
           _RoundAction(
@@ -868,7 +883,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           IconButton(
             onPressed: visible.isEmpty
                 ? null
-                : () => showDownloadAllRange(context, summary, visible),
+                : () async {
+                    final blocked = await showGuestAccountPrompt(context, ref);
+                    if (blocked || !mounted) return;
+                    showDownloadAllRange(context, summary, visible);
+                  },
             tooltip: l10n.downloadAll,
             icon: const Icon(PhosphorIconsRegular.downloadSimple),
           ),
