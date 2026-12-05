@@ -2773,6 +2773,156 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'كل شيء جاهز'**
   String get permissionAllDone;
+
+  /// No description provided for @watchStatsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إحصائياتي'**
+  String get watchStatsTitle;
+
+  /// No description provided for @watchStatsQuickLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت المشاهدة'**
+  String get watchStatsQuickLabel;
+
+  /// No description provided for @watchStatsEpisodesLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'حلقة'**
+  String get watchStatsEpisodesLabel;
+
+  /// No description provided for @watchStatsStreakLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'أيام متتالية'**
+  String get watchStatsStreakLabel;
+
+  /// No description provided for @watchStatsThisWeek.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الأسبوع'**
+  String get watchStatsThisWeek;
+
+  /// No description provided for @watchStatsThisMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الشهر'**
+  String get watchStatsThisMonth;
+
+  /// No description provided for @watchStatsAllTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل الوقت'**
+  String get watchStatsAllTime;
+
+  /// No description provided for @watchStatsWatchTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت المشاهدة'**
+  String get watchStatsWatchTime;
+
+  /// No description provided for @watchStatsEpisodesWatched.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقات المشاهدة'**
+  String get watchStatsEpisodesWatched;
+
+  /// No description provided for @watchStatsCompleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأعمال المكتملة'**
+  String get watchStatsCompleted;
+
+  /// No description provided for @watchStatsInProgress.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأعمال الجارية'**
+  String get watchStatsInProgress;
+
+  /// No description provided for @watchStatsLongestStreak.
+  ///
+  /// In ar, this message translates to:
+  /// **'أطول سلسلة: {days} يوم'**
+  String watchStatsLongestStreak(Object days);
+
+  /// No description provided for @watchStatsEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد مشاهدات في هذه الفترة'**
+  String get watchStatsEmpty;
+
+  /// No description provided for @watchStatsAveragePerDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'متوسط يومي'**
+  String get watchStatsAveragePerDay;
+
+  /// No description provided for @watchStatsMostWatchedTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكثر وقت تشاهد فيه'**
+  String get watchStatsMostWatchedTime;
+
+  /// No description provided for @watchStatsMostActiveDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكثر يوم نشاطاً'**
+  String get watchStatsMostActiveDay;
+
+  /// No description provided for @watchStatsMorning.
+  ///
+  /// In ar, this message translates to:
+  /// **'صباحاً (5–12)'**
+  String get watchStatsMorning;
+
+  /// No description provided for @watchStatsAfternoon.
+  ///
+  /// In ar, this message translates to:
+  /// **'ظهراً (12–17)'**
+  String get watchStatsAfternoon;
+
+  /// No description provided for @watchStatsEvening.
+  ///
+  /// In ar, this message translates to:
+  /// **'مساءً (17–21)'**
+  String get watchStatsEvening;
+
+  /// No description provided for @watchStatsNight.
+  ///
+  /// In ar, this message translates to:
+  /// **'ليلاً (21–5)'**
+  String get watchStatsNight;
+
+  /// No description provided for @watchStatsOther.
+  ///
+  /// In ar, this message translates to:
+  /// **'أخرى'**
+  String get watchStatsOther;
+
+  /// No description provided for @watchStatsTopGenre.
+  ///
+  /// In ar, this message translates to:
+  /// **'النوع المفضل'**
+  String get watchStatsTopGenre;
+
+  /// No description provided for @watchStatsMostWatched.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأكثر مشاهدة'**
+  String get watchStatsMostWatched;
+
+  /// No description provided for @watchStatsEpisodesCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{0 حلقة} =1{حلقة واحدة} =2{حلقتان} few{{count} حلقات} many{{count} حلقة} other{{count} حلقات}}'**
+  String watchStatsEpisodesCount(num count);
+
+  /// No description provided for @watchStatsDaysCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{0 يوم} =1{يوم واحد} =2{يومان} few{{count} أيام} many{{count} يوماً} other{{count} يوم}}'**
+  String watchStatsDaysCount(num count);
 }
 
 class _AppLocalizationsDelegate

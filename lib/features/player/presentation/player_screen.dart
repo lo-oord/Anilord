@@ -36,6 +36,7 @@ import 'package:anilord/features/downloads/presentation/widgets/download_state_i
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
+import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
@@ -169,6 +170,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   bool _watchedMarked = false;
   bool _libraryMarked = false;
+  DateTime? _statsTick;
+  bool _statsCounting = false;
+  bool _inPip = false;
+  Timer? _statsFlushTimer;
   Timer? _saveTimer;
 
   late final ScreenBrightness _brightnessApi = ScreenBrightness();
@@ -259,6 +264,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         const Duration(seconds: 5),
         (_) => _saveProgress(),
       );
+      _statsFlushTimer?.cancel();
+      _statsFlushTimer = Timer.periodic(
+        const Duration(seconds: 10),
+        (_) => _flushWatchStats(),
+      );
     } on Object {
       _fatal = true;
       _loading = false;
@@ -288,6 +298,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _doubleTimer?.cancel();
     _introTimer?.cancel();
     _saveTimer?.cancel();
+    _statsFlushTimer?.cancel();
+    _flushWatchStats();
     for (final StreamSubscription<Object?> sub in _subscriptions) {
       sub.cancel();
     }
@@ -817,7 +829,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       WakelockPlus.enable();
       _markLibrary();
       _startOverlayTimer();
+      _statsTick = DateTime.now();
+      _statsCounting = true;
     } else {
+      _flushWatchStats();
+      _statsCounting = false;
+      _statsTick = null;
       WakelockPlus.disable();
       _saveProgress();
     }
@@ -961,6 +978,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _switchEpisode(Episode episode) async {
+    _flushWatchStats();
+    _statsCounting = false;
+    _statsTick = null;
     await _saveProgress(force: true);
     _stallTimer?.cancel();
     _resumePill = false;
@@ -982,6 +1002,28 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   // -------------------------------------------------------------- progress
+
+  void _flushWatchStats() {
+    if (!_statsCounting || _statsTick == null) return;
+    final DateTime now = DateTime.now();
+    final int seconds = now.difference(_statsTick!).inSeconds;
+    _statsTick = now;
+    if (seconds <= 0) return;
+    final AnimeSummary? anime = _animeSummary;
+    if (anime == null) return;
+    unawaited(
+      ref
+          .read(watchStatsRepositoryProvider)
+          .recordSeconds(
+            at: now,
+            seconds: seconds,
+            animeRef: _animeRef,
+            title: anime.title,
+            coverUrl: anime.coverUrl,
+            genres: anime.genres,
+          ),
+    );
+  }
 
   Future<void> _saveProgress({bool force = false}) async {
     if (_duration == Duration.zero) {
@@ -1016,6 +1058,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (watched && !_watchedMarked) {
       _watchedMarked = true;
       await ref.read(watchProgressRepositoryProvider).markWatched(_episodeRef);
+      unawaited(
+        ref.read(watchStatsRepositoryProvider).markEpisodeWatched(
+              _episodeRef.opaque,
+              day: DateTime.now(),
+            ),
+      );
     }
 
     if (force) {
@@ -1029,12 +1077,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      if (_inPip && _playing) {
+        // PiP playback keeps counting.
+      } else {
+        _flushWatchStats();
+        _statsCounting = false;
+        _statsTick = null;
+      }
       _saveProgress();
     }
     if (state == AppLifecycleState.inactive && _playing && _prefs.autoPip) {
+      _inPip = true;
       unawaited(Floating().enable(const ImmediatePiP()));
     }
     if (state == AppLifecycleState.resumed) {
+      _inPip = false;
+      if (_playing) {
+        _statsTick = DateTime.now();
+        _statsCounting = true;
+      }
       WakelockPlus.enable();
     }
   }
@@ -1045,6 +1106,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     try {
       final Floating floating = Floating();
       if (!await floating.isPipAvailable) return;
+      _inPip = true;
       await floating.enable(const ImmediatePiP());
     } on Object {
       // The device does not support PiP.

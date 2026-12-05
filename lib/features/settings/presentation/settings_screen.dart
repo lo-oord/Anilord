@@ -10,6 +10,7 @@ import 'package:anilord/features/settings/presentation/sections/downloads_sectio
 import 'package:anilord/features/settings/presentation/sections/notifications_section.dart';
 import 'package:anilord/features/settings/presentation/sections/player_section.dart';
 import 'package:anilord/features/settings/presentation/widgets/profile_header.dart';
+import 'package:anilord/features/watch_stats/presentation/watch_stats_quick_glance.dart';
 
 /// The settings tab: the profile first, then the five groups of choices and
 /// the account row, on one calm scrolling page.
@@ -34,6 +35,8 @@ class SettingsScreen extends StatelessWidget {
           ),
           children: <Widget>[
             const ProfileHeader(),
+            const SizedBox(height: AppSpacing.md),
+            const WatchStatsQuickGlance(),
             Padding(
               padding: const EdgeInsetsDirectional.symmetric(
                 vertical: AppSpacing.xl,

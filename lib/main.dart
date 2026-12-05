@@ -18,6 +18,9 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_error_fallback.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
+import 'package:anilord/features/library/domain/watch_progress.dart';
+import 'package:anilord/features/watch_stats/data/hive_watch_stats_repository.dart';
+import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/notifications/data/library_alert_index.dart';
 import 'package:anilord/features/notifications/data/notification_store.dart';
@@ -56,6 +59,8 @@ Future<void> main() async {
   await _warmBottomLayer();
   await openDownloadStorage();
   await openLibraryStorage();
+  await openWatchStatsStorage();
+  await _backfillWatchStats();
   try {
     await NotificationStore.open();
   } on Object {
@@ -142,3 +147,42 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
 }
 
 /// The last-resort frame: nothing readable, just the app's own surface.
+
+/// One-time migration of existing watch progress into the new statistics.
+Future<void> _backfillWatchStats() async {
+  try {
+    if (!Hive.isBoxOpen('watch_progress') || !Hive.isBoxOpen('watch_stats')) {
+      return;
+    }
+    final Box<dynamic> progressBox = Hive.box<dynamic>('watch_progress');
+    final List<Map<String, Object?>> entries = <Map<String, Object?>>[];
+    for (final Object? value in progressBox.values) {
+      if (value is! Map) continue;
+      final WatchProgress progress = WatchProgress.fromJson(
+        value.map<String, Object?>(
+          (Object? key, Object? value) =>
+              MapEntry<String, Object?>(key.toString(), value),
+        ),
+      );
+      entries.add(<String, Object?>{
+        'episodeKey': progress.episodeRef.opaque,
+        'isWatched': progress.isWatched,
+        'fraction': progress.fraction,
+        'seconds': progress.isWatched
+            ? (progress.durationMs ~/ 1000)
+            : (progress.positionMs ~/ 1000),
+        'updatedAt': progress.updatedAt.toIso8601String(),
+        'animeRef': progress.animeRef.toJson(),
+        'title': progress.animeTitle,
+        'coverUrl': progress.coverUrl,
+      });
+    }
+    final HiveWatchStatsRepository repository = HiveWatchStatsRepository(
+      Hive.box<dynamic>('watch_stats'),
+    );
+    await repository.backfillFromProgress(entries);
+    repository.dispose();
+  } on Object {
+    // Backfill is best-effort; stats start empty otherwise.
+  }
+}

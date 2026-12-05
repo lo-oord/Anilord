@@ -23,6 +23,7 @@ import 'package:anilord/features/player/presentation/player_screen.dart';
 import 'package:anilord/features/profile/presentation/profile_screen.dart';
 import 'package:anilord/features/settings/presentation/legal_screens.dart';
 import 'package:anilord/features/settings/presentation/settings_screen.dart';
+import 'package:anilord/features/watch_stats/presentation/watch_stats_screen.dart';
 import 'package:anilord/features/setup/presentation/setup_screen.dart';
 import 'package:anilord/features/splash/presentation/splash_screen.dart';
 
@@ -60,6 +61,7 @@ abstract final class AppRoutes {
   static const String explore = '/explore';
   static const String library = '/library';
   static const String settings = '/settings';
+  static const String watchStats = '/stats';
   static const String profile = '/profile';
   static const String notifications = '/notifications';
   static const String setup = '/setup';
@@ -164,6 +166,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.profile,
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _fadeTransition(state, const ProfileScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.watchStats,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _authTransition(state, const WatchStatsScreen()),
       ),
       GoRoute(
         path: AppRoutes.notifications,

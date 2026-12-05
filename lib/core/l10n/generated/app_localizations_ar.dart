@@ -1538,4 +1538,105 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get permissionAllDone => 'كل شيء جاهز';
+
+  @override
+  String get watchStatsTitle => 'إحصائياتي';
+
+  @override
+  String get watchStatsQuickLabel => 'وقت المشاهدة';
+
+  @override
+  String get watchStatsEpisodesLabel => 'حلقة';
+
+  @override
+  String get watchStatsStreakLabel => 'أيام متتالية';
+
+  @override
+  String get watchStatsThisWeek => 'هذا الأسبوع';
+
+  @override
+  String get watchStatsThisMonth => 'هذا الشهر';
+
+  @override
+  String get watchStatsAllTime => 'كل الوقت';
+
+  @override
+  String get watchStatsWatchTime => 'وقت المشاهدة';
+
+  @override
+  String get watchStatsEpisodesWatched => 'الحلقات المشاهدة';
+
+  @override
+  String get watchStatsCompleted => 'الأعمال المكتملة';
+
+  @override
+  String get watchStatsInProgress => 'الأعمال الجارية';
+
+  @override
+  String watchStatsLongestStreak(Object days) {
+    return 'أطول سلسلة: $days يوم';
+  }
+
+  @override
+  String get watchStatsEmpty => 'لا توجد مشاهدات في هذه الفترة';
+
+  @override
+  String get watchStatsAveragePerDay => 'متوسط يومي';
+
+  @override
+  String get watchStatsMostWatchedTime => 'أكثر وقت تشاهد فيه';
+
+  @override
+  String get watchStatsMostActiveDay => 'أكثر يوم نشاطاً';
+
+  @override
+  String get watchStatsMorning => 'صباحاً (5–12)';
+
+  @override
+  String get watchStatsAfternoon => 'ظهراً (12–17)';
+
+  @override
+  String get watchStatsEvening => 'مساءً (17–21)';
+
+  @override
+  String get watchStatsNight => 'ليلاً (21–5)';
+
+  @override
+  String get watchStatsOther => 'أخرى';
+
+  @override
+  String get watchStatsTopGenre => 'النوع المفضل';
+
+  @override
+  String get watchStatsMostWatched => 'الأكثر مشاهدة';
+
+  @override
+  String watchStatsEpisodesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count حلقات',
+      many: '$count حلقة',
+      few: '$count حلقات',
+      two: 'حلقتان',
+      one: 'حلقة واحدة',
+      zero: '0 حلقة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String watchStatsDaysCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوم',
+      many: '$count يوماً',
+      few: '$count أيام',
+      two: 'يومان',
+      one: 'يوم واحد',
+      zero: '0 يوم',
+    );
+    return '$_temp0';
+  }
 }

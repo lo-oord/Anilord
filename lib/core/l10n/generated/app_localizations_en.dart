@@ -1523,4 +1523,99 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get permissionAllDone => 'All set';
+
+  @override
+  String get watchStatsTitle => 'My Statistics';
+
+  @override
+  String get watchStatsQuickLabel => 'Watch time';
+
+  @override
+  String get watchStatsEpisodesLabel => 'Episodes';
+
+  @override
+  String get watchStatsStreakLabel => 'Day streak';
+
+  @override
+  String get watchStatsThisWeek => 'This week';
+
+  @override
+  String get watchStatsThisMonth => 'This month';
+
+  @override
+  String get watchStatsAllTime => 'All time';
+
+  @override
+  String get watchStatsWatchTime => 'Watch time';
+
+  @override
+  String get watchStatsEpisodesWatched => 'Episodes watched';
+
+  @override
+  String get watchStatsCompleted => 'Completed works';
+
+  @override
+  String get watchStatsInProgress => 'In progress';
+
+  @override
+  String watchStatsLongestStreak(Object days) {
+    return 'Longest streak: $days days';
+  }
+
+  @override
+  String get watchStatsEmpty => 'No views in this period';
+
+  @override
+  String get watchStatsAveragePerDay => 'Daily average';
+
+  @override
+  String get watchStatsMostWatchedTime => 'You watch mostly';
+
+  @override
+  String get watchStatsMostActiveDay => 'Most active day';
+
+  @override
+  String get watchStatsMorning => 'Morning (5–12)';
+
+  @override
+  String get watchStatsAfternoon => 'Afternoon (12–17)';
+
+  @override
+  String get watchStatsEvening => 'Evening (17–21)';
+
+  @override
+  String get watchStatsNight => 'Night (21–5)';
+
+  @override
+  String get watchStatsOther => 'Other';
+
+  @override
+  String get watchStatsTopGenre => 'Top genre';
+
+  @override
+  String get watchStatsMostWatched => 'Most watched';
+
+  @override
+  String watchStatsEpisodesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episodes',
+      one: '1 episode',
+      zero: '0 episodes',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String watchStatsDaysCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+      zero: '0 days',
+    );
+    return '$_temp0';
+  }
 }
