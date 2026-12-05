@@ -83,7 +83,7 @@ class MainActivity : FlutterActivity() {
                     "storageStatus" -> result.success(storageGranted())
                     "backgroundStatus" -> result.success(!backgroundRestricted())
                     "backgroundSettings" -> {
-                        openSystemSettings(Settings.ACTION_APP_BATTERY_USAGE)
+                        openSystemSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                         result.success(null)
                     }
                     "batteryStatus" -> result.success(ignoringBatteryOptimizations())
@@ -101,7 +101,7 @@ class MainActivity : FlutterActivity() {
                                 false
                             }
                         } else false
-                        if (!asked) openSystemSettings(Settings.ACTION_APP_BATTERY_USAGE)
+                        if (!asked) openSystemSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                         result.success(asked)
                     }
                     "setNightMode" -> {
