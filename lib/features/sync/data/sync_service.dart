@@ -39,6 +39,8 @@ class SyncService {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteProgressSub;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   Timer? _settingsTimer;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _remoteSettingsSub;
+  bool _suppressSettingsPush = false;
   final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
 
@@ -73,8 +75,23 @@ class SyncService {
 
     // Settings sync: pull remote, then push local periodically.
     unawaited(_pullSettings());
-    _settingsTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+    _settingsTimer = Timer.periodic(const Duration(seconds: 2), (_) {
       unawaited(_pushSettings());
+    });
+    _remoteSettingsSub = _firestore
+        .collection('users/$uid/settings')
+        .doc('app')
+        .snapshots()
+        .listen((DocumentSnapshot<Map<String, dynamic>> snap) {
+      if (_applyingRemote) return;
+      _applyingRemote = true;
+      _suppressSettingsPush = true;
+      unawaited(_pullSettingsFrom(snap).then((_) {
+        Future<void>.delayed(const Duration(seconds: 3), () {
+          _suppressSettingsPush = false;
+        });
+      }));
+      _applyingRemote = false;
     });
 
     await flushOutbox();
@@ -88,6 +105,8 @@ class SyncService {
     await _connectivitySub?.cancel();
     _settingsTimer?.cancel();
     _settingsTimer = null;
+    await _remoteSettingsSub?.cancel();
+    _remoteSettingsSub = null;
     _localLibrarySub = null;
     _localProgressSub = null;
     _remoteLibrarySub = null;
@@ -226,7 +245,7 @@ class SyncService {
 
   Future<void> _pushSettings() async {
     final String? uid = _uid;
-    if (uid == null || !_enabled) return;
+    if (uid == null || !_enabled || _suppressSettingsPush) return;
     try {
       final Map<String, Object?> data = <String, Object?>{
         'updatedAt': FieldValue.serverTimestamp(),
@@ -256,6 +275,16 @@ class SyncService {
           .collection('users/$uid/settings')
           .doc('app')
           .get();
+      await _pullSettingsFrom(snap);
+    } catch (_) {
+      // Best-effort.
+    }
+  }
+
+  Future<void> _pullSettingsFrom(
+    DocumentSnapshot<Map<String, dynamic>> snap,
+  ) async {
+    try {
       final Map<String, dynamic>? data = snap.data();
       if (data == null) return;
       final Timestamp? remote = data['updatedAt'] as Timestamp?;
