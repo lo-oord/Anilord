@@ -20,7 +20,8 @@ service cloud.firestore {
       allow list: if false;
 
       allow create: if isOwner(uid)
-        && validString(request.resource.data.displayName, 2, 30)
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 30
         && request.resource.data.username is string
         && request.resource.data.username.size() >= 3
         && request.resource.data.username.size() <= 20
@@ -40,7 +41,9 @@ service cloud.firestore {
         && request.resource.data.size() <= 20;
 
       allow update: if isOwner(uid)
-        && (!('displayName' in request.resource.data) || validString(request.resource.data.displayName, 2, 30))
+        && (!('displayName' in request.resource.data) ||
+            (request.resource.data.displayName is string
+             && request.resource.data.displayName.size() <= 30))
         && (!('username' in request.resource.data) ||
             (request.resource.data.username is string
              && request.resource.data.username.size() >= 3
