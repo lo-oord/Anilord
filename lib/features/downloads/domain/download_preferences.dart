@@ -41,6 +41,7 @@ class DownloadPreferences {
     this.maxSpeedMbps = 0,
     this.concurrentDownloads = 2,
     this.deleteAfterWatch = false,
+    this.showInGallery = true,
     this.notifications = true,
     this.autoResume = true,
   });
@@ -57,6 +58,10 @@ class DownloadPreferences {
   final int concurrentDownloads;
   final bool deleteAfterWatch;
 
+  /// Whether a finished episode is published to the device's shared video
+  /// library so the gallery and other players can open it.
+  final bool showInGallery;
+
   /// System notifications for progress, completion and failure.
   final bool notifications;
 
@@ -70,6 +75,7 @@ class DownloadPreferences {
     int? maxSpeedMbps,
     int? concurrentDownloads,
     bool? deleteAfterWatch,
+    bool? showInGallery,
     bool? notifications,
     bool? autoResume,
   }) {
@@ -80,6 +86,7 @@ class DownloadPreferences {
       maxSpeedMbps: maxSpeedMbps ?? this.maxSpeedMbps,
       concurrentDownloads: concurrentDownloads ?? this.concurrentDownloads,
       deleteAfterWatch: deleteAfterWatch ?? this.deleteAfterWatch,
+      showInGallery: showInGallery ?? this.showInGallery,
       notifications: notifications ?? this.notifications,
       autoResume: autoResume ?? this.autoResume,
     );
@@ -92,6 +99,7 @@ class DownloadPreferences {
     'maxSpeedMbps': maxSpeedMbps,
     'concurrentDownloads': concurrentDownloads,
     'deleteAfterWatch': deleteAfterWatch,
+    'showInGallery': showInGallery,
     'notifications': notifications,
     'autoResume': autoResume,
   };
@@ -106,6 +114,7 @@ class DownloadPreferences {
       maxSpeedMbps: (json['maxSpeedMbps'] as num?)?.toInt() ?? 0,
       concurrentDownloads: (json['concurrentDownloads'] as num?)?.toInt() ?? 2,
       deleteAfterWatch: json['deleteAfterWatch'] as bool? ?? false,
+      showInGallery: json['showInGallery'] as bool? ?? true,
       notifications: json['notifications'] as bool? ?? true,
       autoResume: json['autoResume'] as bool? ?? true,
     );

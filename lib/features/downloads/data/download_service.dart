@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:disk_space_plus/disk_space_plus.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
@@ -13,9 +14,11 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/data/hls_playlist.dart';
+import 'package:anilord/features/downloads/data/media_library.dart';
 import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/domain/app_notification.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
@@ -78,9 +81,11 @@ class _Cancelled implements Exception {}
 
 class _Unsupported implements Exception {}
 
-/// Downloads MP4 files and HLS episodes through the same engine: it picks a
-/// stream per server, honours the quality preferences, enforces the speed cap,
-/// resumes partial files and writes an offline-ready playlist for HLS.
+/// Downloads MP4 files and HLS episodes through the same verified streams the
+/// player uses: it walks the resolved servers, honours the quality preference,
+/// enforces the speed cap, resumes partial files, splits MP4 transfers over
+/// several connections when the host allows ranges, and merges HLS segments
+/// into one playable file that is published to the device library.
 class HttpDownloadService implements DownloadService {
   HttpDownloadService({
     required DownloadStore store,
@@ -88,20 +93,25 @@ class HttpDownloadService implements DownloadService {
     required DownloadPreferences Function() readPreferences,
     required AppLocalizations Function() localize,
     DownloadNotifications notifications = const DownloadNotifications(),
+    MediaLibrary mediaLibrary = const MediaLibrary(),
   }) : _store = store, // ignore: prefer_initializing_formals
        _repository = repository, // ignore: prefer_initializing_formals
        _readPreferences = readPreferences, // ignore: prefer_initializing_formals
        _localize = localize, // ignore: prefer_initializing_formals
-       _notifications = notifications; // ignore: prefer_initializing_formals
+       _notifications = notifications, // ignore: prefer_initializing_formals
+       _mediaLibrary = mediaLibrary; // ignore: prefer_initializing_formals
 
   final DownloadStore _store;
   final AnimeRepository _repository;
   final DownloadPreferences Function() _readPreferences;
   final AppLocalizations Function() _localize;
   final DownloadNotifications _notifications;
+  final MediaLibrary _mediaLibrary;
 
   static const int _storageReserveBytes = 120 * 1024 * 1024;
-  static const int _segmentWorkers = 4;
+  static const int _segmentWorkers = 6;
+  static const int _mp4Workers = 4;
+  static const int _parallelThreshold = 4 * 1024 * 1024;
   static const int _maxAttempts = 3;
   static const Duration _progressInterval = Duration(milliseconds: 400);
   static const Duration _persistInterval = Duration(seconds: 3);
@@ -171,14 +181,37 @@ class HttpDownloadService implements DownloadService {
             speed: 0,
           ),
         );
-      } else {
-        resumed.add(item);
+        continue;
       }
+      if (item.status == DownloadStatus.completed) {
+        // A file deleted outside the app is reported instead of looking
+        // playable and failing at the first frame.
+        final bool missing = await _missingFile(item);
+        if (missing) {
+          resumed.add(
+            item.copyWith(
+              status: DownloadStatus.failed,
+              speed: 0,
+              failure: _localize().downloadRemoved,
+            ),
+          );
+          continue;
+        }
+      }
+      resumed.add(item);
     }
-    if (resumed.any((DownloadItem item) => item.status == DownloadStatus.queued)) {
-      _store.commit(resumed);
-    }
+    if (resumed.isNotEmpty) _store.commit(resumed);
     scheduleMicrotask(_pump);
+  }
+
+  Future<bool> _missingFile(DownloadItem item) async {
+    final String? path = item.localPath;
+    if (path == null || path.isEmpty) return true;
+    try {
+      return !await File(path).exists();
+    } on Object {
+      return true;
+    }
   }
 
   void _onNetworkChanged() {
@@ -310,6 +343,7 @@ class HttpDownloadService implements DownloadService {
   Future<void> cancel(String id) async {
     _cancelToken(id);
     _networkPaused.remove(id);
+    await _removeShared(id);
     await _store.deleteFiles(id);
     await _store.remove(id);
     await _notifications.clear(id);
@@ -319,9 +353,18 @@ class HttpDownloadService implements DownloadService {
   Future<void> delete(String id) async {
     _cancelToken(id);
     _networkPaused.remove(id);
+    await _removeShared(id);
     await _store.deleteFiles(id);
     await _store.remove(id);
     await _notifications.clear(id);
+  }
+
+  /// Removes the copy that lives in the device library, when there is one.
+  Future<void> _removeShared(String id) async {
+    final DownloadItem? item = _find(id);
+    final String? uri = item?.sharedUri;
+    if (uri == null || uri.isEmpty) return;
+    await _mediaLibrary.remove(uri);
   }
 
   @override
@@ -530,11 +573,10 @@ class HttpDownloadService implements DownloadService {
     }
   }
 
-  /// Walks the servers in order and downloads the first stream that works.
+  /// Walks the verified servers in order and downloads the first stream that
+  /// works.
   Future<void> _resolve(DownloadItem item, CancelToken token) async {
-    final List<VideoServer> servers = await _repository.servers(
-      item.episodeRef,
-    );
+    final List<ResolvedServer> servers = await _resolved(item.episodeRef);
     if (servers.isEmpty) throw _Unsupported();
 
     final DownloadPreferences prefs = _prefs;
@@ -543,19 +585,17 @@ class HttpDownloadService implements DownloadService {
       prefs.fallbackQuality.height,
     ];
 
-    for (final VideoServer server in servers) {
-      final List<VideoStream> streams = <VideoStream>[...server.streams]
+    for (final ResolvedServer server in servers) {
+      final List<ResolvedStream> streams = <ResolvedStream>[...server.streams]
         ..sort(
-          (VideoStream a, VideoStream b) =>
+          (ResolvedStream a, ResolvedStream b) =>
               _distance(a, wanted).compareTo(_distance(b, wanted)),
         );
-      for (final VideoStream stream in streams) {
+      for (final ResolvedStream stream in streams) {
         if (token.isCancelled) throw _Cancelled();
         if (stream.url.isEmpty) continue;
-        final bool hls =
-            stream.format == VideoFormat.hls ||
-            stream.url.toLowerCase().contains('.m3u8');
-        if (!hls && stream.format != VideoFormat.mp4) continue;
+        final bool hls = stream.isHls || stream.format == VideoFormat.hls;
+        if (!hls && stream.format == VideoFormat.dash) continue;
         try {
           if (hls) {
             await _downloadHls(stream, item, token);
@@ -565,8 +605,9 @@ class HttpDownloadService implements DownloadService {
           return;
         } on _Cancelled {
           rethrow;
-        } on Object {
+        } on Object catch (error) {
           if (token.isCancelled) throw _Cancelled();
+          _log('stream', error);
           // This stream cannot be fetched; try the next one.
         }
       }
@@ -574,7 +615,36 @@ class HttpDownloadService implements DownloadService {
     throw _Unsupported();
   }
 
-  static int _distance(VideoStream stream, List<int> wanted) {
+  /// The verified streams of an episode, with the raw mirrors as a fallback so
+  /// a strict probe never blocks a download that would otherwise work.
+  Future<List<ResolvedServer>> _resolved(EpisodeRef ref) async {
+    try {
+      final List<ResolvedServer> resolved = await _repository.resolvedServers(
+        ref,
+      );
+      if (resolved.isNotEmpty) return resolved;
+    } on Object catch (error) {
+      _log('resolve', error);
+    }
+    final List<VideoServer> servers = await _repository.servers(ref);
+    return <ResolvedServer>[
+      for (final VideoServer server in servers)
+        ResolvedServer(
+          streams: <ResolvedStream>[
+            for (final VideoStream stream in server.streams)
+              ResolvedStream(
+                url: stream.url,
+                quality: stream.quality,
+                format: stream.format,
+                headers: stream.headers,
+                subtitles: stream.subtitles,
+              ),
+          ],
+        ),
+    ];
+  }
+
+  static int _distance(ResolvedStream stream, List<int> wanted) {
     final int rank = stream.qualityRank;
     if (rank == 0) return 100000;
     if (rank == wanted.first) return 0;
@@ -590,7 +660,7 @@ class HttpDownloadService implements DownloadService {
   // ------------------------------------------------------------------ mp4
 
   Future<void> _downloadMp4(
-    VideoStream stream,
+    ResolvedStream stream,
     DownloadItem item,
     CancelToken token,
   ) async {
@@ -599,9 +669,152 @@ class HttpDownloadService implements DownloadService {
     final File part = File('${folder.path}/video.part');
     final File target = File('${folder.path}/video.mp4');
 
-    int existing = 0;
-    if (await part.exists()) existing = await part.length();
+    final int existing = await part.exists() ? await part.length() : 0;
+    final bool split =
+        existing == 0 &&
+        stream.supportsRanges &&
+        stream.length >= _parallelThreshold;
 
+    if (split) {
+      await _downloadSplit(stream, part, item, token);
+    } else {
+      await _downloadSingle(stream, part, item, token, existing);
+    }
+
+    if (token.isCancelled) throw _Cancelled();
+    try {
+      if (await target.exists()) await target.delete();
+      await part.rename(target.path);
+    } on FileSystemException {
+      await target.writeAsBytes(await part.readAsBytes(), flush: true);
+      if (await part.exists()) await part.delete();
+    }
+
+    final int size = await target.length();
+    await _complete(item, target.path, size, size, stream.quality);
+  }
+
+  /// A fresh transfer over several connections, each owning one byte range.
+  Future<void> _downloadSplit(
+    ResolvedStream stream,
+    File part,
+    DownloadItem item,
+    CancelToken token,
+  ) async {
+    final int total = stream.length;
+    final int workers = math.max(
+      1,
+      math.min(_mp4Workers, total ~/ (2 * 1024 * 1024)),
+    );
+    final int chunk = (total / workers).ceil();
+
+    final RandomAccessFile handle = await part.open(mode: FileMode.write);
+    await handle.truncate(total);
+    await handle.close();
+
+    int downloaded = 0;
+    final Stopwatch clock = Stopwatch()..start();
+    Duration lastReport = Duration.zero;
+    int windowBytes = 0;
+    final _RateLimiter limiter = _RateLimiter(_bytesPerSecond(_prefs));
+
+    final Timer reporter = Timer.periodic(_progressInterval, (Timer _) {
+      final Duration elapsed = clock.elapsed;
+      final Duration delta = elapsed - lastReport;
+      if (delta <= Duration.zero) return;
+      final int speed = (windowBytes / (delta.inMilliseconds / 1000)).round();
+      lastReport = elapsed;
+      windowBytes = 0;
+      _progress(
+        item: item,
+        fraction: total > 0 ? downloaded / total : 0,
+        downloaded: downloaded,
+        total: total,
+        speed: speed,
+        quality: stream.quality,
+      );
+    });
+
+    try {
+      final List<Future<void>> workers_ = <Future<void>>[];
+      for (int index = 0; index < workers; index++) {
+        final int start = index * chunk;
+        final int end = math.min(total, start + chunk) - 1;
+        if (start > end) break;
+        workers_.add(
+          _downloadRange(
+            stream: stream,
+            part: part,
+            start: start,
+            end: end,
+            token: token,
+            limiter: limiter,
+            onBytes: (int bytes) {
+              downloaded += bytes;
+              windowBytes += bytes;
+            },
+          ),
+        );
+      }
+      await Future.wait(workers_, eagerError: true);
+    } finally {
+      reporter.cancel();
+    }
+
+    final int size = await part.length();
+    if (size < total) throw _Unsupported();
+    _logSpeed('mp4-split', total, clock.elapsed, workers);
+  }
+
+  Future<void> _downloadRange({
+    required ResolvedStream stream,
+    required File part,
+    required int start,
+    required int end,
+    required CancelToken token,
+    required _RateLimiter limiter,
+    required void Function(int bytes) onBytes,
+  }) async {
+    final Response<ResponseBody> response = await _dio.get<ResponseBody>(
+      stream.url,
+      options: Options(
+        responseType: ResponseType.stream,
+        headers: <String, String>{
+          ...stream.headers,
+          HttpHeaders.rangeHeader: 'bytes=$start-$end',
+        },
+        validateStatus: (int? status) =>
+            status != null && (status == 200 || status == 206),
+      ),
+      cancelToken: token,
+    );
+    final int status = response.statusCode ?? 0;
+    // A server that ignores the range would write the whole file at every
+    // offset, so the split is abandoned and the single path takes over.
+    if (status != 206 && start != 0) throw _Unsupported();
+
+    final RandomAccessFile handle = await part.open(mode: FileMode.write);
+    try {
+      await handle.setPosition(start);
+      await for (final List<int> chunk in response.data!.stream) {
+        if (token.isCancelled) throw _Cancelled();
+        await handle.writeFrom(chunk);
+        onBytes(chunk.length);
+        await limiter.account(chunk.length);
+      }
+    } finally {
+      await handle.close();
+    }
+  }
+
+  /// One connection, resuming where the previous attempt stopped.
+  Future<void> _downloadSingle(
+    ResolvedStream stream,
+    File part,
+    DownloadItem item,
+    CancelToken token,
+    int existing,
+  ) async {
     final Map<String, String> headers = <String, String>{
       ...stream.headers,
       if (existing > 0) HttpHeaders.rangeHeader: 'bytes=$existing-',
@@ -624,8 +837,10 @@ class HttpDownloadService implements DownloadService {
     if (!append) existing = 0;
 
     final int length =
-        int.tryParse(response.headers.value(HttpHeaders.contentLengthHeader) ?? '') ??
-            0;
+        int.tryParse(
+          response.headers.value(HttpHeaders.contentLengthHeader) ?? '',
+        ) ??
+        0;
     final int total = existing + length;
 
     final _RateLimiter limiter = _RateLimiter(_bytesPerSecond(_prefs));
@@ -666,23 +881,13 @@ class HttpDownloadService implements DownloadService {
     } finally {
       await sink.close();
     }
-
-    if (token.isCancelled) throw _Cancelled();
-    try {
-      if (await target.exists()) await target.delete();
-      await part.rename(target.path);
-    } on FileSystemException {
-      await target.writeAsBytes(await part.readAsBytes(), flush: true);
-      await part.delete();
-    }
-
-    await _complete(item, target.path, downloaded, total, stream.quality);
+    _logSpeed('mp4-single', downloaded, clock.elapsed, 1);
   }
 
   // ------------------------------------------------------------------ hls
 
   Future<void> _downloadHls(
-    VideoStream stream,
+    ResolvedStream stream,
     DownloadItem item,
     CancelToken token,
   ) async {
@@ -721,8 +926,12 @@ class HttpDownloadService implements DownloadService {
     for (int index = 0; index < media.keys.length; index++) {
       if (token.isCancelled) throw _Cancelled();
       final String name = 'key_$index.bin';
-      await _file(media.keys[index].uri, File('${folder.path}/$name'),
-          stream.headers, token);
+      await _file(
+        media.keys[index].uri,
+        File('${folder.path}/$name'),
+        stream.headers,
+        token,
+      );
       keyFiles.add(name);
     }
 
@@ -744,11 +953,11 @@ class HttpDownloadService implements DownloadService {
     final Stopwatch clock = Stopwatch()..start();
     Duration lastReport = Duration.zero;
     final _RateLimiter limiter = _RateLimiter(_bytesPerSecond(_prefs));
+    int next = 0;
 
     Future<void> worker() async {
       while (true) {
-        // Claim the next free slot; a single isolate advances this counter.
-        final int slot = _nextSegment++;
+        final int slot = next++;
         if (slot >= count) return;
         if (token.isCancelled) throw _Cancelled();
         final String name = 'seg_${slot.toString().padLeft(5, '0')}.ts';
@@ -777,7 +986,6 @@ class HttpDownloadService implements DownloadService {
       }
     }
 
-    _nextSegment = 0;
     final List<Future<void>> workers = <Future<void>>[
       for (int index = 0; index < math.min(_segmentWorkers, count); index++)
         worker(),
@@ -786,7 +994,20 @@ class HttpDownloadService implements DownloadService {
 
     if (token.isCancelled) throw _Cancelled();
     if (names.any((String name) => name.isEmpty)) throw _Unsupported();
+    _logSpeed('hls-segments', bytes, clock.elapsed, _segmentWorkers);
 
+    final bool merged = await _mergeHls(
+      folder: folder,
+      media: media,
+      names: names,
+      keyFiles: keyFiles,
+      initFile: initFile,
+      item: item,
+      quality: quality,
+    );
+    if (merged) return;
+
+    // Merging is declined for this stream: keep the self-contained playlist.
     final String playlist = buildLocalPlaylist(
       media: media,
       segmentFiles: names,
@@ -800,7 +1021,63 @@ class HttpDownloadService implements DownloadService {
     await _complete(item, index.path, total, total, quality);
   }
 
-  int _nextSegment = 0;
+  /// Decrypts and concatenates the segments into one file; the platform does
+  /// the work off the interface thread.
+  Future<bool> _mergeHls({
+    required Directory folder,
+    required HlsMedia media,
+    required List<String> names,
+    required List<String> keyFiles,
+    required String? initFile,
+    required DownloadItem item,
+    required String quality,
+  }) async {
+    final String extension = initFile == null ? 'ts' : 'mp4';
+    final File output = File('${folder.path}/episode.$extension');
+    final List<HlsSegmentSource> sources = <HlsSegmentSource>[];
+    for (int index = 0; index < names.length; index++) {
+      final int key = index < media.keyForSegment.length
+          ? media.keyForSegment[index]
+          : -1;
+      sources.add(
+        HlsSegmentSource(
+          path: '${folder.path}/${names[index]}',
+          keyPath: key >= 0 && key < keyFiles.length
+              ? '${folder.path}/${keyFiles[key]}'
+              : null,
+          iv: key >= 0 && key < media.keys.length
+              ? media.keys[key].iv
+              : null,
+        ),
+      );
+    }
+
+    final bool ok = await _mediaLibrary.mergeSegments(
+      outputPath: output.path,
+      segments: sources,
+      initPath: initFile == null ? null : '${folder.path}/$initFile',
+    );
+    if (!ok || !await output.exists()) return false;
+
+    final int size = await output.length();
+    await _complete(item, output.path, size, size, quality);
+
+    // The temporary segments, keys and playlist have no further use.
+    for (final String name in <String>[
+      ...names,
+      ...keyFiles,
+      ?initFile,
+      'index.m3u8',
+    ]) {
+      final File file = File('${folder.path}/$name');
+      try {
+        if (await file.exists()) await file.delete();
+      } on Object {
+        // A file still held by the platform is cleaned next time.
+      }
+    }
+    return true;
+  }
 
   Future<String> _text(
     Uri uri,
@@ -849,7 +1126,6 @@ class HttpDownloadService implements DownloadService {
             written += chunk.length;
             if (limiter != null) await limiter.account(chunk.length);
           }
-          await sink.flush();
         } finally {
           await sink.close();
         }
@@ -949,6 +1225,17 @@ class HttpDownloadService implements DownloadService {
   ) async {
     final DownloadItem? current = _find(item.id);
     if (current == null) return;
+
+    String localPath = path;
+    String? sharedUri;
+    if (_prefs.showInGallery) {
+      final LibraryFile? published = await _publishToLibrary(current, path);
+      if (published != null) {
+        sharedUri = published.uri;
+        if (published.path.isNotEmpty) localPath = published.path;
+      }
+    }
+
     await _store.put(
       current.copyWith(
         status: DownloadStatus.completed,
@@ -956,7 +1243,8 @@ class HttpDownloadService implements DownloadService {
         speed: 0,
         downloadedBytes: downloaded,
         totalBytes: total,
-        localPath: path,
+        localPath: localPath,
+        sharedUri: sharedUri,
         quality: quality,
         failure: null,
         clearFailure: true,
@@ -990,6 +1278,66 @@ class HttpDownloadService implements DownloadService {
     );
   }
 
+  /// Copies the finished file into `Movies/Anilord/<title>/` and returns its
+  /// address. The app copy is removed afterwards so exactly one playable file
+  /// exists, and the player opens that same file for offline viewing.
+  Future<LibraryFile?> _publishToLibrary(
+    DownloadItem item,
+    String path,
+  ) async {
+    try {
+      if (!await _mediaLibrary.requestAccess()) {
+        _record(
+          AppNotification(
+            id: 'dl:${item.id}:gallery',
+            kind: AppNotificationKind.downloadFailed,
+            title: item.anime.title,
+            body: _localize().downloadGalleryDenied,
+            coverUrl: item.anime.coverUrl,
+            route: '/downloads',
+            createdAt: DateTime.now(),
+          ),
+        );
+        return null;
+      }
+
+      final String extension = path.toLowerCase().endsWith('.ts')
+          ? 'ts'
+          : 'mp4';
+      final bool isMovie = item.anime.type == AnimeType.movie;
+      final String displayName = libraryDisplayName(
+        title: item.anime.title,
+        episodeNumber: item.episodeNumber,
+        isMovie: isMovie,
+        extension: extension,
+      );
+      final String title = isMovie
+          ? '${item.anime.title} 🍿'
+          : '${item.anime.title} ${item.episodeNumber}';
+      final LibraryFile? published = await _mediaLibrary.publish(
+        path: path,
+        displayName: displayName,
+        title: title,
+        mimeType: extension == 'ts' ? 'video/mp2t' : 'video/mp4',
+        album: sanitizeLibraryName(item.anime.title),
+      );
+      if (published == null) return null;
+      // Without a readable path the app copy stays as the playable file.
+      if (published.path.isEmpty) return published;
+
+      final File local = File(path);
+      try {
+        if (await local.exists()) await local.delete();
+      } on Object {
+        // The shared copy is playable even when the old file stays behind.
+      }
+      return published;
+    } on Object catch (error) {
+      _log('publish', error);
+      return null;
+    }
+  }
+
   void _notifyFailed(String body, {DownloadItem? item}) {
     unawaited(
       _notifications.completed(
@@ -1016,6 +1364,29 @@ class HttpDownloadService implements DownloadService {
     }
     _tokens.clear();
     _store.dispose();
+  }
+
+  static void _log(String step, Object error) {
+    if (!kDebugMode) return;
+    debugPrint('[download:$step] ${error.runtimeType}');
+  }
+
+  /// Debug-only throughput line, used for the speed measurements.
+  static void _logSpeed(
+    String label,
+    int bytes,
+    Duration elapsed,
+    int connections,
+  ) {
+    if (!kDebugMode) return;
+    final double seconds = elapsed.inMilliseconds / 1000;
+    if (seconds <= 0 || bytes <= 0) return;
+    final double mbps = bytes / 1024 / 1024 / seconds;
+    debugPrint(
+      '[download] $label ${mbps.toStringAsFixed(2)} MB/s '
+      '($bytes bytes, ${seconds.toStringAsFixed(1)}s, '
+      '$connections connections)',
+    );
   }
 }
 

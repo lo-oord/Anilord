@@ -1,15 +1,29 @@
 package com.anilord.app
 
+import android.Manifest
+import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.Settings
+import java.io.File
+import java.io.FileOutputStream
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val settingsChannel = "com.anilord.app/settings"
+    private val mediaChannel = "com.anilord.app/media"
+
+    private var permissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -32,5 +46,302 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, mediaChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "requestStoragePermission" -> requestStoragePermission(result)
+                    "publish" -> publish(
+                        call.argument<String>("path"),
+                        call.argument<String>("displayName"),
+                        call.argument<String>("title"),
+                        call.argument<String>("mimeType"),
+                        call.argument<String>("album"),
+                        result
+                    )
+                    "remove" -> remove(call.argument<String>("uri"), result)
+                    "mergeHls" -> mergeHls(
+                        call.argument<String>("outputPath"),
+                        call.argument<String>("initPath"),
+                        call.argument<List<Map<String, Any?>>>("segments"),
+                        result
+                    )
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    // ------------------------------------------------------------ permission
+
+    private fun requestStoragePermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            result.success(true)
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        permissionResult = result
+        requestPermissions(
+            arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+            STORAGE_REQUEST
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != STORAGE_REQUEST) return
+        val granted = grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        permissionResult?.success(granted)
+        permissionResult = null
+    }
+
+    // --------------------------------------------------------------- publish
+
+    private fun publish(
+        sourcePath: String?,
+        displayName: String?,
+        title: String?,
+        mimeType: String?,
+        album: String?,
+        result: MethodChannel.Result
+    ) {
+        if (sourcePath == null || displayName == null) {
+            result.success(null)
+            return
+        }
+        Thread {
+            val folder = if (album.isNullOrBlank()) "Anilord" else "Anilord/$album"
+            val outcome = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    publishToMediaStore(sourcePath, displayName, title ?: displayName, mimeType ?: "video/mp4", folder)
+                } else {
+                    publishToFolder(sourcePath, displayName, mimeType ?: "video/mp4", folder)
+                }
+            } catch (error: Throwable) {
+                null
+            }
+            runOnUiThread { result.success(outcome) }
+        }.start()
+    }
+
+    private fun uniqueName(folder: String, displayName: String): String {
+        val dot = displayName.lastIndexOf('.')
+        val stem = if (dot > 0) displayName.substring(0, dot) else displayName
+        val extension = if (dot > 0) displayName.substring(dot) else ""
+        var candidate = displayName
+        var index = 2
+        while (existsInLibrary(folder, candidate) && index < 50) {
+            candidate = "$stem ($index)$extension"
+            index++
+        }
+        return candidate
+    }
+
+    private fun existsInLibrary(folder: String, name: String): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                contentResolver.query(
+                    collection,
+                    arrayOf(MediaStore.Video.Media._ID),
+                    "${MediaStore.Video.Media.DISPLAY_NAME}=? AND ${MediaStore.Video.Media.RELATIVE_PATH}=?",
+                    arrayOf(name, "$folder/"),
+                    null
+                )?.use { it.count > 0 } ?: false
+            } else {
+                File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "$folder/$name").exists()
+            }
+        } catch (error: Throwable) {
+            false
+        }
+    }
+
+    private fun publishToMediaStore(
+        sourcePath: String,
+        displayName: String,
+        title: String,
+        mimeType: String,
+        folder: String
+    ): Map<String, String>? {
+        val source = File(sourcePath)
+        if (!source.exists()) return null
+        val name = uniqueName(folder, displayName)
+        val relative = "Movies/$folder/"
+
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, name)
+            put(MediaStore.Video.Media.TITLE, title)
+            put(MediaStore.Video.Media.MIME_TYPE, mimeType)
+            put(MediaStore.Video.Media.RELATIVE_PATH, relative)
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = contentResolver.insert(collection, values) ?: return null
+
+        contentResolver.openOutputStream(uri)?.use { output ->
+            source.inputStream().use { input -> input.copyTo(output, 128 * 1024) }
+        } ?: run {
+            contentResolver.delete(uri, null, null)
+            return null
+        }
+
+        val ready = ContentValues().apply {
+            put(MediaStore.Video.Media.IS_PENDING, 0)
+        }
+        contentResolver.update(uri, ready, null, null)
+
+        var path = ""
+        contentResolver.query(
+            uri,
+            arrayOf(MediaStore.Video.Media.DATA),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                path = cursor.getString(0) ?: ""
+            }
+        }
+        return mapOf("uri" to uri.toString(), "path" to path)
+    }
+
+    private fun publishToFolder(
+        sourcePath: String,
+        displayName: String,
+        mimeType: String,
+        folder: String
+    ): Map<String, String>? {
+        val source = File(sourcePath)
+        if (!source.exists()) return null
+        val directory = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+            folder
+        )
+        if (!directory.exists() && !directory.mkdirs()) return null
+        val name = uniqueName(folder, displayName)
+        val target = File(directory, name)
+        source.inputStream().use { input ->
+            FileOutputStream(target).use { output -> input.copyTo(output, 128 * 1024) }
+        }
+        MediaScannerConnection.scanFile(
+            applicationContext,
+            arrayOf(target.absolutePath),
+            arrayOf(mimeType),
+            null
+        )
+        return mapOf(
+            "uri" to Uri.fromFile(target).toString(),
+            "path" to target.absolutePath
+        )
+    }
+
+    private fun remove(uriText: String?, result: MethodChannel.Result) {
+        if (uriText.isNullOrBlank()) {
+            result.success(false)
+            return
+        }
+        val outcome = try {
+            val uri = Uri.parse(uriText)
+            if (uri.scheme == "file") {
+                val file = File(uri.path ?: "")
+                file.exists() && file.delete()
+            } else {
+                contentResolver.delete(uri, null, null) > 0
+            }
+        } catch (error: Throwable) {
+            false
+        }
+        result.success(outcome)
+    }
+
+    // -------------------------------------------------------------- merging
+
+    private fun mergeHls(
+        outputPath: String?,
+        initPath: String?,
+        segments: List<Map<String, Any?>>?,
+        result: MethodChannel.Result
+    ) {
+        if (outputPath == null || segments == null || segments.isEmpty()) {
+            result.success(false)
+            return
+        }
+        Thread {
+            val merged = try {
+                File(outputPath).parentFile?.mkdirs()
+                FileOutputStream(File(outputPath)).use { output ->
+                    if (!initPath.isNullOrBlank()) {
+                        File(initPath).inputStream().use { it.copyTo(output, 128 * 1024) }
+                    }
+                    var sequence = 0L
+                    for (segment in segments) {
+                        val path = segment["path"] as? String ?: continue
+                        val keyPath = segment["keyPath"] as? String
+                        val iv = segment["iv"] as? String
+                        var bytes = File(path).readBytes()
+                        if (!keyPath.isNullOrBlank()) {
+                            val key = File(keyPath).readBytes()
+                            val ivBytes = if (!iv.isNullOrBlank()) {
+                                hexToBytes(iv)
+                            } else {
+                                sequenceToIv(sequence)
+                            }
+                            bytes = decryptAes(bytes, key, ivBytes)
+                        }
+                        output.write(bytes)
+                        sequence++
+                    }
+                }
+                true
+            } catch (error: Throwable) {
+                false
+            }
+            runOnUiThread { result.success(merged) }
+        }.start()
+    }
+
+    private fun decryptAes(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            SecretKeySpec(key, "AES"),
+            IvParameterSpec(iv)
+        )
+        return cipher.doFinal(data)
+    }
+
+    private fun hexToBytes(value: String): ByteArray {
+        val clean = value.removePrefix("0x").removePrefix("0X")
+        val output = ByteArray(clean.length / 2)
+        var index = 0
+        while (index < output.size) {
+            output[index] = ((Character.digit(clean[index * 2], 16) shl 4) +
+                Character.digit(clean[index * 2 + 1], 16)).toByte()
+            index++
+        }
+        return output
+    }
+
+    private fun sequenceToIv(sequence: Long): ByteArray {
+        val iv = ByteArray(16)
+        var value = sequence
+        for (index in 15 downTo 8) {
+            iv[index] = (value and 0xFF).toByte()
+            value = value shr 8
+        }
+        return iv
+    }
+
+    private companion object {
+        const val STORAGE_REQUEST = 4711
     }
 }

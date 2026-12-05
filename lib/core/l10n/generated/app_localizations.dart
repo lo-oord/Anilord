@@ -1286,6 +1286,24 @@ abstract class AppLocalizations {
   /// **'حذف الحلقة بعد مشاهدتها'**
   String get settingsDeleteAfterWatch;
 
+  /// No description provided for @settingsShowInGallery.
+  ///
+  /// In ar, this message translates to:
+  /// **'إظهار الحلقات في معرض الجهاز'**
+  String get settingsShowInGallery;
+
+  /// No description provided for @downloadGalleryDenied.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم رفض الوصول إلى التخزين، لذا تبقى الحلقة داخل التطبيق'**
+  String get downloadGalleryDenied;
+
+  /// No description provided for @downloadRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حذف الملف من الجهاز'**
+  String get downloadRemoved;
+
   /// No description provided for @settingsStorageUsed.
   ///
   /// In ar, this message translates to:

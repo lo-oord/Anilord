@@ -13,6 +13,7 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:anilord/core/sources/stream_resolver.dart';
 
 /// The single entry point the interface uses for every catalogue.
 ///
@@ -27,6 +28,9 @@ class AnimeRepository {
 
   final List<AnimeSource> _sources;
   final Duration timeout;
+
+  /// The one resolver every player and download reads streams from.
+  late final StreamResolver resolver = StreamResolver(load: servers);
 
   static const Duration _cacheTtl = Duration(minutes: 10);
   static const int _cacheLimit = 200;
@@ -55,6 +59,7 @@ class AnimeRepository {
   /// the catalogues afresh. Used by «مسح ذاكرة التخزين المؤقت».
   void clearCaches() {
     _cache.clear();
+    resolver.clear();
     _latest = _newLatestFeed();
     _featured = _newFeaturedFeed();
     _searchFeed = null;
@@ -175,6 +180,15 @@ class AnimeRepository {
     if (servers.isEmpty) throw const NoServersFailure();
     return [...servers]..sort(_compareServers);
   }
+
+  /// Every mirror of [ref] whose renditions were verified as final media.
+  ///
+  /// [refresh] is used after a signed URL expired; the answer is cached for a
+  /// few minutes otherwise.
+  Future<List<ResolvedServer>> resolvedServers(
+    EpisodeRef ref, {
+    bool refresh = false,
+  }) => resolver.resolve(ref, refresh: refresh);
 
   AnimeSource? _sourceOf(String sourceId) {
     for (final source in _sources) {

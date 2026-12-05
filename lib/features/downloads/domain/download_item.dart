@@ -45,6 +45,7 @@ class DownloadItem {
     this.totalBytes = 0,
     this.speed = 0,
     this.localPath,
+    this.sharedUri,
     this.createdAt,
     this.failure,
   });
@@ -68,8 +69,12 @@ class DownloadItem {
   /// Bytes per second while downloading.
   final int speed;
 
-  /// The local file (MP4) or playlist (m3u8) once completed.
+  /// The single playable file once completed; it lives in the shared video
+  /// library when the gallery option is on and inside app storage otherwise.
   final String? localPath;
+
+  /// The `content://` address of the shared copy, removed with the download.
+  final String? sharedUri;
   final DateTime? createdAt;
 
   /// A neutral failure label, never a technical message.
@@ -85,6 +90,7 @@ class DownloadItem {
     int? totalBytes,
     int? speed,
     String? localPath,
+    String? sharedUri,
     DateTime? createdAt,
     String? failure,
     bool clearFailure = false,
@@ -102,6 +108,7 @@ class DownloadItem {
       totalBytes: totalBytes ?? this.totalBytes,
       speed: speed ?? this.speed,
       localPath: localPath ?? this.localPath,
+      sharedUri: sharedUri ?? this.sharedUri,
       createdAt: createdAt ?? this.createdAt,
       failure: clearFailure ? null : (failure ?? this.failure),
     );
@@ -119,6 +126,7 @@ class DownloadItem {
     'downloadedBytes': downloadedBytes,
     'totalBytes': totalBytes,
     'localPath': localPath,
+    'sharedUri': sharedUri,
     'createdAt': createdAt?.toIso8601String(),
     'failure': failure,
   };
@@ -151,6 +159,7 @@ class DownloadItem {
       downloadedBytes: (json['downloadedBytes'] as num?)?.toInt() ?? 0,
       totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
       localPath: json['localPath'] as String?,
+      sharedUri: json['sharedUri'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
       failure: json['failure'] as String?,
     );

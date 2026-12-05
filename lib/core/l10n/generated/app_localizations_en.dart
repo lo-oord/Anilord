@@ -670,6 +670,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDeleteAfterWatch => 'Delete episode after watching';
 
   @override
+  String get settingsShowInGallery => 'Show episodes in the device gallery';
+
+  @override
+  String get downloadGalleryDenied =>
+      'Storage access was refused, so the episode stays inside the app';
+
+  @override
+  String get downloadRemoved => 'The file was removed from the device';
+
+  @override
   String get settingsStorageUsed => 'Storage used';
 
   @override

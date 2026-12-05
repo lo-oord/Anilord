@@ -231,6 +231,13 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
               controller.update(prefs.copyWith(deleteAfterWatch: value)),
         ),
         SettingsSwitchRow(
+          icon: PhosphorIconsRegular.images,
+          title: l10n.settingsShowInGallery,
+          value: prefs.showInGallery,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(showInGallery: value)),
+        ),
+        SettingsSwitchRow(
           icon: PhosphorIconsRegular.bellSimple,
           title: l10n.settingsDownloadNotifications,
           value: prefs.notifications,

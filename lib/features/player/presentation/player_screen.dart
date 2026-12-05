@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:audio_session/audio_session.dart';
 import 'package:floating/floating.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +20,8 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/sources/stream_resolver.dart';
+import 'package:anilord/core/sources/support/source_http.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
@@ -99,6 +102,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   List<VideoServer> _servers = const <VideoServer>[];
   List<_Candidate> _candidates = const <_Candidate>[];
+
+  /// Mirrors that failed in this session; shown subtly and never retried by
+  /// the automatic failover.
+  final Set<int> _failedServers = <int>{};
+  bool _refreshedStreams = false;
   int _candidate = 0;
   int _serverIndex = 0;
   int _streamIndex = 0;
@@ -182,6 +190,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final Player created = Player();
       _playerInstance = created;
       _video = VideoController(created);
+      _debugMpv(created);
       _fatal = false;
       _listen();
       _setupAudio();
@@ -344,6 +353,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           _error = null;
         });
         try {
+          _resetStreamHeaders();
           await _player.open(Media(path), play: true);
           await _player.setRate(_speed);
           if (keep != null && keep > const Duration(seconds: 2)) {
@@ -360,8 +370,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
 
     try {
-      final List<VideoServer> servers =
-          await ref.read(animeRepositoryProvider).servers(_episodeRef);
+      final repository = ref.read(animeRepositoryProvider);
+      final List<ResolvedServer> resolved = await repository.resolvedServers(
+        _episodeRef,
+      );
+      List<VideoServer> servers = <VideoServer>[
+        for (final ResolvedServer server in resolved) server.toVideoServer(),
+      ];
+      // A strict probe must never empty a working session: the raw mirrors
+      // are the fallback when nothing answered the probe in time.
+      if (servers.isEmpty) servers = await repository.servers(_episodeRef);
       if (!mounted) return;
       if (servers.isEmpty) {
         setState(() {
@@ -449,24 +467,30 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     final int index = candidate.stream.clamp(0, ordered.length - 1);
     final VideoStream stream = ordered[index];
+    final bool wasPlaying = _playing;
 
     setState(() {
       _serverIndex = candidate.server;
       _streamIndex = index;
       _ready = false;
       _switching = false;
-      _subtitleLanguage = null;
     });
 
     try {
+      _applyStreamHeaders(stream);
+      // The new media opens paused: the saved position is restored first and
+      // playback resumes only when it was running before the switch.
       await _player.open(
         Media(stream.url, httpHeaders: stream.headers),
-        play: true,
+        play: false,
       );
       await _player.setRate(_speed);
-      if (keep != null && keep > const Duration(seconds: 2)) {
+      if (keep != null && keep > Duration.zero) {
+        await _waitForDuration();
         await _player.seek(keep);
       }
+      _restoreSubtitle(stream);
+      if (wasPlaying) await _player.play();
     } on Object {
       // A stream the native player cannot open moves to the next candidate.
       if (mounted) unawaited(_failover());
@@ -491,12 +515,51 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     if (_candidate + 1 < _candidates.length) {
       _switching = true;
+      final int previous = _candidates[_candidate].server;
       _candidate++;
+      if (_candidates[_candidate].server != previous) {
+        _failedServers.add(previous);
+      }
       _showFail(l10n.switchingServer);
       await _openCandidate(
         keep: _position > const Duration(seconds: 2) ? _position : null,
       );
       return;
+    }
+
+    // Every mirror of this pass failed. Signed links expire, so the episode is
+    // resolved once more before the error state is shown.
+    if (!_refreshedStreams) {
+      _refreshedStreams = true;
+      _switching = true;
+      _showFail(l10n.switchingServer);
+      final Duration keep = _position > const Duration(seconds: 2)
+          ? _position
+          : Duration.zero;
+      try {
+        final List<ResolvedServer> resolved = await ref
+            .read(animeRepositoryProvider)
+            .resolvedServers(_episodeRef, refresh: true);
+        if (!mounted) return;
+        if (resolved.isNotEmpty) {
+          final List<VideoServer> servers = <VideoServer>[
+            for (final ResolvedServer server in resolved)
+              server.toVideoServer(),
+          ];
+          final List<VideoStream> ordered = _ordered(servers.first);
+          setState(() {
+            _servers = servers;
+            _failedServers.clear();
+            _candidates = _buildCandidates(0, _preferred(ordered));
+            _candidate = 0;
+          });
+          await _openCandidate(keep: keep);
+          return;
+        }
+      } on Object {
+        // Nothing answered the fresh pass; the fallback paths stay in place.
+      }
+      if (!mounted) return;
     }
 
     if (!_software) {
@@ -529,6 +592,78 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _onError(String message) {
     if (!mounted || _error != null) return;
     _failover();
+  }
+
+  /// Sets the headers mpv sends for the manifest and for every request it
+  /// derives from it: segments, keys and subtitle files.
+  void _applyStreamHeaders(VideoStream stream) {
+    final platform = _player.platform;
+    if (platform is! NativePlayer) return;
+    final List<String> fields = <String>[];
+    String? userAgent;
+    String? referer;
+    for (final MapEntry<String, String> entry in stream.headers.entries) {
+      switch (entry.key.toLowerCase()) {
+        case 'user-agent':
+          userAgent = entry.value;
+        case 'referer':
+        case 'referrer':
+          referer = entry.value;
+        default:
+          fields.add('${entry.key}: ${entry.value}');
+      }
+    }
+    platform.setProperty('http-header-fields', fields.join(','));
+    platform.setProperty('user-agent', userAgent ?? kSourceUserAgent);
+    platform.setProperty('referrer', referer ?? '');
+  }
+
+  /// A local file needs none of the network headers the last stream set.
+  void _resetStreamHeaders() {
+    final platform = _player.platform;
+    if (platform is! NativePlayer) return;
+    platform.setProperty('http-header-fields', '');
+    platform.setProperty('user-agent', kSourceUserAgent);
+    platform.setProperty('referrer', '');
+  }
+
+  /// Debug builds only: mpv failures become visible in the console.
+  void _debugMpv(Player player) {
+    if (!kDebugMode) return;
+    final platform = player.platform;
+    if (platform is NativePlayer) {
+      platform.setProperty('terminal', 'yes');
+      platform.setProperty('msg-level', 'all=warn');
+    }
+    player.stream.log.listen((log) {
+      debugPrint('[mpv] ${log.prefix}: ${log.text}');
+    });
+  }
+
+  /// Waits for the new media to report a duration so a seek lands.
+  Future<void> _waitForDuration() async {
+    try {
+      await _player.stream.duration
+          .firstWhere((Duration value) => value > Duration.zero)
+          .timeout(const Duration(seconds: 6));
+    } on Object {
+      // The seek is still attempted; the saved position is kept either way.
+    }
+  }
+
+  /// Re-applies the selected subtitle on the switch when the new stream
+  /// publishes the same language.
+  void _restoreSubtitle(VideoStream stream) {
+    final String? language = _subtitleLanguage;
+    if (language == null) return;
+    for (final VideoSubtitle subtitle in stream.subtitles) {
+      if (subtitle.language == language) {
+        _setSubtitle(subtitle);
+        return;
+      }
+    }
+    // The new stream publishes no track in that language.
+    _subtitleLanguage = null;
   }
 
   void _onPosition(Duration value) {
@@ -2077,11 +2212,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               PlayerPanelOption(
                 label: l10n.serverLabel(index + 1),
                 selected: index == _serverIndex,
-                trailing: Text(
-                  _servers[index].best?.quality ?? l10n.qualityAuto,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Colors.white54,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (_failedServers.contains(index))
+                      const Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          end: AppSpacing.xxs,
+                        ),
+                        child: Icon(
+                          PhosphorIconsRegular.warningCircle,
+                          size: 16,
+                          color: Colors.white54,
+                        ),
                       ),
+                    Text(
+                      _servers[index].best?.quality ?? l10n.qualityAuto,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Colors.white54,
+                          ),
+                    ),
+                  ],
                 ),
                 onTap: () => _chooseServer(index),
               ),

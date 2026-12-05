@@ -678,6 +678,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsDeleteAfterWatch => 'حذف الحلقة بعد مشاهدتها';
 
   @override
+  String get settingsShowInGallery => 'إظهار الحلقات في معرض الجهاز';
+
+  @override
+  String get downloadGalleryDenied =>
+      'تم رفض الوصول إلى التخزين، لذا تبقى الحلقة داخل التطبيق';
+
+  @override
+  String get downloadRemoved => 'تم حذف الملف من الجهاز';
+
+  @override
   String get settingsStorageUsed => 'المساحة المستخدمة';
 
   @override
