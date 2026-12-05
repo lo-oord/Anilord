@@ -23,6 +23,7 @@ Future<T?> showSettingsChoiceSheet<T>(
 }) {
   final ColorScheme scheme = Theme.of(context).colorScheme;
   return showModalBottomSheet<T>(
+    useRootNavigator: true,
     context: context,
     useSafeArea: true,
     backgroundColor: scheme.surface,
@@ -147,6 +148,7 @@ class _SheetHandle extends StatelessWidget {
 Future<void> showSubtitleSettingsSheet(BuildContext context) {
   final ColorScheme scheme = Theme.of(context).colorScheme;
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     useSafeArea: true,
     isScrollControlled: true,

@@ -47,6 +47,7 @@ Future<LibrarySortChoice?> showLibrarySortSheet(
   required bool ascending,
 }) {
   return showModalBottomSheet<LibrarySortChoice>(
+    useRootNavigator: true,
     context: context,
     useSafeArea: true,
     builder: (BuildContext context) =>

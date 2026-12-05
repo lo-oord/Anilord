@@ -7,6 +7,7 @@ import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/sources/config/source_config_provider.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/app_settings.dart';
+import 'package:anilord/core/system/orientation_guard.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/updates/app_update.dart';
@@ -98,8 +99,11 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(settings.textScale.factor),
           ),
-          child: AppUpdateGate(
-            child: child ?? const SizedBox.shrink(),
+          child: OrientationGuard(
+            router: router,
+            child: AppUpdateGate(
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),

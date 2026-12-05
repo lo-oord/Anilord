@@ -23,6 +23,7 @@ Future<T?> _sheet<T>(
   final ColorScheme scheme = theme.colorScheme;
 
   return showModalBottomSheet<T>(
+    useRootNavigator: true,
     context: context,
     useSafeArea: true,
     backgroundColor: scheme.surface,

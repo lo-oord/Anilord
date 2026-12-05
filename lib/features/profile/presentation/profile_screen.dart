@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -72,9 +73,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       const AppUser.guest();
 
   void _message(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    AppToast.show(context, text);
   }
 
   void _back() {
@@ -106,6 +105,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final _AvatarChoice? choice = await showModalBottomSheet<_AvatarChoice>(
+    useRootNavigator: true,
       context: context,
       useSafeArea: true,
       backgroundColor: scheme.surface,
@@ -171,6 +171,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final AppUser user = _user;
     final _Identity? result = await showModalBottomSheet<_Identity>(
+    useRootNavigator: true,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -198,6 +199,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _editAge() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final int? age = await showModalBottomSheet<int>(
+    useRootNavigator: true,
       context: context,
       useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -223,6 +225,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final String language = ref.read(localeControllerProvider).languageCode;
     final _Country? country = await showModalBottomSheet<_Country>(
+    useRootNavigator: true,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -251,6 +254,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _editPassword() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final _Passwords? result = await showModalBottomSheet<_Passwords>(
+    useRootNavigator: true,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

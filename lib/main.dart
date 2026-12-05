@@ -13,6 +13,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_error_fallback.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
+import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/notifications/data/notification_worker.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
@@ -40,6 +41,7 @@ Future<void> main() async {
   final SharedPreferences preferences = await SharedPreferences.getInstance();
   await _warmBottomLayer();
   await openDownloadStorage();
+  await openLibraryStorage();
   await _startNotifications(preferences);
 
   runApp(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_shell.dart';
+import 'package:anilord/core/widgets/route_error_screen.dart';
 import 'package:anilord/core/widgets/shell_navigator_container.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
@@ -55,6 +56,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: refresh,
+    errorBuilder: (BuildContext context, GoRouterState state) =>
+        RouteErrorScreen(location: state.uri.toString()),
     redirect: (BuildContext context, GoRouterState state) {
       final String path = state.uri.path;
       if (path == '/') return AppRoutes.splash;
@@ -62,7 +65,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (path == AppRoutes.splash) return null;
 
       final AsyncValue<AppUser?> auth = ref.read(authControllerProvider);
-      if (auth.isLoading) return AppRoutes.splash;
+      // The splash is a cold-start destination only. While the session is
+      // re-emitting, keep the user exactly where they are instead of tearing
+      // the route down to the logo.
+      if (auth.isLoading) return null;
 
       final AppUser? user = auth.asData?.value;
       final bool onAuth = path.startsWith('/auth/');

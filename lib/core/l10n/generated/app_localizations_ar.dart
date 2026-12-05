@@ -1169,4 +1169,23 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get newVersionTitle => 'إصدار جديد متاح';
+
+  @override
+  String get playerFailedTitle => 'تعذّر تشغيل هذه الحلقة';
+
+  @override
+  String get playerFailedBody =>
+      'أعد المحاولة، أو اختر خادماً آخر من صفحة التفاصيل.';
+
+  @override
+  String get routeFailedTitle => 'هذه الصفحة غير متاحة';
+
+  @override
+  String get routeFailedBody => 'الرابط غير صالح. ارجع ثم أعد المحاولة.';
+
+  @override
+  String get backToHome => 'العودة للرئيسية';
+
+  @override
+  String get librarySaveFailed => 'تعذّر الحفظ في المكتبة. أعد المحاولة.';
 }

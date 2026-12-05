@@ -111,7 +111,7 @@ class CatalogueSource implements AnimeSource {
       AnimeSort.topRated => 'series_fav_count_desc',
       AnimeSort.alphabetical => 'series_name_asc',
     };
-    final body = await _index.query(
+    Map<String, dynamic> body = await _index.query(
       index: index,
       params: <String, Object?>{
         'query': query,
@@ -124,7 +124,25 @@ class CatalogueSource implements AnimeSource {
           ],
       },
     );
-    final hits = body.list('hits');
+    var hits = body.list('hits');
+    if (hits.isEmpty && filters.sort == AnimeSort.topRated) {
+      // The popularity replica is empty on some deployments; search the main
+      // index instead so the highest-rated order never looks broken.
+      body = await _index.query(
+        index: 'series',
+        params: <String, Object?>{
+          'query': query,
+          'page': page,
+          'hitsPerPage': _pageSize,
+          'attributesToRetrieve': seriesAttributes,
+          if (filters.genres.isNotEmpty)
+            'facetFilters': <String>[
+              for (final genre in filters.genres) 'tags:$genre',
+            ],
+        },
+      );
+      hits = body.list('hits');
+    }
     final items = <AnimeSummary>[];
     for (final hit in hits) {
       if (hit is! Map) continue;

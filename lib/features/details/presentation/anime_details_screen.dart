@@ -478,7 +478,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               boxShadow: AppShadows.raised(theme.brightness),
             ),
             child: Hero(
-              tag: 'anime-cover:${summary.ref.opaque}',
+              tag: 'hero-poster:${summary.ref.opaque}',
               child: AppNetworkImage(
                 url: summary.coverUrl,
                 width: _posterWidth,
@@ -1099,6 +1099,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final bool watched = progress?.isWatched ?? false;
 
     final bool? mark = await showModalBottomSheet<bool>(
+    useRootNavigator: true,
       context: context,
       backgroundColor: scheme.surface,
       shape: const RoundedRectangleBorder(

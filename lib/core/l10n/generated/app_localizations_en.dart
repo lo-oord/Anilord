@@ -1159,4 +1159,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get newVersionTitle => 'New version available';
+
+  @override
+  String get playerFailedTitle => 'This episode could not start';
+
+  @override
+  String get playerFailedBody =>
+      'Try again, or pick another server from the details page.';
+
+  @override
+  String get routeFailedTitle => 'This page is not available';
+
+  @override
+  String get routeFailedBody =>
+      'The link was not valid. Go back and try again.';
+
+  @override
+  String get backToHome => 'Back to home';
+
+  @override
+  String get librarySaveFailed => 'Could not save to the library. Try again.';
 }

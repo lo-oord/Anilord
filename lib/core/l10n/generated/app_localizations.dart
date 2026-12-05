@@ -2161,6 +2161,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إصدار جديد متاح'**
   String get newVersionTitle;
+
+  /// No description provided for @playerFailedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تشغيل هذه الحلقة'**
+  String get playerFailedTitle;
+
+  /// No description provided for @playerFailedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعد المحاولة، أو اختر خادماً آخر من صفحة التفاصيل.'**
+  String get playerFailedBody;
+
+  /// No description provided for @routeFailedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه الصفحة غير متاحة'**
+  String get routeFailedTitle;
+
+  /// No description provided for @routeFailedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرابط غير صالح. ارجع ثم أعد المحاولة.'**
+  String get routeFailedBody;
+
+  /// No description provided for @backToHome.
+  ///
+  /// In ar, this message translates to:
+  /// **'العودة للرئيسية'**
+  String get backToHome;
+
+  /// No description provided for @librarySaveFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الحفظ في المكتبة. أعد المحاولة.'**
+  String get librarySaveFailed;
 }
 
 class _AppLocalizationsDelegate

@@ -7,6 +7,7 @@ import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
 import 'package:anilord/features/settings/data/cache_manager.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
@@ -109,11 +110,7 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
     ref.invalidate(featuredFeedProvider);
     setState(() => _cacheBytes = CacheManager.imageBytes);
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(l10n.cacheCleared(formatBytes(context, freed)))),
-      );
+    AppToast.show(context, l10n.cacheCleared(formatBytes(context, freed)));
   }
 
   @override

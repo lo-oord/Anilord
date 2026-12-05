@@ -5,6 +5,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/settings/data/app_update_service.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
@@ -27,9 +28,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
       ref.read(appInfoProvider).asData?.value.version ?? '';
 
   void _message(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    AppToast.show(context, text);
   }
 
   Future<void> _checkUpdates() async {
@@ -71,6 +70,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
   }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return showModalBottomSheet<void>(
+    useRootNavigator: true,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

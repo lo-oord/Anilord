@@ -608,5 +608,11 @@
   },
   "updateNowAction": "تحديث",
   "updateLaterAction": "لاحقاً",
-  "newVersionTitle": "إصدار جديد متاح"
+  "newVersionTitle": "إصدار جديد متاح",
+  "playerFailedTitle": "تعذّر تشغيل هذه الحلقة",
+  "playerFailedBody": "أعد المحاولة، أو اختر خادماً آخر من صفحة التفاصيل.",
+  "routeFailedTitle": "هذه الصفحة غير متاحة",
+  "routeFailedBody": "الرابط غير صالح. ارجع ثم أعد المحاولة.",
+  "backToHome": "العودة للرئيسية",
+  "librarySaveFailed": "تعذّر الحفظ في المكتبة. أعد المحاولة."
 }

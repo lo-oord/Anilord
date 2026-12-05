@@ -62,9 +62,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   ];
   static const Duration _hideDelay = Duration(seconds: 3);
 
-  late final Player _player;
-  late VideoController _video;
-  late EpisodeRef _episodeRef;
+  /// Created in [initState]; kept nullable so a native failure never leaves
+  /// an unassigned late field behind that would crash `dispose`.
+  Player? _playerInstance;
+  Player get _player => _playerInstance!;
+
+  VideoController? _video;
+  EpisodeRef _episodeRef = const EpisodeRef(
+    sourceId: 'unknown',
+    animeKey: 'unknown',
+    key: '1',
+  );
+  bool _fatal = false;
   PlayerLaunch? _launch;
 
   final List<StreamSubscription<Object?>> _subscriptions =
@@ -154,32 +163,52 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       DeviceOrientation.landscapeRight,
     ]);
 
-    final GoRouterState route = GoRouterState.of(context);
-    _episodeRef = EpisodeRef.parse(
-          widget.opaque ?? route.pathParameters['episode'],
-        ) ??
-        const EpisodeRef(
-          sourceId: 'unknown',
-          animeKey: 'unknown',
-          key: '1',
-        );
-    final Object? extra = route.extra;
-    _launch = extra is PlayerLaunch ? extra : null;
-    _speed = _prefs.speed;
+    _start();
+  }
 
-    _player = Player();
-    _video = VideoController(_player);
-    _listen();
-    _setupAudio();
-    _loadSaved();
-    _loadEpisodes();
-    _readLevels();
-    _loadServers();
+  /// Everything the player needs, in a block that can fail without taking the
+  /// whole route (and the app's orientation) down with it.
+  void _start() {
+    try {
+      final GoRouterState route = GoRouterState.of(context);
+      _episodeRef = EpisodeRef.parse(
+            widget.opaque ?? route.pathParameters['episode'],
+          ) ??
+          _episodeRef;
+      final Object? extra = route.extra;
+      _launch = extra is PlayerLaunch ? extra : null;
+      _speed = _prefs.speed;
 
-    _saveTimer = Timer.periodic(
-      const Duration(seconds: 5),
-      (_) => _saveProgress(),
-    );
+      final Player created = Player();
+      _playerInstance = created;
+      _video = VideoController(created);
+      _fatal = false;
+      _listen();
+      _setupAudio();
+      _loadSaved();
+      _loadEpisodes();
+      _readLevels();
+      _loadServers();
+
+      _saveTimer?.cancel();
+      _saveTimer = Timer.periodic(
+        const Duration(seconds: 5),
+        (_) => _saveProgress(),
+      );
+    } on Object {
+      _fatal = true;
+      _loading = false;
+      _restoreSystemUi();
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Portrait and the normal system chrome, whatever path left the player.
+  void _restoreSystemUi() {
+    SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+      DeviceOrientation.portraitUp,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
 
   @override
@@ -201,13 +230,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _noisy?.cancel();
     _saveProgress();
     unawaited(_deleteAfterWatch());
-    _player.dispose();
+    _playerInstance?.dispose();
+    _playerInstance = null;
     WakelockPlus.disable();
-    _brightnessApi.resetApplicationScreenBrightness();
-    SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
-      DeviceOrientation.portraitUp,
-    ]);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    unawaited(_brightnessApi.resetApplicationScreenBrightness());
+    // Restored here and again by the router guard, so an error, a replaced
+    // route or a restored process can never leave the app in landscape.
+    _restoreSystemUi();
     super.dispose();
   }
 
@@ -588,6 +617,87 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       });
       if (mounted) _showFail(l10n.nextEpisodeTitle);
     }
+  }
+
+  /// A calm, dismissible failure page instead of the global error mark.
+  Widget _fatalView(AppLocalizations l10n) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Icon(
+                  PhosphorIconsRegular.warningCircle,
+                  size: 44,
+                  color: Colors.white70,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  l10n.playerFailedTitle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  l10n.playerFailedBody,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white60, height: 1.6),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    OutlinedButton(
+                      onPressed: () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.go(AppRoutes.latest);
+                        }
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white24),
+                        minimumSize: const Size(0, 44),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppRadii.pillShape,
+                        ),
+                      ),
+                      child: Text(l10n.backLabel),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    FilledButton(
+                      onPressed: () {
+                        setState(() {
+                          _fatal = false;
+                          _loading = true;
+                        });
+                        _start();
+                      },
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppRadii.pillShape,
+                        ),
+                      ),
+                      child: Text(l10n.retry),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // --------------------------------------------------------------- episodes
@@ -1007,6 +1117,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final AppLocalizations l10n = AppLocalizations.of(context);
     final PlayerPreferences prefs = ref.watch(playerPreferencesProvider);
 
+    final VideoController? video = _video;
+    if (_fatal || video == null) return _fatalView(l10n);
+
     final String title =
         _launch?.anime.title ??
             ref
@@ -1028,6 +1141,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return PopScope(
       canPop: !_locked && _panel == _Panel.none,
       onPopInvokedWithResult: (bool didPop, Object? result) {
+        _restoreSystemUi();
         if (didPop) return;
         if (_locked) {
           _showLockHint();
@@ -1041,7 +1155,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           fit: StackFit.expand,
           children: [
             Video(
-              controller: _video,
+              controller: video,
               fit: _fit,
               fill: Colors.black,
               controls: (VideoState state) => const SizedBox.shrink(),

@@ -14,6 +14,7 @@ Future<AnimeFilters?> showFiltersSheet(
   required AnimeFilters filters,
 }) {
   return showModalBottomSheet<AnimeFilters>(
+    useRootNavigator: true,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

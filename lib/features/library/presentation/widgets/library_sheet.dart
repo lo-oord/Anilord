@@ -7,6 +7,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
@@ -16,6 +17,7 @@ import 'package:anilord/features/library/presentation/library_labels.dart';
 /// current one checked, and removal once the title is saved.
 Future<void> showLibrarySheet(BuildContext context, AnimeSummary anime) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     useSafeArea: true,
     backgroundColor: Theme.of(context).colorScheme.surface,
@@ -135,18 +137,20 @@ class _LibrarySheet extends ConsumerWidget {
   ) async {
     final NavigatorState navigator = Navigator.of(context);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final double bottom = AppToast.bottomMarginFor(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final String saved = l10n.libraryAddedTo(section.label(l10n));
+    final String failed = l10n.librarySaveFailed;
     await HapticFeedback.selectionClick();
-    await ref.read(libraryRepositoryProvider).add(anime, section);
+    try {
+      await ref.read(libraryRepositoryProvider).add(anime, section);
+    } on Object {
+      navigator.pop();
+      AppToast.showWith(messenger, failed, bottom: bottom);
+      return;
+    }
     navigator.pop();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(l10n.libraryAddedTo(section.label(l10n))),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    AppToast.showWith(messenger, saved, bottom: bottom);
   }
 
   Future<void> _remove(
@@ -156,24 +160,22 @@ class _LibrarySheet extends ConsumerWidget {
   ) async {
     final NavigatorState navigator = Navigator.of(context);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final double bottom = AppToast.bottomMarginFor(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final String removed = l10n.libraryRemoved;
+    final String undo = l10n.undo;
     await HapticFeedback.selectionClick();
     await ref.read(libraryRepositoryProvider).remove(entry.animeRef);
     navigator.pop();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(l10n.libraryRemoved),
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: l10n.undo,
-            onPressed: () => ref
-                .read(libraryRepositoryProvider)
-                .add(entry.snapshot, entry.section),
-          ),
-        ),
-      );
+    AppToast.showWith(
+      messenger,
+      removed,
+      bottom: bottom,
+      actionLabel: undo,
+      onAction: () => ref
+          .read(libraryRepositoryProvider)
+          .add(entry.snapshot, entry.section),
+    );
   }
 }
 

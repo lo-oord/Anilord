@@ -67,6 +67,7 @@ class _Card extends ConsumerWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final _Action? action = await showModalBottomSheet<_Action>(
+    useRootNavigator: true,
       context: context,
       useSafeArea: true,
       builder: (BuildContext context) => SafeArea(

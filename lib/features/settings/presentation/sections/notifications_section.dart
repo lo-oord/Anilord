@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
 import 'package:anilord/features/notifications/data/notification_settings_shortcut.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
@@ -20,17 +21,12 @@ class NotificationsSection extends ConsumerWidget {
     final bool applied = await action();
     if (applied || !context.mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(l10n.notificationsDenied),
-          action: SnackBarAction(
-            label: l10n.openSettingsAction,
-            onPressed: () => unawaited(openNotificationSettings()),
-          ),
-        ),
-      );
+    AppToast.show(
+      context,
+      l10n.notificationsDenied,
+      actionLabel: l10n.openSettingsAction,
+      onAction: () => unawaited(openNotificationSettings()),
+    );
   }
 
   String _time(BuildContext context, int minutes) {

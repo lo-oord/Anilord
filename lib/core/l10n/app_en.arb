@@ -545,5 +545,11 @@
   },
   "updateNowAction": "Update",
   "updateLaterAction": "Later",
-  "newVersionTitle": "New version available"
+  "newVersionTitle": "New version available",
+  "playerFailedTitle": "This episode could not start",
+  "playerFailedBody": "Try again, or pick another server from the details page.",
+  "routeFailedTitle": "This page is not available",
+  "routeFailedBody": "The link was not valid. Go back and try again.",
+  "backToHome": "Back to home",
+  "librarySaveFailed": "Could not save to the library. Try again."
 }
