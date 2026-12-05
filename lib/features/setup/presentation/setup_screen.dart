@@ -84,11 +84,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         child: Column(
           children: <Widget>[
             const SizedBox(height: AppSpacing.lg),
-            Image.asset(
-              'assets/branding/splash_mark.png',
-              width: 64,
-              height: 64,
-              filterQuality: FilterQuality.high,
+            Hero(
+              tag: 'app-mark',
+              child: Image.asset(
+                'assets/branding/splash_mark.png',
+                width: 64,
+                height: 64,
+                filterQuality: FilterQuality.high,
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
             SmoothPageIndicator(
@@ -239,9 +242,7 @@ class _ChoiceCard extends StatelessWidget {
                   Icon(
                     icon,
                     size: 20,
-                    color: selected
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
+                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: AppSpacing.md),
                 ],
@@ -249,9 +250,7 @@ class _ChoiceCard extends StatelessWidget {
                   child: Text(
                     label,
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: selected
-                          ? FontWeight.w600
-                          : FontWeight.w500,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -331,9 +330,9 @@ class _AppearancePage extends ConsumerWidget {
             icon: PhosphorIconsRegular.circleHalf,
             onTap: () async {
               await ref.read(amoledModeProvider.notifier).setEnabled(false);
-              await ref.read(themeControllerProvider.notifier).select(
-                AppThemeMode.system,
-              );
+              await ref
+                  .read(themeControllerProvider.notifier)
+                  .select(AppThemeMode.system);
             },
           ),
           _ChoiceCard(
@@ -342,9 +341,9 @@ class _AppearancePage extends ConsumerWidget {
             icon: PhosphorIconsRegular.sun,
             onTap: () async {
               await ref.read(amoledModeProvider.notifier).setEnabled(false);
-              await ref.read(themeControllerProvider.notifier).select(
-                AppThemeMode.light,
-              );
+              await ref
+                  .read(themeControllerProvider.notifier)
+                  .select(AppThemeMode.light);
             },
           ),
           _ChoiceCard(
@@ -353,9 +352,9 @@ class _AppearancePage extends ConsumerWidget {
             icon: PhosphorIconsRegular.moon,
             onTap: () async {
               await ref.read(amoledModeProvider.notifier).setEnabled(false);
-              await ref.read(themeControllerProvider.notifier).select(
-                AppThemeMode.dark,
-              );
+              await ref
+                  .read(themeControllerProvider.notifier)
+                  .select(AppThemeMode.dark);
             },
           ),
           _ChoiceCard(
@@ -363,9 +362,9 @@ class _AppearancePage extends ConsumerWidget {
             selected: mode == AppThemeMode.dark && amoled,
             icon: PhosphorIconsRegular.moonStars,
             onTap: () async {
-              await ref.read(themeControllerProvider.notifier).select(
-                AppThemeMode.dark,
-              );
+              await ref
+                  .read(themeControllerProvider.notifier)
+                  .select(AppThemeMode.dark);
               await ref.read(amoledModeProvider.notifier).setEnabled(true);
             },
           ),
@@ -395,9 +394,8 @@ class _ContentPage extends ConsumerWidget {
             label: l10n.contentAll,
             icon: PhosphorIconsRegular.squaresFour,
             selected: all,
-            onTap: () => controller.select(
-              <ContentKind>{...ContentKind.values},
-            ),
+            onTap: () =>
+                controller.select(<ContentKind>{...ContentKind.values}),
           ),
           _ChoiceCard(
             label: l10n.contentAnime,

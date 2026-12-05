@@ -6,7 +6,10 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
@@ -34,12 +37,18 @@ class ExploreScreen extends ConsumerStatefulWidget {
   ConsumerState<ExploreScreen> createState() => _ExploreScreenState();
 }
 
-class _ExploreScreenState extends ConsumerState<ExploreScreen> {
+class _ExploreScreenState extends ConsumerState<ExploreScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
 
   Timer? _debounce;
   bool _prefetching = false;
+  late final AnimationController _shuffle = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+  bool _shuffling = false;
 
   String _query = '';
   AnimeFilters _filters = const AnimeFilters();
@@ -84,9 +93,37 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     _apply(_searchController.text);
   }
 
+  /// Opens one random title from the effective catalogues, skipping the ones
+  /// the last shuffles already showed.
+  Future<void> _randomAnime() async {
+    if (_shuffling) return;
+    setState(() => _shuffling = true);
+    unawaited(_shuffle.forward(from: 0));
+    final prefs = ref.read(sharedPreferencesProvider);
+    final Set<String> history = <String>{
+      ...?prefs.getStringList(StorageKeys.randomHistory),
+    };
+    final AnimeSummary? picked = await ref
+        .read(animeRepositoryProvider)
+        .randomTitle(filters: _filters, exclude: history);
+    if (!mounted) return;
+    setState(() => _shuffling = false);
+    if (picked == null) {
+      AppToast.show(context, AppLocalizations.of(context).emptySearch);
+      return;
+    }
+    await prefs.setStringList(StorageKeys.randomHistory, <String>[
+      picked.ref.opaque,
+      ...history.take(7),
+    ]);
+    if (!mounted) return;
+    _openDetails(picked);
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
+    _shuffle.dispose();
     _resultsBatch?.cancel();
     _suggestionsBatch?.cancel();
     _suggestions.dispose();
@@ -387,19 +424,39 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   AppSpacing.md,
                   AppSpacing.xs,
                 ),
-                child: ExploreSearchField(
-                  controller: _searchController,
-                  focusNode: _searchFocus,
-                  hint: l10n.searchHint,
-                  clearTooltip: l10n.clearSearch,
-                  filtersTooltip: _activeFilters > 0
-                      ? l10n.filtersActive(_activeFilters)
-                      : l10n.openFilters,
-                  activeFilters: _activeFilters,
-                  onChanged: _onChanged,
-                  onSubmitted: _onSubmitted,
-                  onClear: _clear,
-                  onOpenFilters: _openFilters,
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: ExploreSearchField(
+                        controller: _searchController,
+                        focusNode: _searchFocus,
+                        hint: l10n.searchHint,
+                        clearTooltip: l10n.clearSearch,
+                        filtersTooltip: _activeFilters > 0
+                            ? l10n.filtersActive(_activeFilters)
+                            : l10n.openFilters,
+                        activeFilters: _activeFilters,
+                        onChanged: _onChanged,
+                        onSubmitted: _onSubmitted,
+                        onClear: _clear,
+                        onOpenFilters: _openFilters,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xxs),
+                    RotationTransition(
+                      turns: Tween<double>(begin: 0, end: 0.75).animate(
+                        CurvedAnimation(
+                          parent: _shuffle,
+                          curve: Curves.easeInOutCubic,
+                        ),
+                      ),
+                      child: IconButton(
+                        onPressed: _shuffling ? null : _randomAnime,
+                        tooltip: l10n.randomAnimeAction,
+                        icon: const Icon(PhosphorIconsRegular.shuffle),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (_activeFilters > 0) _activeFiltersRow(l10n),

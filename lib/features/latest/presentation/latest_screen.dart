@@ -14,6 +14,7 @@ import 'package:anilord/core/sources/latest_enricher.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
+import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
@@ -35,7 +36,8 @@ class LatestScreen extends ConsumerStatefulWidget {
 }
 
 class _LatestScreenState extends ConsumerState<LatestScreen> {
-  static const int _heroLimit = 8;
+  /// Fewer hero covers are fetched while the data saver is on.
+  int get _heroLimit => ref.read(dataSaverActiveProvider) ? 4 : 8;
 
   late final PagingController<int, LatestEpisode> _controller;
   final Set<String> _entered = <String>{};
@@ -117,6 +119,8 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   /// Reads the missing fields of [items] behind the list, then updates each
   /// card in place. The list is never held back waiting for it.
   void _enrich(List<LatestEpisode> items) {
+    // With the data saver on, the cards keep only what the feed already gave.
+    if (ref.read(dataSaverActiveProvider)) return;
     final LatestEnricher enricher = ref.read(latestEnricherProvider);
     for (final LatestEpisode item in items) {
       final String key = item.episodeRef.opaque;
@@ -255,7 +259,6 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: ContinueWatchingRow()),
             const SliverToBoxAdapter(child: ContinueWatchingRow()),
             SliverToBoxAdapter(
               child: SectionHeader(title: l10n.latestEpisodesSection),

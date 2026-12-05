@@ -1040,6 +1040,36 @@ abstract class AppLocalizations {
   /// **'الإشعارات'**
   String get settingsSectionNotifications;
 
+  /// No description provided for @randomAnimeAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض أنمي عشوائي'**
+  String get randomAnimeAction;
+
+  /// No description provided for @dataSaverTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'توفير البيانات'**
+  String get dataSaverTitle;
+
+  /// No description provided for @dataSaverOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف'**
+  String get dataSaverOff;
+
+  /// No description provided for @dataSaverMobile.
+  ///
+  /// In ar, this message translates to:
+  /// **'عند استخدام بيانات الهاتف فقط'**
+  String get dataSaverMobile;
+
+  /// No description provided for @dataSaverAlways.
+  ///
+  /// In ar, this message translates to:
+  /// **'دائمًا'**
+  String get dataSaverAlways;
+
   /// No description provided for @settingsSectionAbout.
   ///
   /// In ar, this message translates to:

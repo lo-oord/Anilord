@@ -551,6 +551,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsSectionNotifications => 'الإشعارات';
 
   @override
+  String get randomAnimeAction => 'عرض أنمي عشوائي';
+
+  @override
+  String get dataSaverTitle => 'توفير البيانات';
+
+  @override
+  String get dataSaverOff => 'إيقاف';
+
+  @override
+  String get dataSaverMobile => 'عند استخدام بيانات الهاتف فقط';
+
+  @override
+  String get dataSaverAlways => 'دائمًا';
+
+  @override
   String get settingsSectionAbout => 'حول التطبيق';
 
   @override

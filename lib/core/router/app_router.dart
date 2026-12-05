@@ -1,4 +1,5 @@
 import 'package:animations/animations.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +25,30 @@ import 'package:anilord/features/settings/presentation/legal_screens.dart';
 import 'package:anilord/features/settings/presentation/settings_screen.dart';
 import 'package:anilord/features/setup/presentation/setup_screen.dart';
 import 'package:anilord/features/splash/presentation/splash_screen.dart';
+
+/// The first-run destination: the mark flies from the splash centre to the
+/// setup header in one 600ms easeInOutCubic motion while the page fades in.
+Page<void> _logoTransition(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration: const Duration(milliseconds: 600),
+    reverseTransitionDuration: const Duration(milliseconds: 400),
+    child: child,
+    transitionsBuilder:
+        (
+          BuildContext context,
+          Animation<double> animation,
+          Animation<double> secondaryAnimation,
+          Widget child,
+        ) => FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: const Interval(0.15, 1, curve: Curves.easeInOutCubic),
+          ),
+          child: child,
+        ),
+  );
+}
 
 abstract final class AppRoutes {
   static const String splash = '/splash';
@@ -93,9 +118,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.splash,
         pageBuilder: (BuildContext context, GoRouterState state) =>
             NoTransitionPage<void>(
-          key: state.pageKey,
-          child: const SplashScreen(),
-        ),
+              key: state.pageKey,
+              child: const SplashScreen(),
+            ),
       ),
       GoRoute(
         path: AppRoutes.privacy,
@@ -110,7 +135,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.setup,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _fadeTransition(state, const SetupScreen()),
+            _logoTransition(state, const SetupScreen()),
       ),
       GoRoute(
         path: AppRoutes.signIn,
@@ -131,9 +156,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/anime/:ref',
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _fadeTransition(
-          state,
-          AnimeDetailsScreen(opaque: state.pathParameters['ref']),
-        ),
+              state,
+              AnimeDetailsScreen(opaque: state.pathParameters['ref']),
+            ),
       ),
       GoRoute(
         path: AppRoutes.profile,
@@ -154,14 +179,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/watch/:episode',
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _fadeTransition(
-          state,
-          PlayerScreen(opaque: state.pathParameters['episode']),
-        ),
+              state,
+              PlayerScreen(opaque: state.pathParameters['episode']),
+            ),
       ),
       StatefulShellRoute(
-        builder:
-            (BuildContext context, GoRouterState state, StatefulNavigationShell navigationShell) =>
-                AppShell(navigationShell: navigationShell),
+        builder: (
+          BuildContext context,
+          GoRouterState state,
+          StatefulNavigationShell navigationShell,
+        ) => AppShell(navigationShell: navigationShell),
         navigatorContainerBuilder:
             (
               BuildContext context,

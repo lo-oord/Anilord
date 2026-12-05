@@ -62,9 +62,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
     final NotificationTarget? target = notificationIntent.value;
     final AppUser? user = ref.read(authControllerProvider).asData?.value;
-    final bool configured = ref
-        .read(sharedPreferencesProvider)
-        .getBool(StorageKeys.setupDone) ??
+    final bool configured =
+        ref.read(sharedPreferencesProvider).getBool(StorageKeys.setupDone) ??
         false;
     final String next = target != null
         ? target.path
@@ -72,6 +71,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               ? AppRoutes.setup
               : (user == null ? AppRoutes.signIn : AppRoutes.latest));
     notificationIntent.value = null;
+
+    if (next == AppRoutes.setup) {
+      // The first run hands the mark over to the setup header: the two screens
+      // share one hero, so the logo travels instead of fading away and back.
+      context.go(next);
+      return;
+    }
 
     setState(() => _leaving = true);
     await Future<void>.delayed(AppDurations.normal);
@@ -93,11 +99,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         duration: _fade,
         curve: Curves.easeInOut,
         child: Center(
-          child: Image.asset(
-            'assets/branding/splash_mark.png',
-            width: SplashScreen.markSize,
-            height: SplashScreen.markSize,
-            filterQuality: FilterQuality.high,
+          child: Hero(
+            tag: 'app-mark',
+            child: Image.asset(
+              'assets/branding/splash_mark.png',
+              width: SplashScreen.markSize,
+              height: SplashScreen.markSize,
+              filterQuality: FilterQuality.high,
+            ),
           ),
         ),
       ),

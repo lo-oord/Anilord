@@ -543,6 +543,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionNotifications => 'Notifications';
 
   @override
+  String get randomAnimeAction => 'Show a random title';
+
+  @override
+  String get dataSaverTitle => 'Data saver';
+
+  @override
+  String get dataSaverOff => 'Off';
+
+  @override
+  String get dataSaverMobile => 'On mobile data only';
+
+  @override
+  String get dataSaverAlways => 'Always';
+
+  @override
   String get settingsSectionAbout => 'About';
 
   @override

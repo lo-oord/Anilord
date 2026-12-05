@@ -32,4 +32,7 @@ abstract final class StorageKeys {
   static const String recentSearches = 'explore.recentSearches';
 
   static const String updateDismissedVersion = 'app.updateDismissed';
+
+  static const String dataSaverMode = 'settings.dataSaverMode';
+  static const String randomHistory = 'explore.randomHistory';
 }

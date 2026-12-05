@@ -1,13 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 
 /// Every network image in the app: a soft fade-in, a calm surface block while
 /// it loads, and the same block with a muted mark if it fails. Never a broken
 /// image, never a spinner.
-class AppNetworkImage extends StatelessWidget {
+class AppNetworkImage extends ConsumerWidget {
   const AppNetworkImage({
     required this.url,
     this.headers = const <String, String>{},
@@ -36,8 +38,12 @@ class AppNetworkImage extends StatelessWidget {
   final Alignment alignment;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final BorderRadius shape = BorderRadius.circular(radius);
+    // Data saver decodes covers at a smaller size; the frame is unchanged.
+    final bool saver = ref.watch(dataSaverActiveProvider);
+    int? scaled(int? value) =>
+        value == null || !saver ? value : (value * 0.6).round();
     if (url.isEmpty) {
       return ClipRRect(
         borderRadius: shape,
@@ -53,10 +59,11 @@ class AppNetworkImage extends StatelessWidget {
         height: height,
         fit: BoxFit.cover,
         alignment: alignment,
-        memCacheWidth: cacheWidth,
-        memCacheHeight: cacheHeight,
-        fadeInDuration:
-            fadeIn ? const Duration(milliseconds: 250) : Duration.zero,
+        memCacheWidth: scaled(cacheWidth),
+        memCacheHeight: scaled(cacheHeight),
+        fadeInDuration: fadeIn
+            ? const Duration(milliseconds: 250)
+            : Duration.zero,
         placeholder: (BuildContext context, String url) =>
             _ImageBlock(width: width, height: height),
         errorWidget: (BuildContext context, String url, Object error) =>

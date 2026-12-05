@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
@@ -93,9 +94,44 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
         ref.watch(downloadBytesProvider).asData?.value ?? 0;
     final int totalUsed = _cacheBytes + downloadBytes;
 
+    final DataSaverState saver = ref.watch(dataSaverProvider);
+
     return SettingsSection(
       title: l10n.settingsSectionDownloads,
       children: <Widget>[
+        SettingsRow(
+          icon: PhosphorIconsRegular.leaf,
+          title: l10n.dataSaverTitle,
+          value: switch (saver.mode) {
+            DataSaverMode.off => l10n.dataSaverOff,
+            DataSaverMode.mobile => l10n.dataSaverMobile,
+            DataSaverMode.always => l10n.dataSaverAlways,
+          },
+          onTap: () async {
+            final DataSaverMode? mode =
+                await showSettingsChoiceSheet<DataSaverMode>(
+                  context,
+                  title: l10n.dataSaverTitle,
+                  selected: saver.mode,
+                  options: <ChoiceOption<DataSaverMode>>[
+                    ChoiceOption<DataSaverMode>(
+                      value: DataSaverMode.off,
+                      label: l10n.dataSaverOff,
+                    ),
+                    ChoiceOption<DataSaverMode>(
+                      value: DataSaverMode.mobile,
+                      label: l10n.dataSaverMobile,
+                    ),
+                    ChoiceOption<DataSaverMode>(
+                      value: DataSaverMode.always,
+                      label: l10n.dataSaverAlways,
+                    ),
+                  ],
+                );
+            if (mode == null) return;
+            await ref.read(dataSaverProvider.notifier).setMode(mode);
+          },
+        ),
         SettingsRow(
           icon: PhosphorIconsRegular.downloadSimple,
           title: l10n.settingsDownloadQuality,

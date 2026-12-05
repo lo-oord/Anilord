@@ -13,10 +13,7 @@ import 'package:anilord/features/player/domain/player_launch.dart';
 /// One card of «تابع المشاهدة»: the episode to resume, or the next one when
 /// the last episode was finished.
 class ContinueWatchingEntry {
-  const ContinueWatchingEntry({
-    required this.progress,
-    required this.isNext,
-  });
+  const ContinueWatchingEntry({required this.progress, required this.isNext});
 
   final WatchProgress progress;
   final bool isNext;
@@ -38,13 +35,13 @@ class ContinueWatchingEntry {
   /// What the player needs to open the right episode; the summary is the
   /// stored snapshot, so the first frame needs no request.
   PlayerLaunch get launch => PlayerLaunch(
-        anime: AnimeSummary(
-          ref: progress.animeRef,
-          title: progress.animeTitle,
-          coverUrl: progress.coverUrl,
-        ),
-        episodeRef: progress.nextEpisodeRef ?? progress.episodeRef,
-      );
+    anime: AnimeSummary(
+      ref: progress.animeRef,
+      title: progress.animeTitle,
+      coverUrl: progress.coverUrl,
+    ),
+    episodeRef: progress.nextEpisodeRef ?? progress.episodeRef,
+  );
 }
 
 /// The «تابع المشاهدة» shelf: one entry per anime, newest first, up to 15.
@@ -55,16 +52,14 @@ class ContinueWatchingController
   @override
   Future<List<ContinueWatchingEntry>> build() async {
     _hidden = _readHidden();
-    final AsyncValue<List<WatchProgress>> progress =
-        ref.watch(watchProgressProvider);
+    final AsyncValue<List<WatchProgress>> progress = ref.watch(
+      watchProgressProvider,
+    );
     if (progress.hasError && progress.asData == null) {
       throw progress.error!;
     }
     final Set<String> visible = ref.watch(visibleSourceIdsProvider);
-    return _compose(
-      progress.asData?.value ?? const <WatchProgress>[],
-      visible,
-    );
+    return _compose(progress.asData?.value ?? const <WatchProgress>[], visible);
   }
 
   List<ContinueWatchingEntry> _compose(
@@ -84,11 +79,11 @@ class ContinueWatchingController
     final List<ContinueWatchingEntry> entries = <ContinueWatchingEntry>[];
     for (final WatchProgress item in latest.values) {
       // Marginally started episodes are noise, not a shelf entry.
-      if (!item.isFinished && item.fraction < 0.03) continue;
-      if (item.isFinished && item.nextEpisodeRef == null) continue;
-      entries.add(
-        ContinueWatchingEntry(progress: item, isNext: item.isFinished),
-      );
+      if (!item.isWatched && item.fraction < 0.03) continue;
+      // Only a finished episode with a known successor turns into «التالي»;
+      // being halfway through still resumes the episode itself.
+      final bool next = item.isWatched && item.nextEpisodeRef != null;
+      entries.add(ContinueWatchingEntry(progress: item, isNext: next));
     }
 
     entries.sort(
@@ -103,9 +98,7 @@ class ContinueWatchingController
   /// Hides one anime from the shelf without touching its progress.
   Future<void> hide(AnimeRef animeRef) async {
     _hidden = <String>{..._hidden, animeRef.opaque};
-    state = AsyncData(
-      _compose(_current(), ref.read(visibleSourceIdsProvider)),
-    );
+    state = AsyncData(_compose(_current(), ref.read(visibleSourceIdsProvider)));
     final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
     await prefs.setStringList(
       StorageKeys.continueWatchingHidden,
@@ -116,7 +109,9 @@ class ContinueWatchingController
   /// Marks the episode as fully watched, which removes it from the shelf.
   Future<void> markWatched(WatchProgress item) async {
     final int duration = item.durationMs;
-    await ref.read(watchProgressRepositoryProvider).save(
+    await ref
+        .read(watchProgressRepositoryProvider)
+        .save(
           item.copyWith(
             positionMs: duration > 0 ? duration : item.positionMs,
             isWatched: true,
@@ -136,7 +131,8 @@ class ContinueWatchingController
   }
 }
 
-final continueWatchingProvider = AsyncNotifierProvider<
-    ContinueWatchingController, List<ContinueWatchingEntry>>(
-  ContinueWatchingController.new,
-);
+final continueWatchingProvider =
+    AsyncNotifierProvider<
+      ContinueWatchingController,
+      List<ContinueWatchingEntry>
+    >(ContinueWatchingController.new);

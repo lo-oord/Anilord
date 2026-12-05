@@ -16,6 +16,7 @@ import 'package:volume_controller/volume_controller.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
@@ -466,6 +467,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   int _preferred(List<VideoStream> streams) {
+    // Data saver: start at the best rendition at or below 480p; the quality
+    // menu still offers every other one.
+    if (ref.read(dataSaverActiveProvider)) {
+      final int capped = streams.lastIndexWhere(
+        (VideoStream item) => item.qualityRank > 0 && item.qualityRank <= 480,
+      );
+      if (capped >= 0) return capped;
+    }
     final String? wanted = _prefs.quality;
     if (wanted == null) return 0;
     final int index = streams.indexWhere(

@@ -176,6 +176,39 @@ class AnimeRepository {
 
   bool get hasMoreSearch => _searchFeed?.hasMore ?? false;
 
+  /// One title picked at random from the effective catalogues.
+  ///
+  /// It walks the featured pages so the pool is wider than a single screen,
+  /// applies the active filters to each candidate, and never returns one of
+  /// [exclude] (the titles shown by the previous shuffles).
+  Future<AnimeSummary?> randomTitle({
+    AnimeFilters filters = const AnimeFilters(),
+    Set<String> exclude = const <String>{},
+    int pages = 3,
+  }) async {
+    final List<AnimeSummary> pool = <AnimeSummary>[];
+    final Set<String> seen = <String>{};
+    for (var page = 0; page < pages; page++) {
+      final PagedResult<AnimeSummary> result = page == 0
+          ? await featured()
+          : await nextFeatured();
+      for (final AnimeSummary item in result.items) {
+        if (!seen.add(item.ref.opaque)) continue;
+        if (exclude.contains(item.ref.opaque)) continue;
+        if (!filters.matches(
+          item,
+          const FilterCapabilities(genres: true, sort: true),
+        )) {
+          continue;
+        }
+        pool.add(item);
+      }
+      if (!result.hasNextPage) break;
+    }
+    if (pool.isEmpty) return null;
+    return pool[DateTime.now().microsecondsSinceEpoch % pool.length];
+  }
+
   /// Reads the details of [ref] from its own catalogue.
   Future<AnimeDetails> details(AnimeRef ref) async {
     final source = _sourceOf(ref.sourceId);
