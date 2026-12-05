@@ -5,7 +5,6 @@ import 'package:hive_ce/hive.dart';
 
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/features/watch_stats/data/hive_watch_stats_repository.dart';
-import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
 
 void main() {
   late Directory dir;
@@ -20,7 +19,9 @@ void main() {
     await Hive.close();
     try {
       await dir.delete(recursive: true);
-    } on Object {}
+    } on Object {
+      // ignored: best-effort cleanup
+    }
   });
 
   test('records watch seconds and counts episodes once', () async {
