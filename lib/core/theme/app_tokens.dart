@@ -70,7 +70,14 @@ abstract final class AppMotion {
   static const double sheetBarrierBlur = 8;
 
   /// Distance a floating sheet keeps from the screen edges.
-  static const double sheetMargin = 12;
+  static const double sheetMargin = 16;
+
+  /// Elevation that lifts a sheet off the page on light surfaces.
+  static const double sheetElevation = 18;
+
+  /// Opacity of that shadow (light) and of the hairline around dark sheets.
+  static const double sheetShadowAlpha = 0.26;
+  static const double sheetBorderAlpha = 0.34;
 
   /// The tallest a floating sheet may grow, as a share of the screen.
   static const double sheetMaxHeightFactor = 0.85;

@@ -11,6 +11,35 @@ import 'package:anilord/core/theme/app_tokens.dart';
 /// the screen edges above the navigation bar, a centred dialog for short
 /// questions, and a menu that grows out of the control that opened it.
 abstract final class AppSheets {
+  /// The raised surface of every popup: never the page colour, so a sheet or a
+  /// dialog reads as floating above the page instead of touching it.
+  static Color surfaceColor(ThemeData theme) {
+    final ColorScheme scheme = theme.colorScheme;
+    return theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerHigh
+        : scheme.surfaceContainerLowest;
+  }
+
+  /// That surface's shape: rounded on every corner, with a hairline on the dark
+  /// appearances where a shadow cannot separate it from the page.
+  static RoundedRectangleBorder surfaceShape(ThemeData theme) {
+    final ColorScheme scheme = theme.colorScheme;
+    return RoundedRectangleBorder(
+      borderRadius: AppRadii.sheetShape,
+      side: theme.brightness == Brightness.dark
+          ? BorderSide(
+              color: scheme.outlineVariant.withValues(
+                alpha: AppMotion.sheetBorderAlpha,
+              ),
+            )
+          : BorderSide.none,
+    );
+  }
+
+  /// The lift a light surface casts; dark surfaces keep a flat, hairline edge.
+  static double surfaceElevation(ThemeData theme) =>
+      theme.brightness == Brightness.dark ? 0 : AppMotion.sheetElevation;
+
   /// A floating bottom sheet on the root navigator.
   ///
   /// It keeps [AppMotion.sheetMargin] from the sides and the bottom, lifts
@@ -107,8 +136,12 @@ abstract final class AppSheets {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 400),
                     child: Material(
-                      color: scheme.surface,
-                      borderRadius: AppRadii.sheetShape,
+                      color: AppSheets.surfaceColor(theme),
+                      elevation: AppSheets.surfaceElevation(theme),
+                      shadowColor: Colors.black.withValues(
+                        alpha: AppMotion.sheetShadowAlpha,
+                      ),
+                      shape: AppSheets.surfaceShape(theme),
                       clipBehavior: Clip.antiAlias,
                       child: Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(
@@ -329,8 +362,12 @@ class _AppSheetSurface extends StatelessWidget {
       snapGrid: const SheetSnapGrid.single(snap: SheetOffset(1)),
       decoration: MaterialSheetDecoration(
         size: SheetSize.fit,
-        color: scheme.surface,
-        borderRadius: AppRadii.sheetShape,
+        color: AppSheets.surfaceColor(theme),
+        elevation: AppSheets.surfaceElevation(theme),
+        shadowColor: Colors.black.withValues(
+          alpha: AppMotion.sheetShadowAlpha,
+        ),
+        shape: AppSheets.surfaceShape(theme),
         clipBehavior: Clip.antiAlias,
       ),
       scrollConfiguration: scrollable
