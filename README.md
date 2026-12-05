@@ -154,6 +154,25 @@ written so playback never needs the network. Preferences (quality, fallback,
 Wi-Fi only, speed cap, concurrency 1–3, delete after watching) are applied live.
 Files are stored under the app's private storage with opaque names.
 
+## Firebase / Firestore security rules
+
+The repository ships `firestore.rules`. They are **not** deployed automatically;
+you must paste and publish them yourself:
+
+1. Open the Firebase Console → your project → Firestore Database → Rules.
+2. Replace the contents with the full text of `firestore.rules` from this repo.
+3. Click **Publish**. The rules take effect within seconds.
+
+Notes:
+- Rules are owner-scoped: `users/{uid}` and all subcollections are readable/
+  writable only by the signed-in owner; `usernames/{username}` allows public
+  `get` (no `list`), create only when the doc is free and owned by the caller,
+  delete only by its owner; `reports/{id}` allows create by signed-in users with
+  validated fields and size limits, no reads.
+- Re-publish after any edit to `firestore.rules`. CI does not deploy them.
+- Keep `google-services.json` at `android/app/google-services.json` (already
+  committed).
+
 ## Swapping the auth layer for Firebase
 
 `lib/features/auth/` exposes the current session through providers; the rest of
