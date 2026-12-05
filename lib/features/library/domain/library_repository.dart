@@ -21,6 +21,9 @@ abstract interface class LibraryRepository {
   /// Replaces the stored snapshot with fresher details, keeping its place.
   Future<void> refreshSnapshot(AnimeSummary anime);
 
+  /// Inserts a remotely fetched entry, preserving its timestamps.
+  Future<void> importRemote(LibraryEntry entry);
+
   /// Adds [anime] to the library, or moves it to «أُشاهده».
   Future<void> markWatching(AnimeSummary anime);
 }
@@ -38,6 +41,9 @@ abstract interface class WatchProgressRepository {
   WatchProgress? continueEpisode(AnimeRef animeRef, {int? totalEpisodes});
 
   Future<void> save(WatchProgress progress);
+
+  /// Inserts a remotely fetched progress, preserving its timestamps.
+  Future<void> importRemote(WatchProgress progress);
 
   Future<void> markWatched(EpisodeRef episodeRef);
 

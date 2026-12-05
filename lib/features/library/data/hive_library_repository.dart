@@ -78,6 +78,12 @@ class HiveLibraryRepository implements LibraryRepository {
   }
 
   @override
+  Future<void> importRemote(LibraryEntry entry) async {
+    await _box.put(entry.animeRef.opaque, entry.toJson());
+    _emit();
+  }
+
+  @override
   Future<void> refreshSnapshot(AnimeSummary anime) async {
     final LibraryEntry? existing = entry(anime.ref);
     if (existing == null || existing.snapshot == anime) return;

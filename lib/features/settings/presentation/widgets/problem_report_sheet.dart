@@ -32,10 +32,11 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
     try {
       final String? uid =
           ref.read(authControllerProvider).asData?.value?.id;
-      await FirebaseFirestore.instance.collection('problemReports').add(
+      await FirebaseFirestore.instance.collection('reports').add(
         <String, Object?>{
           'uid': uid,
-          'text': text,
+          'type': 'problem',
+          'note': text,
           'createdAt': FieldValue.serverTimestamp(),
           'platform': 'android',
         },

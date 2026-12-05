@@ -48,6 +48,7 @@ abstract interface class AuthRepository {
     String? countryCode,
     String? preferredLanguage,
     bool? syncEnabled,
+    bool? profileComplete,
   });
 
   Future<void> changePassword({

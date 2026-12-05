@@ -84,6 +84,12 @@ class HiveWatchProgressRepository implements WatchProgressRepository {
   }
 
   @override
+  Future<void> importRemote(WatchProgress progress) async {
+    await _box.put(progress.episodeRef.opaque, progress.toJson());
+    _emit();
+  }
+
+  @override
   Future<void> save(WatchProgress progress) async {
     await _box.put(
       progress.episodeRef.opaque,

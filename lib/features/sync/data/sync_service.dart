@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,6 +38,9 @@ class SyncService {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteLibrarySub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteProgressSub;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  Timer? _settingsTimer;
+  final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
 
   /// Starts syncing for [uid]. A no-op when [enabled] is false.
   Future<void> attach(String uid, {required bool enabled}) async {
@@ -66,6 +71,12 @@ class SyncService {
       unawaited(flushOutbox());
     });
 
+    // Settings sync: pull remote, then push local periodically.
+    unawaited(_pullSettings());
+    _settingsTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      unawaited(_pushSettings());
+    });
+
     await flushOutbox();
   }
 
@@ -75,6 +86,8 @@ class SyncService {
     await _remoteLibrarySub?.cancel();
     await _remoteProgressSub?.cancel();
     await _connectivitySub?.cancel();
+    _settingsTimer?.cancel();
+    _settingsTimer = null;
     _localLibrarySub = null;
     _localProgressSub = null;
     _remoteLibrarySub = null;
@@ -87,6 +100,9 @@ class SyncService {
   Future<void> _pushLibrary(List<LibraryEntry> entries) async {
     final String? uid = _uid;
     if (uid == null) return;
+    if (entries.length > 50) {
+      await _showSyncNotification('جارٍ مزامنة مكتبتك');
+    }
     for (final LibraryEntry entry in entries) {
       await _enqueueOrRun('library', entry.animeRef.opaque, () async {
         await _firestore.collection('users/$uid/library').doc(entry.animeRef.opaque).set(
@@ -120,8 +136,7 @@ class SyncService {
         final LibraryEntry remote = LibraryEntry.fromJson(data);
         final LibraryEntry? local = _library.entry(remote.animeRef);
         if (local == null || remote.updatedAt.isAfter(local.updatedAt)) {
-          await _library.add(remote.snapshot, remote.section);
-          await _library.move(remote.animeRef, remote.section);
+          await _library.importRemote(remote);
         }
       }
     } catch (_) {
@@ -143,7 +158,7 @@ class SyncService {
         final WatchProgress remote = WatchProgress.fromJson(data);
         final WatchProgress? local = _progress.progress(remote.episodeRef);
         if (local == null || remote.updatedAt.isAfter(local.updatedAt)) {
-          await _progress.save(remote);
+          await _progress.importRemote(remote);
         }
       }
     } catch (_) {
@@ -177,6 +192,97 @@ class SyncService {
       }
     } catch (_) {}
     return <String>[];
+  }
+
+  Future<void> _showSyncNotification(String body) async {
+    try {
+      const AndroidNotificationChannel channel = AndroidNotificationChannel(
+        'sync',
+        'Sync',
+        description: 'Library sync',
+        importance: Importance.low,
+      );
+      await _notifications
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(channel);
+      await _notifications.show(
+        id: 999,
+        title: 'Anilord',
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'sync',
+            'Sync',
+            importance: Importance.low,
+            priority: Priority.low,
+          ),
+        ),
+      );
+    } catch (_) {
+      // Best-effort; ignore.
+    }
+  }
+
+  Future<void> _pushSettings() async {
+    final String? uid = _uid;
+    if (uid == null || !_enabled) return;
+    try {
+      final Map<String, Object?> data = <String, Object?>{
+        'updatedAt': FieldValue.serverTimestamp(),
+        'values': _preferences.getKeys().fold<Map<String, Object?>>(
+          <String, Object?>{},
+          (Map<String, Object?> acc, String key) {
+            final Object? v = _preferences.get(key);
+            if (v != null) acc[key] = v;
+            return acc;
+          },
+        ),
+      };
+      await _firestore
+          .collection('users/$uid/settings')
+          .doc('app')
+          .set(data, SetOptions(merge: true));
+    } catch (_) {
+      // Best-effort.
+    }
+  }
+
+  Future<void> _pullSettings() async {
+    final String? uid = _uid;
+    if (uid == null) return;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> snap = await _firestore
+          .collection('users/$uid/settings')
+          .doc('app')
+          .get();
+      final Map<String, dynamic>? data = snap.data();
+      if (data == null) return;
+      final Timestamp? remote = data['updatedAt'] as Timestamp?;
+      if (remote == null) return;
+      final Object? values = data['values'];
+      if (values is! Map) return;
+      for (final MapEntry<dynamic, dynamic> e in values.entries) {
+        final String key = e.key.toString();
+        final Object? v = e.value;
+        if (v is bool) {
+          await _preferences.setBool(key, v);
+        } else if (v is int) {
+          await _preferences.setInt(key, v);
+        } else if (v is double) {
+          await _preferences.setDouble(key, v);
+        } else if (v is String) {
+          await _preferences.setString(key, v);
+        } else if (v is List) {
+          await _preferences.setStringList(
+            key,
+            v.map((Object? x) => x.toString()).toList(),
+          );
+        }
+      }
+    } catch (_) {
+      // Best-effort.
+    }
   }
 
   Future<void> flushOutbox() async {

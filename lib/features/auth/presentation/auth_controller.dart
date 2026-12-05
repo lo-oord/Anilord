@@ -96,12 +96,14 @@ class AuthController extends AsyncNotifier<AppUser?> {
     String? countryCode,
     String? preferredLanguage,
     bool? syncEnabled,
+    bool? profileComplete,
   }) async {
     final AppUser user = await _repository.updateDetails(
       age: age,
       countryCode: countryCode,
       preferredLanguage: preferredLanguage,
       syncEnabled: syncEnabled,
+      profileComplete: profileComplete,
     );
     state = AsyncData(user);
     return user;

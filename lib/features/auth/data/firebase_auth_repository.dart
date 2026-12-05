@@ -159,9 +159,14 @@ class FirebaseAuthRepository implements AuthRepository {
     try {
       await _ensureGoogle();
       final GoogleSignInAccount googleUser =
-          await _googleSignIn.authenticate();
+          await _googleSignIn.authenticate(
+        scopeHint: const <String>['email', 'profile'],
+      );
       final GoogleSignInAuthentication googleAuth =
           googleUser.authentication;
+      if (googleAuth.idToken == null) {
+        throw AuthUnknownFailure();
+      }
       final OAuthCredential credential = GoogleAuthProvider.credential(
         idToken: googleAuth.idToken,
       );
@@ -348,6 +353,7 @@ class FirebaseAuthRepository implements AuthRepository {
     String? countryCode,
     String? preferredLanguage,
     bool? syncEnabled,
+    bool? profileComplete,
   }) async {
     final User? firebaseUser = _auth.currentUser;
     if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
@@ -361,6 +367,10 @@ class FirebaseAuthRepository implements AuthRepository {
         updates['preferredLanguage'] = preferredLanguage;
       }
       if (syncEnabled != null) updates['syncEnabled'] = syncEnabled;
+      if (profileComplete != null) updates['profileComplete'] = profileComplete;
+      if (age != null || countryCode != null || preferredLanguage != null) {
+        updates['profileComplete'] = true;
+      }
       await _firestore
           .collection('users')
           .doc(firebaseUser.uid)

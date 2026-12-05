@@ -197,7 +197,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
     if (age == null || !mounted) return;
     await _guard(() async {
-      await ref.read(authControllerProvider.notifier).updateDetails(age: age);
+      await ref.read(authControllerProvider.notifier).updateDetails(
+        age: age,
+        profileComplete: true,
+      );
       if (mounted) _message(l10n.profileSaved);
     });
   }
@@ -218,7 +221,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await _guard(() async {
       await ref
           .read(authControllerProvider.notifier)
-          .updateDetails(countryCode: country.code);
+          .updateDetails(
+            countryCode: country.code,
+            profileComplete: true,
+          );
       if (mounted) _message(l10n.profileSaved);
     });
   }

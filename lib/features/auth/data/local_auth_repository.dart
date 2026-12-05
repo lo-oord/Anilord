@@ -178,6 +178,7 @@ class LocalAuthRepository implements AuthRepository {
     String? countryCode,
     String? preferredLanguage,
     bool? syncEnabled,
+    bool? profileComplete,
   }) async {
     await _wait(_profileLatency);
     final AppUser? session = _readSession();
@@ -190,6 +191,10 @@ class LocalAuthRepository implements AuthRepository {
       countryCode: countryCode,
       preferredLanguage: preferredLanguage,
       syncEnabled: syncEnabled,
+      profileComplete: profileComplete ??
+          (age != null || countryCode != null || preferredLanguage != null
+              ? true
+              : null),
     );
     accounts[index] = account;
     await _writeAccounts(accounts);
@@ -376,6 +381,7 @@ class _LocalAccount {
     this.joinedAt,
     this.providers = const <String>[],
     this.syncEnabled = true,
+    this.profileComplete = true,
   });
 
   final String id;
@@ -390,6 +396,7 @@ class _LocalAccount {
   final DateTime? joinedAt;
   final List<String> providers;
   final bool syncEnabled;
+  final bool profileComplete;
 
   bool matches(String password) =>
       LocalAuthRepository._matches(password, secret);
@@ -405,6 +412,7 @@ class _LocalAccount {
     String? preferredLanguage,
     bool? syncEnabled,
     List<String>? providers,
+    bool? profileComplete,
   }) => _LocalAccount(
     id: id,
     displayName: displayName ?? this.displayName,
@@ -418,6 +426,7 @@ class _LocalAccount {
     joinedAt: joinedAt,
     providers: providers ?? this.providers,
     syncEnabled: syncEnabled ?? this.syncEnabled,
+    profileComplete: profileComplete ?? this.profileComplete,
   );
 
   AppUser toUser() => AppUser(
@@ -432,6 +441,7 @@ class _LocalAccount {
     joinedAt: joinedAt,
     providers: providers,
     syncEnabled: syncEnabled,
+    profileComplete: profileComplete,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -447,6 +457,7 @@ class _LocalAccount {
     'joinedAt': joinedAt?.toIso8601String(),
     'providers': providers,
     'syncEnabled': syncEnabled,
+    'profileComplete': profileComplete,
   };
 
   static _LocalAccount fromJson(Map<String, Object?> json) => _LocalAccount(
@@ -466,5 +477,6 @@ class _LocalAccount {
         if (provider is String) provider,
     ],
     syncEnabled: json['syncEnabled'] as bool? ?? true,
+    profileComplete: json['profileComplete'] as bool? ?? true,
   );
 }
