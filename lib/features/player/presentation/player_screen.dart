@@ -206,6 +206,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       DeviceOrientation.landscapeRight,
     ]);
 
+    // Settings changed while the player is open apply immediately instead of
+    // waiting for the next launch.
+    ref.listenManual<PlayerPreferences>(playerPreferencesProvider, (
+      PlayerPreferences? previous,
+      PlayerPreferences next,
+    ) {
+      if (!mounted) return;
+      if (next.speed != _speed) {
+        setState(() => _speed = next.speed);
+        unawaited(_player.setRate(next.speed));
+      }
+      if (previous == null ||
+          next.subtitleSize != previous.subtitleSize ||
+          next.subtitleColor != previous.subtitleColor ||
+          next.subtitleBackground != previous.subtitleBackground ||
+          next.gestures != previous.gestures) {
+        setState(() {});
+      }
+    });
+
     _start();
   }
 
