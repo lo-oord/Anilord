@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
 
@@ -29,6 +30,7 @@ class NotificationService {
   String _libraryChannelName = '';
   String _downloadsChannelName = '';
   bool _ready = false;
+  Future<bool>? _permission;
 
   bool get isReady => _ready;
 
@@ -94,7 +96,11 @@ class NotificationService {
     String resumeLabel = '',
     String cancelLabel = '',
   }) async {
-    if (!_ready) return;
+    if (!_ready) {
+      // The hidden log says why a running download has no card in the shade.
+      DiagnosticsLog.instance.event('notify', 'progress dropped: not ready');
+      return;
+    }
     final String? cover = await _coverFile(coverUrl);
     try {
       await _plugin.show(
@@ -301,14 +307,24 @@ class NotificationService {
   }
 
   /// Asks for the Android 13+ permission. Older devices answer yes.
-  Future<bool> requestPermission() async {
+  ///
+  /// The answer is kept for the session: Android shows its dialog once, and a
+  /// second call would only return the stored answer anyway.
+  Future<bool> requestPermission() {
+    return _permission ??= _askPermission();
+  }
+
+  Future<bool> _askPermission() async {
     try {
       final AndroidFlutterLocalNotificationsPlugin? android = _plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >();
       if (android == null) return true;
-      return await android.requestNotificationsPermission() ?? false;
+      final bool granted =
+          await android.requestNotificationsPermission() ?? false;
+      if (!granted) _ready = false;
+      return granted;
     } on Object {
       return false;
     }

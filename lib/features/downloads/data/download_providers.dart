@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
+import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/downloads/data/download_probe.dart';
@@ -47,6 +48,9 @@ Future<Directory> downloadsRoot() async {
 /// The store is created once the folder is known, keeping the folder lookup
 /// off the synchronous provider path.
 final downloadStoreFutureProvider = FutureProvider<DownloadStore>((ref) async {
+  // The list of downloads has a single owner: this store. Keeping it alive keeps
+  // one Hive watcher, one folder and one live list for the whole session.
+  ref.keepAlive();
   final Directory root = await downloadsRoot();
   if (!await root.exists()) await root.create(recursive: true);
   if (!Hive.isBoxOpen(_downloadsBoxName)) {
@@ -61,12 +65,22 @@ final downloadStoreFutureProvider = FutureProvider<DownloadStore>((ref) async {
 });
 
 final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
+  ref.keepAlive();
   final DownloadStore store = await ref.watch(
     downloadStoreFutureProvider.future,
   );
+  // The repository is followed, not watched: refreshing the sources must not
+  // rebuild the downloader and drop running transfers on the floor.
+  AnimeRepository repository = ref.read(animeRepositoryProvider);
+  ref.listen<AnimeRepository>(animeRepositoryProvider, (
+    AnimeRepository? previous,
+    AnimeRepository next,
+  ) {
+    repository = next;
+  });
   final DownloadService service = HttpDownloadService(
     store: store,
-    repository: ref.watch(animeRepositoryProvider),
+    repository: () => repository,
     preferences: () => ref.read(downloadPreferencesProvider),
     localize: () => lookupAppLocalizations(ref.read(localeControllerProvider)),
   );
@@ -91,11 +105,16 @@ final downloadProbeProvider = Provider<DownloadProbe>((ref) {
 });
 
 /// Every download, live.
+///
+/// It reads the store itself rather than the downloader, so a queued episode
+/// shows on the page the instant it is written — and stays visible even while
+/// the downloader is being rebuilt for a new source list.
 final downloadItemsProvider = StreamProvider<List<DownloadItem>>((ref) async* {
-  final DownloadService service = await ref.watch(
-    downloadServiceProvider.future,
+  ref.keepAlive();
+  final DownloadStore store = await ref.watch(
+    downloadStoreFutureProvider.future,
   );
-  yield* service.watch();
+  yield* store.watch();
 });
 
 /// Downloads that are queued or running, for the small badges.

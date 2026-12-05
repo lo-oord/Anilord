@@ -96,7 +96,7 @@ class _Unsupported implements Exception {}
 class HttpDownloadService implements DownloadService {
   HttpDownloadService({
     required DownloadStore store,
-    required AnimeRepository repository,
+    required AnimeRepository Function() repository,
     required DownloadPreferences Function() preferences,
     required AppLocalizations Function() localize,
     DownloadNotifications notifications = const DownloadNotifications(),
@@ -109,7 +109,9 @@ class HttpDownloadService implements DownloadService {
        _mediaLibrary = mediaLibrary; // ignore: prefer_initializing_formals
 
   final DownloadStore _store;
-  final AnimeRepository _repository;
+  /// Read on every resolve, so a refreshed source list is picked up without
+  /// recreating the downloader and killing its running transfers.
+  final AnimeRepository Function() _repository;
   final DownloadPreferences Function() _readPreferences;
   final AppLocalizations Function() _localize;
   final DownloadNotifications _notifications;
@@ -309,20 +311,34 @@ class HttpDownloadService implements DownloadService {
       'queued ${queued.id} h=${queued.height}',
     );
     if (_prefs.notifications) {
-      final AppLocalizations l10n = _localize();
+      // Android 13+ drops everything until the user has said yes, and the
+      // dialog can only be shown from the app. Ask now, then put the running
+      // task in the shade, so it is there from the first moment.
       unawaited(
-        _notifications.progress(
-          downloadId: queued.id,
-          title: queued.anime.title,
-          body: <String>[
-            _episodeLabel(queued),
-            l10n.downloadPreparing,
-          ].join(' • '),
-          percent: 0,
-          coverUrl: queued.anime.coverUrl,
-          pauseLabel: l10n.downloadPause,
-          cancelLabel: l10n.downloadCancel,
-        ),
+        NotificationService.instance.requestPermission().then((
+          bool allowed,
+        ) async {
+          if (!allowed) {
+            DiagnosticsLog.instance.event(
+              'download',
+              'notifications denied, queued ${queued.id} silently',
+            );
+            return;
+          }
+          final AppLocalizations l10n = _localize();
+          await _notifications.progress(
+            downloadId: queued.id,
+            title: queued.anime.title,
+            body: <String>[
+              _episodeLabel(queued),
+              l10n.downloadPreparing,
+            ].join(' • '),
+            percent: 0,
+            coverUrl: queued.anime.coverUrl,
+            pauseLabel: l10n.downloadPause,
+            cancelLabel: l10n.downloadCancel,
+          );
+        }),
       );
     }
     unawaited(_pump());
@@ -683,14 +699,14 @@ class HttpDownloadService implements DownloadService {
   /// a strict probe never blocks a download that would otherwise work.
   Future<List<ResolvedServer>> _resolved(EpisodeRef ref) async {
     try {
-      final List<ResolvedServer> resolved = await _repository.resolvedServers(
+      final List<ResolvedServer> resolved = await _repository().resolvedServers(
         ref,
       );
       if (resolved.isNotEmpty) return resolved;
     } on Object catch (error) {
       _log('resolve', error);
     }
-    final List<VideoServer> servers = await _repository.servers(ref);
+    final List<VideoServer> servers = await _repository().servers(ref);
     return <ResolvedServer>[
       for (final VideoServer server in servers)
         ResolvedServer(
