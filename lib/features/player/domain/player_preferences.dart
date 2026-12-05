@@ -167,3 +167,19 @@ final playerPreferencesProvider =
     NotifierProvider<PlayerPreferencesController, PlayerPreferences>(
       PlayerPreferencesController.new,
     );
+
+/// The window after the episode starts in which the intro may be skipped.
+const Duration skipIntroWindow = Duration(seconds: 10);
+
+/// Whether the skip-intro pill belongs on screen right now.
+///
+/// It is an offer for the opening seconds only: a viewer who is a minute in is
+/// watching the episode, not its intro, so the pill stays away even when the
+/// setting is on.
+bool shouldOfferSkipIntro({
+  required bool enabled,
+  required bool isMovie,
+  required bool used,
+  required Duration position,
+}) =>
+    enabled && !isMovie && !used && position < skipIntroWindow;

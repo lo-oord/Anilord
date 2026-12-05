@@ -1156,11 +1156,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   /// Shows the pill for eight seconds each time the controls bring it back,
-  /// while the episode is still inside its first three minutes.
+  /// while the episode is still inside [skipIntroWindow].
   void _armIntro() {
     _introTimer?.cancel();
-    if (!_prefs.skipIntro || _introUsed || _isMovie) return;
-    if (_position >= const Duration(minutes: 3)) return;
+    if (!shouldOfferSkipIntro(
+      enabled: _prefs.skipIntro,
+      isMovie: _isMovie,
+      used: _introUsed,
+      position: _position,
+    )) {
+      return;
+    }
     setState(() => _introShownAt = DateTime.now());
     _introTimer = Timer(const Duration(seconds: 8), () {
       if (mounted) setState(() => _introShownAt = null);
@@ -1263,10 +1269,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   /// Whether the skip-intro pill is on screen right now.
   bool get _skipIntroVisible =>
-      _prefs.skipIntro &&
-      !_introUsed &&
       _introShownAt != null &&
-      _position < const Duration(minutes: 3);
+      shouldOfferSkipIntro(
+        enabled: _prefs.skipIntro,
+        isMovie: _isMovie,
+        used: _introUsed,
+        position: _position,
+      );
 
   void _setSpeed(double speed) {
     _speed = speed;
