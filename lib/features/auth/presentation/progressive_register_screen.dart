@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -295,9 +296,25 @@ class _ProgressiveRegisterScreenState
         imageQuality: 88,
       );
       if (picked == null || !mounted) return;
+      // Crop to a square avatar.
+      final CroppedFile? cropped = await ImageCropper().cropImage(
+        sourcePath: picked.path,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        uiSettings: <PlatformUiSettings>[
+          AndroidUiSettings(
+            toolbarTitle: 'قص الصورة',
+            toolbarColor: Theme.of(context).colorScheme.primary,
+            toolbarWidgetColor: Colors.white,
+            initAspectRatio: CropAspectRatioPreset.square,
+            lockAspectRatio: true,
+          ),
+          IOSUiSettings(title: 'قص الصورة', aspectRatioLockEnabled: true),
+        ],
+      );
+      if (cropped == null || !mounted) return;
       final List<int> compressed =
           await FlutterImageCompress.compressWithFile(
-        picked.path,
+        cropped.path,
         minWidth: 256,
         minHeight: 256,
         quality: 70,
