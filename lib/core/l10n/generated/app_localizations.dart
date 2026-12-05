@@ -2078,6 +2078,18 @@ abstract class AppLocalizations {
   /// **'سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك.'**
   String get guestProfileBody;
 
+  /// No description provided for @guestSyncPromptTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المزامنة تتطلب حساباً'**
+  String get guestSyncPromptTitle;
+
+  /// No description provided for @guestSyncPromptBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنشئ حساباً لمزامنة مكتبتك وتقدم المشاهدة والإحصائيات عبر أجهزتك.'**
+  String get guestSyncPromptBody;
+
   /// No description provided for @continueWatchingSection.
   ///
   /// In ar, this message translates to:

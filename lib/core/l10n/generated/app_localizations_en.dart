@@ -1112,6 +1112,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sign in to keep your library and your anime on all your devices.';
 
   @override
+  String get guestSyncPromptTitle => 'Sync requires an account';
+
+  @override
+  String get guestSyncPromptBody =>
+      'Create an account to sync your library, watch progress and stats across your devices.';
+
+  @override
   String get continueWatchingSection => 'Continue watching';
 
   @override

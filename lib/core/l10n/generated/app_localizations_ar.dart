@@ -1122,6 +1122,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك.';
 
   @override
+  String get guestSyncPromptTitle => 'المزامنة تتطلب حساباً';
+
+  @override
+  String get guestSyncPromptBody =>
+      'أنشئ حساباً لمزامنة مكتبتك وتقدم المشاهدة والإحصائيات عبر أجهزتك.';
+
+  @override
   String get continueWatchingSection => 'تابع المشاهدة';
 
   @override

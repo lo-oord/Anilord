@@ -564,6 +564,8 @@
   "removePhoto": "إزالة الصورة",
   "photoRemoved": "تمت إزالة الصورة",
   "guestProfileBody": "سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك.",
+  "guestSyncPromptTitle": "المزامنة تتطلب حساباً",
+  "guestSyncPromptBody": "أنشئ حساباً لمزامنة مكتبتك وتقدم المشاهدة والإحصائيات عبر أجهزتك.",
   "continueWatchingSection": "تابع المشاهدة",
   "continueNextEpisode": "الحلقة التالية {number}",
   "@continueNextEpisode": {

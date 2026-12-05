@@ -15,6 +15,8 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_avatar.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/core/utils/preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
@@ -70,9 +72,48 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _busy = false;
+  bool _guestPromptChecked = false;
 
   AppUser get _user =>
       ref.read(authControllerProvider).asData?.value ?? const AppUser.guest();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowGuestSyncPrompt());
+  }
+
+  Future<void> _maybeShowGuestSyncPrompt() async {
+    if (_guestPromptChecked || !mounted) return;
+    _guestPromptChecked = true;
+    final AppUser user = _user;
+    if (!user.isGuest) return;
+    final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
+    if (prefs.getBool('guest.syncPromptShown') == true) return;
+    await prefs.setBool('guest.syncPromptShown', true);
+    if (!mounted) return;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(l10n.guestSyncPromptTitle),
+        content: Text(l10n.guestSyncPromptBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              context.push(AppRoutes.register);
+            },
+            child: Text(l10n.registerAction),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _message(String text) {
     AppToast.show(context, text);

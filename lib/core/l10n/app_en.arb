@@ -501,6 +501,8 @@
   "removePhoto": "Remove photo",
   "photoRemoved": "Photo removed",
   "guestProfileBody": "Sign in to keep your library and your anime on all your devices.",
+  "guestSyncPromptTitle": "Sync requires an account",
+  "guestSyncPromptBody": "Create an account to sync your library, watch progress and stats across your devices.",
   "continueWatchingSection": "Continue watching",
   "continueNextEpisode": "Next episode {number}",
   "@continueNextEpisode": {
