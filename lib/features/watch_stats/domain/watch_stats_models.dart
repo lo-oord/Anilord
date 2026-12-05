@@ -2,6 +2,23 @@ import 'package:flutter/foundation.dart';
 
 import 'package:anilord/core/sources/models/anime_ref.dart';
 
+DateTime? _parseWatchDate(Object? value) {
+  if (value is String) return DateTime.tryParse(value);
+  if (value == null) return null;
+  try {
+    final dynamic v = value;
+    final Object? r = v.toDate();
+    if (r is DateTime) return r;
+  } catch (_) {}
+  if (value is Map) {
+    final int? seconds = (value['seconds'] as num?)?.toInt();
+    if (seconds != null) {
+      return DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    }
+  }
+  return null;
+}
+
 /// Per-anime watch time snapshot kept inside a daily record.
 @immutable
 class AnimeWatchTime {
@@ -133,9 +150,7 @@ class DailyWatchStats {
       }
     }
     return DailyWatchStats(
-      date:
-          DateTime.tryParse(json['date'] as String? ?? '') ??
-          DateTime.now(),
+      date: _parseWatchDate(json['date']) ?? DateTime.now(),
       watchedSeconds: (json['watchedSeconds'] as num?)?.toInt() ?? 0,
       episodes: (json['episodes'] as num?)?.toInt() ?? 0,
       animeSeconds: anime,

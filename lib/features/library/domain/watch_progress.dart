@@ -8,6 +8,23 @@ Map<String, Object?> _asMap(Object? value) => value is Map
       )
     : const <String, Object?>{};
 
+DateTime? _parseDate(Object? value) {
+  if (value is String) return DateTime.tryParse(value);
+  if (value == null) return null;
+  try {
+    final dynamic v = value;
+    final Object? r = v.toDate();
+    if (r is DateTime) return r;
+  } catch (_) {}
+  if (value is Map) {
+    final int? seconds = (value['seconds'] as num?)?.toInt();
+    if (seconds != null) {
+      return DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    }
+  }
+  return null;
+}
+
 /// The watch progress of one episode.
 @immutable
 class WatchProgress {
@@ -100,8 +117,7 @@ class WatchProgress {
     positionMs: (json['positionMs'] as num?)?.toInt() ?? 0,
     durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
     isWatched: json['isWatched'] == true,
-    updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
-        DateTime.now(),
+    updatedAt: _parseDate(json['updatedAt']) ?? DateTime.now(),
     animeTitle: json['animeTitle'] as String? ?? '',
     coverUrl: json['coverUrl'] as String? ?? '',
     nextEpisodeRef: json['nextEpisodeRef'] is Map

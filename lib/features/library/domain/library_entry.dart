@@ -10,6 +10,24 @@ Map<String, Object?> _asMap(Object? value) => value is Map
       )
     : const <String, Object?>{};
 
+DateTime? _parseDate(Object? value) {
+  if (value is String) return DateTime.tryParse(value);
+  if (value == null) return null;
+  // Firestore Timestamp (or anything exposing toDate()).
+  try {
+    final dynamic v = value;
+    final Object? r = v.toDate();
+    if (r is DateTime) return r;
+  } catch (_) {}
+  if (value is Map) {
+    final int? seconds = (value['seconds'] as num?)?.toInt();
+    if (seconds != null) {
+      return DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    }
+  }
+  return null;
+}
+
 /// One title saved in the library: a full snapshot, so the shelf keeps
 /// working without a network request.
 @immutable
@@ -57,10 +75,8 @@ class LibraryEntry {
       (LibrarySection section) => section.name == json['section'],
       orElse: () => LibrarySection.later,
     ),
-    addedAt: DateTime.tryParse(json['addedAt'] as String? ?? '') ??
-        DateTime.now(),
-    updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
-        DateTime.now(),
+    addedAt: _parseDate(json['addedAt']) ?? DateTime.now(),
+    updatedAt: _parseDate(json['updatedAt']) ?? DateTime.now(),
   );
 
   @override
