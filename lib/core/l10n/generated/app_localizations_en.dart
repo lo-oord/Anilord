@@ -575,6 +575,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionAppearance => 'Appearance & display';
 
   @override
+  String get settingsSectionContent => 'Content shown';
+
+  @override
+  String get contentSheetHint =>
+      'Sources you don\'t pick are fully switched off.';
+
+  @override
+  String get adultContentTitle => '+18 content';
+
+  @override
+  String get adultContentHint => 'Not available under 18';
+
+  @override
+  String get adultLockedToast => 'Not available under 18';
+
+  @override
+  String get adultConfirmTitle => 'Show +18 content?';
+
+  @override
+  String get adultConfirmBody =>
+      'It will appear across every screen. You can hide it again at any time.';
+
+  @override
   String get settingsSectionPlayer => 'Player';
 
   @override

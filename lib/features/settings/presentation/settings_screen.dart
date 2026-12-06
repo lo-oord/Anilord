@@ -7,6 +7,7 @@ import 'package:anilord/features/settings/presentation/sections/about_section.da
 import 'package:anilord/features/settings/presentation/widgets/app_footer.dart';
 import 'package:anilord/features/settings/presentation/sections/appearance_section.dart';
 import 'package:anilord/features/settings/presentation/sections/downloads_section.dart';
+import 'package:anilord/features/settings/presentation/sections/content_section.dart';
 import 'package:anilord/features/settings/presentation/sections/notifications_section.dart';
 import 'package:anilord/features/settings/presentation/sections/player_section.dart';
 import 'package:anilord/features/settings/presentation/widgets/profile_header.dart';
@@ -50,6 +51,7 @@ class SettingsScreen extends StatelessWidget {
             const AppearanceSection(),
             const PlayerSection(),
             const DownloadsSection(),
+            const ContentSection(),
             const NotificationsSection(),
             const AboutSection(),
             const AppFooter(),

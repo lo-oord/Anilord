@@ -583,6 +583,28 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsSectionAppearance => 'الظهور والعرض';
 
   @override
+  String get settingsSectionContent => 'المحتوى المعروض';
+
+  @override
+  String get contentSheetHint => 'المصادر غير المختارة تصبح غير مفعّلة تماماً.';
+
+  @override
+  String get adultContentTitle => 'المحتوى +18';
+
+  @override
+  String get adultContentHint => 'غير متاح لأقل من 18 سنة';
+
+  @override
+  String get adultLockedToast => 'غير متاح لأقل من 18 سنة';
+
+  @override
+  String get adultConfirmTitle => 'إظهار المحتوى +18؟';
+
+  @override
+  String get adultConfirmBody =>
+      'سيظهر هذا المحتوى في كل شاشات التطبيق. يمكنك إخفاؤه في أي وقت.';
+
+  @override
   String get settingsSectionPlayer => 'المشغّل';
 
   @override

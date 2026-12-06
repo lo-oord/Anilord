@@ -11,6 +11,7 @@ class AppUser {
     this.avatarUrl,
     this.isGuest = false,
     this.age,
+    this.birthDate,
     this.countryCode,
     this.preferredLanguage,
     this.joinedAt,
@@ -30,6 +31,7 @@ class AppUser {
       avatarUrl = null,
       isGuest = true,
       age = null,
+      birthDate = null,
       countryCode = null,
       preferredLanguage = null,
       joinedAt = null,
@@ -49,6 +51,9 @@ class AppUser {
 
   /// Completed later from the Profile screen; both are optional.
   final int? age;
+
+  /// The date the age is derived from; permanent once written.
+  final DateTime? birthDate;
   final String? countryCode;
 
   /// The preferred interface language as a language tag («ar», «en»).
@@ -81,6 +86,7 @@ class AppUser {
     bool clearAvatar = false,
     bool? isGuest,
     int? age,
+    DateTime? birthDate,
     String? countryCode,
     String? preferredLanguage,
     DateTime? joinedAt,
@@ -98,6 +104,7 @@ class AppUser {
       avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
       isGuest: isGuest ?? this.isGuest,
       age: age ?? this.age,
+      birthDate: birthDate ?? this.birthDate,
       countryCode: countryCode ?? this.countryCode,
       preferredLanguage: preferredLanguage ?? this.preferredLanguage,
       joinedAt: joinedAt ?? this.joinedAt,
@@ -117,6 +124,7 @@ class AppUser {
     'avatarUrl': avatarUrl,
     'isGuest': isGuest,
     'age': age,
+    'birthDate': birthDate?.toIso8601String(),
     'countryCode': countryCode,
     'preferredLanguage': preferredLanguage,
     'joinedAt': joinedAt?.toIso8601String(),
@@ -135,6 +143,7 @@ class AppUser {
     avatarUrl: json['avatarUrl'] as String?,
     isGuest: json['isGuest'] as bool? ?? false,
     age: (json['age'] as num?)?.toInt(),
+    birthDate: DateTime.tryParse(json['birthDate'] as String? ?? ''),
     countryCode: json['countryCode'] as String?,
     preferredLanguage: json['preferredLanguage'] as String?,
     joinedAt: DateTime.tryParse(json['joinedAt'] as String? ?? ''),
@@ -142,8 +151,8 @@ class AppUser {
       json['usernameChangedAt'] as String? ?? '',
     ),
     providers: <String>[
-      for (final Object? provider in (json['providers'] as List<Object?>?) ??
-          const <Object?>[])
+      for (final Object? provider
+          in (json['providers'] as List<Object?>?) ?? const <Object?>[])
         if (provider is String) provider,
     ],
     syncEnabled: json['syncEnabled'] as bool? ?? true,
@@ -161,6 +170,7 @@ class AppUser {
       other.avatarUrl == avatarUrl &&
       other.isGuest == isGuest &&
       other.age == age &&
+      other.birthDate == birthDate &&
       other.countryCode == countryCode &&
       other.preferredLanguage == preferredLanguage &&
       other.joinedAt == joinedAt &&
@@ -179,6 +189,7 @@ class AppUser {
     avatarUrl,
     isGuest,
     age,
+    birthDate,
     countryCode,
     preferredLanguage,
     joinedAt,

@@ -1100,6 +1100,48 @@ abstract class AppLocalizations {
   /// **'الظهور والعرض'**
   String get settingsSectionAppearance;
 
+  /// No description provided for @settingsSectionContent.
+  ///
+  /// In ar, this message translates to:
+  /// **'المحتوى المعروض'**
+  String get settingsSectionContent;
+
+  /// No description provided for @contentSheetHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'المصادر غير المختارة تصبح غير مفعّلة تماماً.'**
+  String get contentSheetHint;
+
+  /// No description provided for @adultContentTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المحتوى +18'**
+  String get adultContentTitle;
+
+  /// No description provided for @adultContentHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير متاح لأقل من 18 سنة'**
+  String get adultContentHint;
+
+  /// No description provided for @adultLockedToast.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير متاح لأقل من 18 سنة'**
+  String get adultLockedToast;
+
+  /// No description provided for @adultConfirmTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إظهار المحتوى +18؟'**
+  String get adultConfirmTitle;
+
+  /// No description provided for @adultConfirmBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيظهر هذا المحتوى في كل شاشات التطبيق. يمكنك إخفاؤه في أي وقت.'**
+  String get adultConfirmBody;
+
   /// No description provided for @settingsSectionPlayer.
   ///
   /// In ar, this message translates to:

@@ -4,98 +4,10 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
-import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/settings/app_settings.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_sheets.dart';
-
-String _kindLabel(AppLocalizations l10n, ContentKind kind) => switch (kind) {
-  ContentKind.anime => l10n.contentAnime,
-  ContentKind.dubbed => l10n.contentDubbed,
-  ContentKind.cartoons => l10n.contentCartoons,
-};
-
-Future<void> _selectContent(
-  BuildContext context,
-  WidgetRef ref,
-  AppLocalizations l10n,
-) async {
-  Set<ContentKind> draft = <ContentKind>{
-    ...ref.read(contentPreferencesProvider).kinds,
-  };
-  final ThemeData theme = Theme.of(context);
-  await AppSheets.raw<void>(
-    context,
-    builder: (BuildContext context) => StatefulBuilder(
-      builder: (BuildContext context, StateSetter setSheet) {
-        final bool all = draft.length == ContentKind.values.length;
-        void toggle(ContentKind kind) {
-          setSheet(() {
-            if (all) {
-              draft = <ContentKind>{kind};
-            } else if (!draft.remove(kind)) {
-              draft.add(kind);
-            }
-            if (draft.isEmpty) draft = <ContentKind>{kind};
-          });
-        }
-
-        return Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.lg,
-            AppSpacing.sm,
-            AppSpacing.lg,
-            AppSpacing.lg,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(l10n.contentTitle, style: theme.textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              CheckboxListTile(
-                value: all,
-                onChanged: (_) => setSheet(
-                  () => draft = all
-                      ? <ContentKind>{ContentKind.anime}
-                      : <ContentKind>{...ContentKind.values},
-                ),
-                title: Text(l10n.contentAll),
-                contentPadding: EdgeInsets.zero,
-              ),
-              for (final ContentKind kind in ContentKind.values)
-                CheckboxListTile(
-                  value: draft.contains(kind),
-                  onChanged: all ? null : (_) => toggle(kind),
-                  title: Text(_kindLabel(l10n, kind)),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              const SizedBox(height: AppSpacing.sm),
-              FilledButton(
-                onPressed: () async {
-                  await ref
-                      .read(contentPreferencesProvider.notifier)
-                      .select(draft);
-                  if (context.mounted) Navigator.of(context).pop();
-                },
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadii.pillShape,
-                  ),
-                ),
-                child: Text(l10n.settingsApply),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
-}
 
 class AppearanceSection extends ConsumerWidget {
   const AppearanceSection({super.key});
@@ -124,15 +36,6 @@ class AppearanceSection extends ConsumerWidget {
     final String layoutLabel = settings.cardLayout == AnimeCardLayout.grid
         ? l10n.cardLayoutGrid
         : l10n.cardLayoutList;
-    final ContentPreferences content = ref.watch(contentPreferencesProvider);
-    final String contentLabel =
-        content.kinds.length == ContentKind.values.length
-        ? l10n.contentAll
-        : <ContentKind>[
-            for (final ContentKind kind in ContentKind.values)
-              if (content.kinds.contains(kind)) kind,
-          ].map((ContentKind kind) => _kindLabel(l10n, kind)).join(' · ');
-
     return SettingsSection(
       title: l10n.settingsSectionAppearance,
       children: <Widget>[
@@ -249,12 +152,6 @@ class AppearanceSection extends ConsumerWidget {
             if (layout == null) return;
             await ref.read(appSettingsProvider.notifier).setCardLayout(layout);
           },
-        ),
-        SettingsRow(
-          icon: PhosphorIconsRegular.television,
-          title: l10n.contentTitle,
-          value: contentLabel,
-          onTap: () => _selectContent(context, ref, l10n),
         ),
       ],
     );

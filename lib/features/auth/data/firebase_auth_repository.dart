@@ -214,6 +214,7 @@ class FirebaseAuthRepository implements AuthRepository {
       avatarUrl: avatarUrl,
       isGuest: false,
       age: (data?['age'] as num?)?.toInt(),
+      birthDate: (data?['birthDate'] as Timestamp?)?.toDate(),
       countryCode: data?['country'] as String?,
       preferredLanguage: data?['preferredLanguage'] as String?,
       joinedAt: _asDate(data?['createdAt']),
