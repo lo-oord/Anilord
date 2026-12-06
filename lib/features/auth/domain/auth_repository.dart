@@ -2,6 +2,20 @@ import 'package:anilord/features/auth/domain/app_user.dart';
 
 /// The authentication backend. The screens depend on this interface only, so
 /// replacing the local mock with Firebase means replacing one implementation.
+/// What asking the backend about the address produced. A reload that failed
+/// is not the same answer as an address that is still waiting, and the screen
+/// has to say which one happened.
+enum EmailVerificationCheck {
+  /// The address is verified and the token carries the fresh claim.
+  verified,
+
+  /// The reload succeeded and the address is still unverified.
+  pending,
+
+  /// The reload never reached the backend (offline, rate limited, no user).
+  unreachable,
+}
+
 abstract interface class AuthRepository {
   /// The current session, then every later change: sign-in, sign-out, upgrade.
   Stream<AppUser?> authStateChanges();
@@ -35,7 +49,7 @@ abstract interface class AuthRepository {
   Future<void> sendEmailVerification();
 
   /// Reloads the signed-in account and returns its verified state.
-  Future<bool> refreshEmailVerified();
+  Future<EmailVerificationCheck> checkEmailVerified();
 
   /// Triggers Firebase's verify-before-update flow for a new email.
   Future<void> verifyBeforeUpdateEmail(String newEmail);

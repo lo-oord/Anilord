@@ -1915,6 +1915,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get emailVerificationWaiting => 'بانتظار تأكيد التحقق…';
 
   @override
+  String get emailVerificationDone => 'تم التحقق من بريدك';
+
+  @override
+  String get emailVerificationPending =>
+      'لم يتم التحقق بعد — افتح الرابط في رسالة البريد';
+
+  @override
+  String get emailVerificationOffline =>
+      'تعذّر الاتصال — تحقق من الشبكة وأعد المحاولة';
+
+  @override
+  String emailVerificationRetryIn(int seconds) {
+    return 'إعادة المحاولة خلال $seconds';
+  }
+
+  @override
   String get sendAction => 'إرسال';
 
   @override

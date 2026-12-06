@@ -964,6 +964,17 @@
   "emailVerificationChangeSent": "أرسلنا رابط التحقق إلى البريد الجديد.",
   "emailVerificationCheckNow": "تحققت الآن",
   "emailVerificationWaiting": "بانتظار تأكيد التحقق…",
+  "emailVerificationDone": "تم التحقق من بريدك",
+  "emailVerificationPending": "لم يتم التحقق بعد — افتح الرابط في رسالة البريد",
+  "emailVerificationOffline": "تعذّر الاتصال — تحقق من الشبكة وأعد المحاولة",
+  "emailVerificationRetryIn": "إعادة المحاولة خلال {seconds}",
+  "@emailVerificationRetryIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "sendAction": "إرسال",
   "syncStatusSynced": "تمت المزامنة",
   "syncStatusSyncing": "جارٍ المزامنة…",

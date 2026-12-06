@@ -13,6 +13,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:anilord/features/auth/domain/auth_repository.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
@@ -40,6 +41,13 @@ class _EmailVerificationScreenState
   bool _busy = false;
   bool _sent = false;
 
+  /// The last answer of the check, and the retry gate after a failed one.
+  bool _checking = false;
+  EmailVerificationCheck? _result;
+  int _shake = 0;
+  Timer? _retry;
+  int _retrySeconds = 0;
+
   @override
   void initState() {
     super.initState();
@@ -50,7 +58,20 @@ class _EmailVerificationScreenState
   void dispose() {
     _countdown?.cancel();
     _autoCheck?.cancel();
+    _retry?.cancel();
     super.dispose();
+  }
+
+  /// A short wait before the next manual attempt after the network failed, so
+  /// a rate-limited server is not hammered by repeated taps.
+  void _startRetryGate() {
+    _retry?.cancel();
+    setState(() => _retrySeconds = 5);
+    _retry = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      if (!mounted) return;
+      setState(() => _retrySeconds = _retrySeconds - 1);
+      if (_retrySeconds <= 0) timer.cancel();
+    });
   }
 
   void _startCountdown() {
@@ -84,22 +105,29 @@ class _EmailVerificationScreenState
   }
 
   Future<void> _check({bool quiet = false}) async {
-    if (_busy) return;
+    if (_checking || _retrySeconds > 0) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    if (!quiet) setState(() => _busy = true);
-    try {
-      final bool verified =
-          await ref.read(authControllerProvider.notifier).refreshEmailVerified();
-      if (!mounted) return;
-      if (verified) {
-        _autoCheck?.cancel();
-        context.go(AppRoutes.latest);
-      } else if (!quiet) {
-        showAuthMessage(context, l10n.emailVerificationWaiting);
-      }
-    } finally {
-      if (mounted && !quiet) setState(() => _busy = false);
+    setState(() => _checking = true);
+    final EmailVerificationCheck result = await ref
+        .read(authControllerProvider.notifier)
+        .checkEmailVerified();
+    if (!mounted) return;
+    if (result == EmailVerificationCheck.verified) {
+      _autoCheck?.cancel();
+      _retry?.cancel();
+      showAuthMessage(context, l10n.emailVerificationDone);
+      context.go(AppRoutes.latest);
+      return;
     }
+    setState(() {
+      _checking = false;
+      _result = result;
+      // A quiet poll never makes the message jump; a tap does.
+      if (!quiet && result == EmailVerificationCheck.pending) _shake++;
+    });
+    // A failed reload is logged by the repository; a plain `pending` is not a
+    // failure and does not belong in the diagnostics log.
+    if (result == EmailVerificationCheck.unreachable) _startRetryGate();
   }
 
   Future<void> _openMail() async {
@@ -183,9 +211,7 @@ class _EmailVerificationScreenState
               ),
               if (_sent)
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    top: AppSpacing.sm,
-                  ),
+                  padding: const EdgeInsetsDirectional.only(top: AppSpacing.sm),
                   child: Text(
                     l10n.emailVerificationSent,
                     textAlign: TextAlign.center,
@@ -208,7 +234,10 @@ class _EmailVerificationScreenState
               ),
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton(
-                onPressed: _busy ? null : _check,
+                key: const ValueKey<String>('verification-check'),
+                onPressed: _busy || _checking || _retrySeconds > 0
+                    ? null
+                    : _check,
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 52),
                   shape: const RoundedRectangleBorder(
@@ -216,12 +245,56 @@ class _EmailVerificationScreenState
                   ),
                   textStyle: theme.textTheme.labelLarge,
                 ),
-                child: Text(
-                  _busy
-                      ? l10n.emailVerificationWaiting
-                      : l10n.emailVerificationCheckNow,
-                ),
+                child: _checking
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Flexible(
+                            child: Text(
+                              l10n.emailVerificationWaiting,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Text(
+                        _retrySeconds > 0
+                            ? l10n.emailVerificationRetryIn(_retrySeconds)
+                            : l10n.emailVerificationCheckNow,
+                      ),
               ),
+              if (_result != null && _result != EmailVerificationCheck.verified)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(top: AppSpacing.sm),
+                  child:
+                      Text(
+                            _result == EmailVerificationCheck.pending
+                                ? l10n.emailVerificationPending
+                                : l10n.emailVerificationOffline,
+                            key: const ValueKey<String>('verification-notice'),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: _result == EmailVerificationCheck.pending
+                                  ? scheme.onSurfaceVariant
+                                  : scheme.error,
+                            ),
+                          )
+                          .animate(key: ValueKey<int>(_shake))
+                          .shake(
+                            hz: 3.5,
+                            duration: const Duration(milliseconds: 320),
+                          ),
+                ),
               const SizedBox(height: AppSpacing.md),
               TextButton(
                 onPressed: _busy || _secondsLeft > 0 ? null : _resend,

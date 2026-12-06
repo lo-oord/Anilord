@@ -1901,6 +1901,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailVerificationWaiting => 'Waiting for confirmation…';
 
   @override
+  String get emailVerificationDone => 'Your address is verified';
+
+  @override
+  String get emailVerificationPending =>
+      'Not verified yet — open the link in the email';
+
+  @override
+  String get emailVerificationOffline =>
+      'Couldn\'t reach the network — check it and try again';
+
+  @override
+  String emailVerificationRetryIn(int seconds) {
+    return 'Retry in $seconds';
+  }
+
+  @override
   String get sendAction => 'Send';
 
   @override

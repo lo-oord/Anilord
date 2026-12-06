@@ -140,7 +140,8 @@ class LocalAuthRepository implements AuthRepository {
   Future<void> sendEmailVerification() async {}
 
   @override
-  Future<bool> refreshEmailVerified() async => true;
+  Future<EmailVerificationCheck> checkEmailVerified() async =>
+      EmailVerificationCheck.verified;
 
   @override
   Future<void> verifyBeforeUpdateEmail(String newEmail) async {}

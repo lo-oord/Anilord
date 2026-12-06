@@ -21,8 +21,9 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 });
 
 /// The saved session, kept in sync with the router so redirects are immediate.
-final authControllerProvider =
-    AsyncNotifierProvider<AuthController, AppUser?>(AuthController.new);
+final authControllerProvider = AsyncNotifierProvider<AuthController, AppUser?>(
+  AuthController.new,
+);
 
 class AuthController extends AsyncNotifier<AppUser?> {
   /// Set by [signOut] so a deliberate exit is not reported as an ended
@@ -130,18 +131,20 @@ class AuthController extends AsyncNotifier<AppUser?> {
   void setLanguageCode(String languageCode) =>
       _repository.setLanguageCode(languageCode);
 
-  Future<void> sendEmailVerification() =>
-      _repository.sendEmailVerification();
+  Future<void> sendEmailVerification() => _repository.sendEmailVerification();
 
-  Future<bool> refreshEmailVerified() async {
-    final bool verified = await _repository.refreshEmailVerified();
-    if (verified) {
+  /// Asks the backend, then pushes the fresh user into the state by hand:
+  /// `reload()` never emits on `authStateChanges()`, so nothing else would.
+  Future<EmailVerificationCheck> checkEmailVerified() async {
+    final EmailVerificationCheck result = await _repository
+        .checkEmailVerified();
+    if (result == EmailVerificationCheck.verified) {
       final AppUser? user = state.asData?.value;
       if (user != null && !user.emailVerified) {
         state = AsyncData(user.copyWith(emailVerified: true));
       }
     }
-    return verified;
+    return result;
   }
 
   Future<void> verifyBeforeUpdateEmail(String newEmail) =>
@@ -189,11 +192,10 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
-  }) =>
-      _repository.changePassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
-      );
+  }) => _repository.changePassword(
+    currentPassword: currentPassword,
+    newPassword: newPassword,
+  );
 
   Future<AppUser> linkProvider(String provider) async {
     final AppUser user = await _repository.linkProvider(provider);
@@ -203,8 +205,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
 
   /// Adds a password sign-in to a Google account.
   Future<AppUser> linkEmailPassword({required String password}) async {
-    final AppUser user =
-        await _repository.linkEmailPassword(password: password);
+    final AppUser user = await _repository.linkEmailPassword(
+      password: password,
+    );
     state = AsyncData(user);
     return user;
   }
@@ -283,22 +286,28 @@ class AuthController extends AsyncNotifier<AppUser?> {
 
   Future<void> _setCrashlyticsUser(AppUser? user) async {
     try {
-      await FirebaseCrashlytics.instance
-          .setUserIdentifier(user?.isGuest == true ? 'guest' : (user?.id ?? ''));
+      await FirebaseCrashlytics.instance.setUserIdentifier(
+        user?.isGuest == true ? 'guest' : (user?.id ?? ''),
+      );
       // Custom keys (never email/name).
       try {
         final PackageInfo info = await PackageInfo.fromPlatform();
-        await FirebaseCrashlytics.instance
-            .setCustomKey('app_version', info.version);
-        await FirebaseCrashlytics.instance
-            .setCustomKey('build_number', info.buildNumber);
+        await FirebaseCrashlytics.instance.setCustomKey(
+          'app_version',
+          info.version,
+        );
+        await FirebaseCrashlytics.instance.setCustomKey(
+          'build_number',
+          info.buildNumber,
+        );
       } catch (_) {}
       if (user != null) {
-        await FirebaseCrashlytics.instance
-            .setCustomKey('sync_enabled', user.syncEnabled);
+        await FirebaseCrashlytics.instance.setCustomKey(
+          'sync_enabled',
+          user.syncEnabled,
+        );
         try {
-          final ContentPreferences prefs =
-              ref.read(contentPreferencesProvider);
+          final ContentPreferences prefs = ref.read(contentPreferencesProvider);
           await FirebaseCrashlytics.instance.setCustomKey(
             'content_kinds',
             prefs.kinds.map((ContentKind k) => k.name).join(','),

@@ -3434,6 +3434,30 @@ abstract class AppLocalizations {
   /// **'بانتظار تأكيد التحقق…'**
   String get emailVerificationWaiting;
 
+  /// No description provided for @emailVerificationDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم التحقق من بريدك'**
+  String get emailVerificationDone;
+
+  /// No description provided for @emailVerificationPending.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يتم التحقق بعد — افتح الرابط في رسالة البريد'**
+  String get emailVerificationPending;
+
+  /// No description provided for @emailVerificationOffline.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الاتصال — تحقق من الشبكة وأعد المحاولة'**
+  String get emailVerificationOffline;
+
+  /// No description provided for @emailVerificationRetryIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة خلال {seconds}'**
+  String emailVerificationRetryIn(int seconds);
+
   /// No description provided for @sendAction.
   ///
   /// In ar, this message translates to:

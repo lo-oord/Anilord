@@ -439,23 +439,29 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<bool> refreshEmailVerified() async {
+  Future<EmailVerificationCheck> checkEmailVerified() async {
     final User? user = _auth.currentUser;
-    if (user == null) return false;
+    if (user == null) return EmailVerificationCheck.unreachable;
     try {
+      // reload() is the only way to learn about a link opened elsewhere: it
+      // changes the current user without emitting on authStateChanges().
       await user.reload();
-      final bool verified = _auth.currentUser?.emailVerified ?? false;
-      if (verified) {
-        // The claim in the current token predates verification, so refresh
-        // it before any sync write (the rules require it).
-        try {
-          await _auth.currentUser?.getIdToken(true);
-        } catch (_) {}
-      }
-      return verified;
-    } catch (_) {
-      return false;
+    } catch (error) {
+      DiagnosticsLog.instance.error('auth', error);
+      return EmailVerificationCheck.unreachable;
     }
+    if (!(_auth.currentUser?.emailVerified ?? false)) {
+      return EmailVerificationCheck.pending;
+    }
+    // The claim in the current token predates verification, so refresh it
+    // before any sync write (the rules require it). A failure here does not
+    // undo the verification, so the answer stays `verified`.
+    try {
+      await _auth.currentUser?.getIdToken(true);
+    } catch (error) {
+      DiagnosticsLog.instance.error('auth', error);
+    }
+    return EmailVerificationCheck.verified;
   }
 
   @override

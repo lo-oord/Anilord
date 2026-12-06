@@ -884,6 +884,17 @@
   "emailVerificationChangeSent": "We sent a verification link to the new address.",
   "emailVerificationCheckNow": "I've verified",
   "emailVerificationWaiting": "Waiting for confirmation…",
+  "emailVerificationDone": "Your address is verified",
+  "emailVerificationPending": "Not verified yet — open the link in the email",
+  "emailVerificationOffline": "Couldn't reach the network — check it and try again",
+  "emailVerificationRetryIn": "Retry in {seconds}",
+  "@emailVerificationRetryIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "sendAction": "Send",
   "syncStatusSynced": "Synced",
   "syncStatusSyncing": "Syncing…",
