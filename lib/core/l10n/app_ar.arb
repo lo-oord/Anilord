@@ -910,5 +910,23 @@
   "authErrorTooManyRequests": "محاولات كثيرة. انتظر قليلاً ثم حاول مجددًا.",
   "authErrorOperationNotAllowed": "هذه الطريقة غير مفعّلة حاليًا.",
   "authErrorUserDisabled": "تم إيقاف هذا الحساب. تواصل مع الدعم.",
-  "authErrorRequiresRecentLogin": "سجّل الدخول مرة أخرى لإتمام هذه الخطوة."
+  "authErrorRequiresRecentLogin": "سجّل الدخول مرة أخرى لإتمام هذه الخطوة.",
+  "authOfflineNotice": "لا يوجد اتصال بالإنترنت. تحقق من اتصالك للمتابعة.",
+  "authSessionEnded": "انتهت جلستك. سجّل الدخول مرة أخرى.",
+  "authLinkGoogleTitle": "ربط جوجل بالحساب",
+  "authLinkGoogleBody": "هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.",
+  "@authLinkGoogleBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "@authLinkGoogleBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  }
 }

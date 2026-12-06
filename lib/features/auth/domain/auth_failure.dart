@@ -71,6 +71,11 @@ final class AuthEmailNotVerifiedFailure extends AuthFailure {
   const AuthEmailNotVerifiedFailure();
 }
 
+/// The Google flow was cancelled by the user: this is silent, not an error.
+final class AuthGoogleCancelledFailure extends AuthFailure {
+  const AuthGoogleCancelledFailure();
+}
+
 /// Google Play Services is missing or out of date.
 final class AuthPlayServicesFailure extends AuthFailure {
   const AuthPlayServicesFailure();

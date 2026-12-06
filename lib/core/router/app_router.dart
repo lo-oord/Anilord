@@ -8,6 +8,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_shell.dart';
 import 'package:anilord/core/widgets/route_error_screen.dart';
 import 'package:anilord/core/widgets/shell_navigator_container.dart';
+import 'package:anilord/features/auth/domain/account_state.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
@@ -107,38 +108,35 @@ final routerProvider = Provider<GoRouter>((ref) {
       // the route down to the logo.
       if (auth.isLoading) return null;
 
-      final AppUser? user = auth.asData?.value;
-      if (path == AppRoutes.setup) {
-        return user == null ? null : AppRoutes.latest;
-      }
-      final bool onAuth = path.startsWith('/auth/');
-      if (user != null && !user.isGuest) {
-        // Never pull an in-progress registration off the register screen;
-        // otherwise it restarts at the password step.
-        if (path == AppRoutes.register) return null;
-        if (!user.profileComplete &&
-            path != AppRoutes.complete &&
-            path != AppRoutes.verifyEmail &&
-            !path.startsWith('/auth/')) {
+      final AccountState accountState =
+          accountStateOf(auth.asData?.value);
+      final bool onAuth = isAuthPath(path);
+
+      // Never pull an in-progress registration off the register screen;
+      // otherwise it restarts at the password step.
+      if (path == AppRoutes.register) return null;
+
+      switch (accountState) {
+        case AccountState.signedOut:
+          // The first-run setup screen sends itself to sign-in.
+          if (path == AppRoutes.setup) return null;
+          return onAuth ? null : AppRoutes.signIn;
+        case AccountState.guest:
+          // A guest may open the auth screens to turn the session into an
+          // account, keeping the library and the progress on the device.
+          return onAuth ? AppRoutes.latest : null;
+        case AccountState.authenticatedUnverified:
+          return path == AppRoutes.verifyEmail
+              ? null
+              : AppRoutes.verifyEmail;
+        case AccountState.verifiedProfileIncomplete:
+          if (path == AppRoutes.complete || path == AppRoutes.verifyEmail) {
+            return null;
+          }
           return AppRoutes.complete;
-        }
-        if (user.profileComplete &&
-            !user.emailVerified &&
-            path != AppRoutes.verifyEmail &&
-            !path.startsWith('/auth/')) {
-          return AppRoutes.verifyEmail;
-        }
+        case AccountState.complete:
+          return onAuth ? AppRoutes.latest : null;
       }
-      // A guest may open the auth screens to turn their session into an
-      // account, keeping the library and the watch progress on the device.
-      if (onAuth && user != null && !user.isGuest) {
-        if (path == AppRoutes.verifyEmail) return null;
-        if (path == AppRoutes.complete) return null;
-        if (path == AppRoutes.register) return null;
-        return AppRoutes.latest;
-      }
-      if (!onAuth && user == null) return AppRoutes.signIn;
-      return null;
     },
     routes: [
       GoRoute(

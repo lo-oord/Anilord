@@ -830,5 +830,16 @@
   "authErrorTooManyRequests": "Too many attempts. Wait a moment and try again.",
   "authErrorOperationNotAllowed": "That sign-in method is not enabled right now.",
   "authErrorUserDisabled": "This account has been disabled. Contact support.",
-  "authErrorRequiresRecentLogin": "Sign in again to finish this step."
+  "authErrorRequiresRecentLogin": "Sign in again to finish this step.",
+  "authOfflineNotice": "No internet connection. Check your connection to continue.",
+  "authSessionEnded": "Your session ended. Sign in again.",
+  "authLinkGoogleTitle": "Link Google to your account",
+  "authLinkGoogleBody": "That email already has a password. Enter it to link Google to the account.",
+  "@authLinkGoogleBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  }
 }

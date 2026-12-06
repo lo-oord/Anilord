@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -23,9 +25,51 @@ final authControllerProvider =
     AsyncNotifierProvider<AuthController, AppUser?>(AuthController.new);
 
 class AuthController extends AsyncNotifier<AppUser?> {
+  /// Set by [signOut] so a deliberate exit is not reported as an ended
+  /// session (and never clears the data twice).
+  bool _intentionalSignOut = false;
+
   @override
-  Future<AppUser?> build() =>
-      ref.watch(authRepositoryProvider).authStateChanges().first;
+  Future<AppUser?> build() {
+    final AuthRepository repository = ref.watch(authRepositoryProvider);
+    final Completer<AppUser?> first = Completer<AppUser?>();
+    late final StreamSubscription<AppUser?> subscription;
+    subscription = repository.authStateChanges().listen(
+      (AppUser? user) {
+        if (!first.isCompleted) {
+          first.complete(user);
+          return;
+        }
+        _onSessionChanged(user);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!first.isCompleted) first.complete(null);
+      },
+    );
+    ref.onDispose(subscription.cancel);
+    return first.future;
+  }
+
+  /// Keeps the router in step with changes made elsewhere: a deleted or
+  /// disabled account signs out cleanly and its synced data is cleared.
+  void _onSessionChanged(AppUser? user) {
+    final AppUser? previous = state.asData?.value;
+    if (user == null && previous != null && !_intentionalSignOut) {
+      unawaited(_endSession());
+    }
+    state = AsyncData(user);
+  }
+
+  /// The session ended outside this device: clear the account's data and
+  /// leave a one-time notice for the sign-in screen.
+  Future<void> _endSession() async {
+    await _clearSyncedData();
+    try {
+      await ref
+          .read(sharedPreferencesProvider)
+          .setBool('auth.sessionEnded', true);
+    } catch (_) {}
+  }
 
   Future<void> signInWithEmail(String email, String password) async {
     final user = await _repository.signInWithEmail(email, password);
@@ -67,11 +111,38 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<void> sendPasswordReset(String email) =>
       _repository.sendPasswordReset(email);
 
+  /// Links Google to an email account whose address already exists.
+  Future<AppUser> completeGoogleLink({
+    required String email,
+    required String password,
+  }) async {
+    final AppUser user = await _repository.completeGoogleLink(
+      email: email,
+      password: password,
+    );
+    state = AsyncData(user);
+    await _setCrashlyticsUser(user);
+    await _syncFor(user);
+    return user;
+  }
+
+  /// Sets the language of verification and reset emails.
+  void setLanguageCode(String languageCode) =>
+      _repository.setLanguageCode(languageCode);
+
   Future<void> sendEmailVerification() =>
       _repository.sendEmailVerification();
 
-  Future<bool> refreshEmailVerified() =>
-      _repository.refreshEmailVerified();
+  Future<bool> refreshEmailVerified() async {
+    final bool verified = await _repository.refreshEmailVerified();
+    if (verified) {
+      final AppUser? user = state.asData?.value;
+      if (user != null && !user.emailVerified) {
+        state = AsyncData(user.copyWith(emailVerified: true));
+      }
+    }
+    return verified;
+  }
 
   Future<void> verifyBeforeUpdateEmail(String newEmail) =>
       _repository.verifyBeforeUpdateEmail(newEmail);
@@ -139,6 +210,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
   }
 
   Future<void> signOut() async {
+    _intentionalSignOut = true;
     try {
       await ref.read(syncServiceProvider).flushProgress();
       await ref.read(syncServiceProvider).flushStats();
@@ -146,7 +218,15 @@ class AuthController extends AsyncNotifier<AppUser?> {
     try {
       await ref.read(syncServiceProvider).detach();
     } catch (_) {}
-    // Clear the account's synced data (downloads stay).
+    await _clearSyncedData();
+    await _repository.signOut();
+    state = const AsyncData(null);
+    await FirebaseCrashlytics.instance.setUserIdentifier('');
+  }
+
+  /// Removes everything the account synced to this device. Downloads, the
+  /// appearance, the notification choices and the queued outbox stay.
+  Future<void> _clearSyncedData() async {
     try {
       final prefs = ref.read(sharedPreferencesProvider);
       for (final String key in prefs.getKeys().toList()) {
@@ -160,9 +240,6 @@ class AuthController extends AsyncNotifier<AppUser?> {
         await prefs.remove(key);
       }
     } catch (_) {}
-    await _repository.signOut();
-    state = const AsyncData(null);
-    await FirebaseCrashlytics.instance.setUserIdentifier('');
   }
 
   /// Turns the current guest into a real account.

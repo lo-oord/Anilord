@@ -52,6 +52,18 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   @override
   void initState() {
     super.initState();
+    // Verification and reset emails follow the app language.
+    ref.read(authControllerProvider.notifier).setLanguageCode(
+          ref.read(localeControllerProvider).languageCode,
+        );
+    ref.listen<Locale>(localeControllerProvider, (
+      Locale? previous,
+      Locale next,
+    ) {
+      ref
+          .read(authControllerProvider.notifier)
+          .setLanguageCode(next.languageCode);
+    });
     ref.listen<AsyncValue<AppUser?>>(authControllerProvider, (
       AsyncValue<AppUser?>? previous,
       AsyncValue<AppUser?> next,

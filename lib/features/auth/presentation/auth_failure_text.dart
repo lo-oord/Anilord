@@ -16,6 +16,7 @@ String authFailureMessage(AppLocalizations l10n, AuthFailure failure) =>
       AuthUserNotFoundFailure() => l10n.authErrorUserNotFound,
       AuthUnknownFailure() => l10n.authErrorUnknown,
       AuthGoogleSignInFailure() => l10n.authErrorGoogleSignIn,
+      AuthGoogleCancelledFailure() => l10n.authErrorGoogleSignIn,
       AuthUsernameCooldownFailure(nextAllowed: final DateTime next) =>
         l10n.authErrorUsernameCooldown(_formatDate(l10n, next)),
       AuthAgeRestrictedFailure() => l10n.authErrorAgeRestricted,

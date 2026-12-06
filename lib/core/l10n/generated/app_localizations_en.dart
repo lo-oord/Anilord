@@ -1748,4 +1748,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get authErrorRequiresRecentLogin =>
       'Sign in again to finish this step.';
+
+  @override
+  String get authOfflineNotice =>
+      'No internet connection. Check your connection to continue.';
+
+  @override
+  String get authSessionEnded => 'Your session ended. Sign in again.';
+
+  @override
+  String get authLinkGoogleTitle => 'Link Google to your account';
+
+  @override
+  String authLinkGoogleBody(String email) {
+    return 'That email already has a password. Enter it to link Google to the account.';
+  }
 }

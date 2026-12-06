@@ -3157,6 +3157,30 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'سجّل الدخول مرة أخرى لإتمام هذه الخطوة.'**
   String get authErrorRequiresRecentLogin;
+
+  /// No description provided for @authOfflineNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد اتصال بالإنترنت. تحقق من اتصالك للمتابعة.'**
+  String get authOfflineNotice;
+
+  /// No description provided for @authSessionEnded.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت جلستك. سجّل الدخول مرة أخرى.'**
+  String get authSessionEnded;
+
+  /// No description provided for @authLinkGoogleTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'ربط جوجل بالحساب'**
+  String get authLinkGoogleTitle;
+
+  /// No description provided for @authLinkGoogleBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.'**
+  String authLinkGoogleBody(String email);
 }
 
 class _AppLocalizationsDelegate

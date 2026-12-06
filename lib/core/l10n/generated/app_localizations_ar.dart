@@ -1765,4 +1765,19 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get authErrorRequiresRecentLogin =>
       'سجّل الدخول مرة أخرى لإتمام هذه الخطوة.';
+
+  @override
+  String get authOfflineNotice =>
+      'لا يوجد اتصال بالإنترنت. تحقق من اتصالك للمتابعة.';
+
+  @override
+  String get authSessionEnded => 'انتهت جلستك. سجّل الدخول مرة أخرى.';
+
+  @override
+  String get authLinkGoogleTitle => 'ربط جوجل بالحساب';
+
+  @override
+  String authLinkGoogleBody(String email) {
+    return 'هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.';
+  }
 }

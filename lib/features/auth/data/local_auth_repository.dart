@@ -125,6 +125,18 @@ class LocalAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AppUser> completeGoogleLink({
+    required String email,
+    required String password,
+  }) async {
+    await signInWithEmail(email, password);
+    return linkProvider('google');
+  }
+
+  @override
+  void setLanguageCode(String languageCode) {}
+
+  @override
   Future<void> sendEmailVerification() async {}
 
   @override

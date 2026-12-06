@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +8,10 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
@@ -34,6 +39,22 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   _Action? _pending;
 
   bool get _busy => _pending != null;
+
+  @override
+  void initState() {
+    super.initState();
+    // A session that ended elsewhere (deleted account) leaves one notice.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final prefs = ref.read(sharedPreferencesProvider);
+      if (prefs.getBool('auth.sessionEnded') != true) return;
+      unawaited(prefs.setBool('auth.sessionEnded', false));
+      showAuthMessage(
+        context,
+        AppLocalizations.of(context).authSessionEnded,
+      );
+    });
+  }
 
   @override
   void dispose() {
@@ -90,8 +111,36 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   void _show(AuthFailure failure) {
     if (!mounted) return;
+    // A cancelled Google flow is not an error.
+    if (failure is AuthGoogleCancelledFailure) return;
+    if (failure is AuthAccountExistsWithDifferentCredentialFailure) {
+      final String email = (failure.email ?? _email.text).trim();
+      unawaited(_linkGoogle(email));
+      return;
+    }
     final AppLocalizations l10n = AppLocalizations.of(context);
     showAuthMessage(context, authFailureMessage(l10n, failure));
+  }
+
+  /// Google found an email account: ask for its password, sign in and link.
+  Future<void> _linkGoogle(String email) async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final _Link? answer = await AppSheets.raw<_Link>(
+      context,
+      builder: (BuildContext context) =>
+          _LinkGoogleSheet(email: email, l10n: l10n),
+    );
+    if (answer == null || !mounted) return;
+    setState(() => _pending = _Action.google);
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .completeGoogleLink(email: email, password: answer.password);
+    } on AuthFailure catch (failure) {
+      _show(failure);
+    } finally {
+      _finish();
+    }
   }
 
   void _finish() {
@@ -102,6 +151,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
+    final bool offline = ref.watch(offlineProvider);
 
     return AuthScaffold(
       children: [
@@ -126,7 +176,30 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               curve: AppCurves.standard,
             ),
         const SizedBox(height: AppSpacing.xxl),
-        Form(
+        if (offline)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.sm),
+            child: Row(
+              children: <Widget>[
+                Icon(
+                  PhosphorIconsRegular.wifiSlash,
+                  size: 16,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    l10n.authOfflineNotice,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        AutofillGroup(
+          child: Form(
           key: _formKey,
           autovalidateMode: _submitted
               ? AutovalidateMode.always
@@ -165,7 +238,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(
-                  onPressed: _busy
+                  onPressed: _busy || offline
                       ? null
                       : () => context.push(AppRoutes.forgotPassword),
                   style: TextButton.styleFrom(
@@ -176,6 +249,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               ),
             ],
           ),
+        ),
         ).animate().fadeIn(
               delay: 100.ms,
               duration: 300.ms,
@@ -185,7 +259,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         AuthPrimaryButton(
           label: l10n.signInAction,
           loading: _pending == _Action.email,
-          onPressed: _busy ? null : _signIn,
+          onPressed: _busy || offline ? null : _signIn,
         ).animate().fadeIn(
               delay: 140.ms,
               duration: 300.ms,
@@ -202,7 +276,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         AuthGoogleButton(
           label: l10n.continueWithGoogle,
           loading: _pending == _Action.google,
-          enabled: !_busy,
+          enabled: !_busy && !offline,
           onPressed: _signInWithGoogle,
         ).animate().fadeIn(
               delay: 220.ms,
@@ -248,3 +322,110 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 }
 
 enum _Action { email, google, guest }
+
+/// The password answered by the Google conflict sheet.
+class _Link {
+  const _Link(this.password);
+
+  final String password;
+}
+
+/// Asks for the password when Google found an email account with the same
+/// address, so the two credentials can be linked instead of failing.
+class _LinkGoogleSheet extends StatefulWidget {
+  const _LinkGoogleSheet({required this.email, required this.l10n});
+
+  final String email;
+  final AppLocalizations l10n;
+
+  @override
+  State<_LinkGoogleSheet> createState() => _LinkGoogleSheetState();
+}
+
+class _LinkGoogleSheetState extends State<_LinkGoogleSheet> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _password = TextEditingController();
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final FormState? form = _formKey.currentState;
+    if (form == null || !form.validate()) return;
+    Navigator.of(context).pop(_Link(_password.text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = widget.l10n;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.xl,
+        ),
+        child: AutofillGroup(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  l10n.authLinkGoogleTitle,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  l10n.authLinkGoogleBody(widget.email),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                AuthTextField(
+                  controller: _password,
+                  label: l10n.labelPassword,
+                  icon: PhosphorIconsRegular.lockSimple,
+                  obscureText: _obscure,
+                  autofillHints: const <String>[AutofillHints.password],
+                  textInputAction: TextInputAction.done,
+                  visibilityLabel: l10n.passwordVisibility,
+                  onToggleVisibility: () =>
+                      setState(() => _obscure = !_obscure),
+                  onFieldSubmitted: (_) => _submit(),
+                  validator: (String? value) => validatePassword(l10n, value),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                FilledButton(
+                  onPressed: _submit,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadii.pillShape,
+                    ),
+                    textStyle: theme.textTheme.labelLarge,
+                  ),
+                  child: Text(l10n.linkAction),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

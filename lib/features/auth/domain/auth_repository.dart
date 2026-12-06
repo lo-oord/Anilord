@@ -17,6 +17,16 @@ abstract interface class AuthRepository {
 
   Future<AppUser> signInWithGoogle();
 
+  /// Links Google to an existing email/password account after Google
+  /// sign-in reported an account with a different credential.
+  Future<AppUser> completeGoogleLink({
+    required String email,
+    required String password,
+  });
+
+  /// Sets the language of verification and reset emails (and error codes).
+  void setLanguageCode(String languageCode);
+
   Future<AppUser> continueAsGuest();
 
   Future<void> sendPasswordReset(String email);

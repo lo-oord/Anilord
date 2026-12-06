@@ -34,7 +34,72 @@ class FirebaseAuthRepository implements AuthRepository {
         yield null;
         continue;
       }
+      // Session safety: an account deleted from another device, or disabled,
+      // must leave this device signed out cleanly instead of failing later.
+      try {
+        await user.reload();
+      } on FirebaseAuthException catch (error) {
+        if (_isDeadSession(error.code)) {
+          await _auth.signOut();
+          yield null;
+          continue;
+        }
+      } catch (_) {
+        // Offline: the cached session is used as is.
+      }
       yield await _loadUser(user);
+    }
+  }
+
+  static bool _isDeadSession(String code) =>
+      code == 'user-not-found' ||
+      code == 'user-disabled' ||
+      code == 'user-token-expired' ||
+      code == 'user-token-revoked' ||
+      code == 'invalid-user-token';
+
+  @override
+  void setLanguageCode(String languageCode) {
+    _auth.setLanguageCode(languageCode);
+  }
+
+  @override
+  Future<AppUser> completeGoogleLink({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final UserCredential credential = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final User user = credential.user!;
+      await _ensureGoogle();
+      final GoogleSignInAccount googleUser =
+          await _googleSignIn.authenticate();
+      final GoogleSignInAuthentication googleAuth =
+          googleUser.authentication;
+      final AuthCredential googleCredential = GoogleAuthProvider.credential(
+        idToken: googleAuth.idToken,
+      );
+      await user.linkWithCredential(googleCredential);
+      await _firestore.collection('users').doc(user.uid).set(
+        <String, Object?>{
+          'providers': FieldValue.arrayUnion(<String>['google']),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+      return await _loadUser(user);
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        throw const AuthGoogleCancelledFailure();
+      }
+      throw const AuthGoogleSignInFailure();
+    } catch (_) {
+      throw const AuthUnknownFailure();
     }
   }
 
@@ -245,7 +310,10 @@ class FirebaseAuthRepository implements AuthRepository {
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
         // A cancelled Google flow is silent.
-        throw const AuthGoogleSignInFailure();
+        throw const AuthGoogleCancelledFailure();
+      }
+      if (error.code == GoogleSignInExceptionCode.uiUnavailable) {
+        throw const AuthPlayServicesFailure();
       }
       throw const AuthGoogleSignInFailure();
     } on AuthFailure {
@@ -308,7 +376,15 @@ class FirebaseAuthRepository implements AuthRepository {
     if (user == null) return false;
     try {
       await user.reload();
-      return _auth.currentUser?.emailVerified ?? false;
+      final bool verified = _auth.currentUser?.emailVerified ?? false;
+      if (verified) {
+        // The claim in the current token predates verification, so refresh
+        // it before any sync write (the rules require it).
+        try {
+          await _auth.currentUser?.getIdToken(true);
+        } catch (_) {}
+      }
+      return verified;
     } catch (_) {
       return false;
     }
