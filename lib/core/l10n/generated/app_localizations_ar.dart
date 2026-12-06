@@ -1268,6 +1268,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get continueRemove => 'إزالة من تابع المشاهدة';
 
   @override
+  String get continueRemoved => 'أُزيلت من تابع المشاهدة';
+
+  @override
+  String get actionFailed => 'تعذّر إتمام الإجراء.';
+
+  @override
   String get markWatchedAction => 'تعليم كمُشاهدة';
 
   @override

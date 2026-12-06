@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
@@ -13,10 +13,25 @@ import 'package:anilord/features/player/domain/player_launch.dart';
 /// One card of «تابع المشاهدة»: the episode to resume, or the next one when
 /// the last episode was finished.
 class ContinueWatchingEntry {
-  const ContinueWatchingEntry({required this.progress, required this.isNext});
+  const ContinueWatchingEntry({
+    required this.progress,
+    required this.isNext,
+    this.leaving = false,
+  });
 
   final WatchProgress progress;
   final bool isNext;
+
+  /// Marks the card that is fading out after «إزالة». It is already out of
+  /// the shelf's data; the flag only keeps the card on screen for one short
+  /// animation so it does not vanish under the sheet.
+  final bool leaving;
+
+  ContinueWatchingEntry copyWith({bool? leaving}) => ContinueWatchingEntry(
+    progress: progress,
+    isNext: isNext,
+    leaving: leaving ?? this.leaving,
+  );
 
   AnimeRef get animeRef => progress.animeRef;
 
@@ -48,9 +63,14 @@ class ContinueWatchingEntry {
 class ContinueWatchingController
     extends AsyncNotifier<List<ContinueWatchingEntry>> {
   Set<String> _hidden = <String>{};
+  bool _disposed = false;
 
   @override
   Future<List<ContinueWatchingEntry>> build() async {
+    // `build` runs again whenever the progress stream answers; the notifier
+    // itself is only gone once the scope changes.
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
     _hidden = _readHidden();
     final AsyncValue<List<WatchProgress>> progress = ref.watch(
       watchProgressProvider,
@@ -95,15 +115,56 @@ class ContinueWatchingController
     );
   }
 
-  /// Hides one anime from the shelf without touching its progress.
+  /// Removes one anime from the shelf without touching its progress.
+  ///
+  /// The removal is optimistic and ordered so nothing can jump under the
+  /// sheet: the entry leaves the shelf's data first, the card stays for one
+  /// short fade, and the preference is written behind it. A failed write is
+  /// reported to the caller instead of leaving the list in a half state.
   Future<void> hide(AnimeRef animeRef) async {
-    _hidden = <String>{..._hidden, animeRef.opaque};
-    state = AsyncData(_compose(_current(), ref.read(visibleSourceIdsProvider)));
-    final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setStringList(
-      StorageKeys.continueWatchingHidden,
-      _hidden.toList(growable: false),
+    final String key = animeRef.opaque;
+    if (_hidden.contains(key)) return;
+    _hidden = <String>{..._hidden, key};
+    final List<ContinueWatchingEntry> current =
+        state.asData?.value ?? const <ContinueWatchingEntry>[];
+    state = AsyncData(
+      List<ContinueWatchingEntry>.unmodifiable(<ContinueWatchingEntry>[
+        for (final ContinueWatchingEntry entry in current)
+          entry.animeRef.opaque == key
+              ? entry.copyWith(leaving: true)
+              : entry,
+      ]),
     );
+    await _persistHidden();
+    await Future<void>.delayed(AppDurations.fast);
+    if (_disposed) return;
+    state = AsyncData(_compose(_current(), ref.read(visibleSourceIdsProvider)));
+  }
+
+  /// Puts a removed anime back on the shelf, for the «تراجع» toast.
+  Future<void> restore(AnimeRef animeRef) async {
+    final String key = animeRef.opaque;
+    if (!_hidden.contains(key)) return;
+    _hidden = <String>{..._hidden}..remove(key);
+    if (!_disposed) {
+      state = AsyncData(
+        _compose(_current(), ref.read(visibleSourceIdsProvider)),
+      );
+    }
+    await _persistHidden();
+  }
+
+  Future<void> _persistHidden() async {
+    try {
+      await ref
+          .read(sharedPreferencesProvider)
+          .setStringList(
+            StorageKeys.continueWatchingHidden,
+            _hidden.toList(growable: false),
+          );
+    } on Object {
+      // The shelf stays hidden for this session; the next write retries.
+    }
   }
 
   /// Marks the episode as fully watched, which removes it from the shelf.

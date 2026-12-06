@@ -626,6 +626,8 @@
     }
   },
   "continueRemove": "إزالة من تابع المشاهدة",
+  "continueRemoved": "أُزيلت من تابع المشاهدة",
+  "actionFailed": "تعذّر إتمام الإجراء.",
   "markWatchedAction": "تعليم كمُشاهدة",
   "librarySearchHint": "ابحث في مكتبتك",
   "librarySearchEmpty": "لا شيء يطابق بحثك",

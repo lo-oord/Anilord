@@ -1261,6 +1261,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueRemove => 'Remove from continue watching';
 
   @override
+  String get continueRemoved => 'Removed from continue watching';
+
+  @override
+  String get actionFailed => 'That action could not be completed.';
+
+  @override
   String get markWatchedAction => 'Mark as watched';
 
   @override

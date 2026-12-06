@@ -2348,6 +2348,18 @@ abstract class AppLocalizations {
   /// **'إزالة من تابع المشاهدة'**
   String get continueRemove;
 
+  /// No description provided for @continueRemoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُزيلت من تابع المشاهدة'**
+  String get continueRemoved;
+
+  /// No description provided for @actionFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إتمام الإجراء.'**
+  String get actionFailed;
+
   /// No description provided for @markWatchedAction.
   ///
   /// In ar, this message translates to:

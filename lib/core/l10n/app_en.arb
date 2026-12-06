@@ -563,6 +563,8 @@
     }
   },
   "continueRemove": "Remove from continue watching",
+  "continueRemoved": "Removed from continue watching",
+  "actionFailed": "That action could not be completed.",
   "markWatchedAction": "Mark as watched",
   "librarySearchHint": "Search your library",
   "librarySearchEmpty": "Nothing matches your search",

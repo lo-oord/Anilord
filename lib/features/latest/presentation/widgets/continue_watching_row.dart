@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/library/data/continue_watching.dart';
@@ -25,34 +28,75 @@ class ContinueWatchingRow extends ConsumerWidget {
     if (entries.isEmpty) return const SizedBox.shrink();
     final AppLocalizations l10n = AppLocalizations.of(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        SectionHeader(title: l10n.continueWatchingSection),
-        SizedBox(
-          height: 172,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.md,
-              AppSpacing.xxs,
-              AppSpacing.md,
-              0,
+    return AnimatedSize(
+      duration: AppDurations.normal,
+      curve: AppCurves.standard,
+      alignment: AlignmentDirectional.topStart,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SectionHeader(title: l10n.continueWatchingSection),
+          SizedBox(
+            height: 172,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.md,
+                AppSpacing.xxs,
+                AppSpacing.md,
+                0,
+              ),
+              itemCount: entries.length,
+              separatorBuilder: (BuildContext context, int index) =>
+                  const SizedBox(width: AppSpacing.sm),
+              itemBuilder: (BuildContext context, int index) => _Card(
+                key: ValueKey<String>(entries[index].animeRef.opaque),
+                entry: entries[index],
+                width: _cardWidth,
+              ),
             ),
-            itemCount: entries.length,
-            separatorBuilder: (BuildContext context, int index) =>
-                const SizedBox(width: AppSpacing.sm),
-            itemBuilder: (BuildContext context, int index) =>
-                _Card(entry: entries[index], width: _cardWidth),
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One row of the action sheet. It carries its own context so the sheet is
+/// popped on the navigator that opened it, never on the page underneath.
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final _Action value;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      leading: Icon(
+        icon,
+        size: 20,
+        color: destructive ? scheme.error : scheme.onSurfaceVariant,
+      ),
+      title: Text(
+        label,
+        style: TextStyle(color: destructive ? scheme.error : null),
+      ),
+      onTap: () => Navigator.of(context).pop(value),
     );
   }
 }
 
 class _Card extends ConsumerWidget {
-  const _Card({required this.entry, required this.width});
+  const _Card({super.key, required this.entry, required this.width});
 
   final ContinueWatchingEntry entry;
   final double width;
@@ -66,32 +110,67 @@ class _Card extends ConsumerWidget {
 
   Future<void> _menu(BuildContext context, WidgetRef ref) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final ContinueWatchingController controller = ref.read(
+      continueWatchingProvider.notifier,
+    );
     final _Action? action = await AppSheets.show<_Action>(
       context,
       title: l10n.continueWatchingSection,
       subtitle: entry.launch.anime.title,
       children: <Widget>[
-        ListTile(
-          leading: const Icon(PhosphorIconsRegular.eyeSlash, size: 20),
-          title: Text(l10n.continueRemove),
-          onTap: () => Navigator.of(context).pop(_Action.remove),
+        _SheetAction(
+          icon: PhosphorIconsRegular.eyeSlash,
+          label: l10n.continueRemove,
+          value: _Action.remove,
+          destructive: true,
         ),
-        ListTile(
-          leading: const Icon(PhosphorIconsRegular.checkCircle, size: 20),
-          title: Text(l10n.markWatchedAction),
-          onTap: () => Navigator.of(context).pop(_Action.watched),
+        _SheetAction(
+          icon: PhosphorIconsRegular.checkCircle,
+          label: l10n.markWatchedAction,
+          value: _Action.watched,
         ),
       ],
     );
-    if (action == null) return;
-    final ContinueWatchingController controller = ref.read(
-      continueWatchingProvider.notifier,
-    );
+    if (action == null || !context.mounted) return;
     switch (action) {
       case _Action.remove:
-        await controller.hide(entry.animeRef);
+        // The toast goes up first, while the card still has a context: the
+        // shelf empties itself out from under this widget one frame later.
+        if (context.mounted) {
+          AppToast.show(
+            context,
+            l10n.continueRemoved,
+            actionLabel: l10n.undo,
+            onAction: () => unawaited(controller.restore(entry.animeRef)),
+          );
+        }
+        await _guard(
+          context,
+          l10n,
+          () => controller.hide(entry.animeRef),
+        );
       case _Action.watched:
-        await controller.markWatched(entry.progress);
+        await _guard(
+          context,
+          l10n,
+          () => controller.markWatched(entry.progress),
+        );
+    }
+  }
+
+  /// An action that fails reports itself instead of taking the app down with
+  /// it; the shelf keeps whatever state it had.
+  Future<void> _guard(
+    BuildContext context,
+    AppLocalizations l10n,
+    Future<void> Function() action,
+  ) async {
+    try {
+      await action();
+    } on Object {
+      if (context.mounted) {
+        AppToast.show(context, l10n.actionFailed, kind: AppToastKind.error);
+      }
     }
   }
 
@@ -101,9 +180,14 @@ class _Card extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
 
-    return GestureDetector(
-      onLongPress: () => _menu(context, ref),
-      child: SizedBox(
+    return AnimatedOpacity(
+      opacity: entry.leaving ? 0 : 1,
+      duration: AppDurations.fast,
+      curve: AppCurves.standard,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onLongPress: () => _menu(context, ref),
+        child: SizedBox(
         width: width,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -191,6 +275,7 @@ class _Card extends ConsumerWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
