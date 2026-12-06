@@ -1,10 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
@@ -26,6 +23,7 @@ import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
 import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 
@@ -173,39 +171,28 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _pickPhoto() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final String dataUrl;
     try {
-      final XFile? picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 640,
-        maxHeight: 640,
-        imageQuality: 88,
-      );
+      final String? picked = await pickProfilePhoto(context, l10n: l10n);
       if (picked == null || !mounted) return;
-      final List<int> compressed =
-          await FlutterImageCompress.compressWithFile(
-        picked.path,
-        minWidth: 256,
-        minHeight: 256,
-        quality: 70,
-        format: CompressFormat.jpeg,
-      ) ??
-          await picked.readAsBytes();
-      if (!mounted) return;
-      final String dataUrl =
-          'data:image/jpeg;base64,${base64Encode(compressed)}';
-      await _guard(() async {
-        await ref
-            .read(authControllerProvider.notifier)
-            .updateProfile(
-              displayName: _user.displayName,
-              username: _user.username ?? '',
-              avatarUrl: dataUrl,
-            );
-        if (mounted) _message(l10n.profileSaved);
-      });
+      dataUrl = picked;
+    } on PhotoTooLargeException {
+      if (mounted) _message(l10n.photoTooLarge);
+      return;
     } on Object {
       if (mounted) _message(l10n.avatarPickFailed);
+      return;
     }
+    await _guard(() async {
+      await ref
+          .read(authControllerProvider.notifier)
+          .updateProfile(
+            displayName: _user.displayName,
+            username: _user.username ?? '',
+            avatarUrl: dataUrl,
+          );
+      if (mounted) _message(l10n.profileSaved);
+    });
   }
 
   // --------------------------------------------------------------- sheets
@@ -608,7 +595,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               children: <Widget>[
                 Hero(
                   tag: 'profile-avatar',
-                  child: AppAvatar(avatarUrl: user.avatarUrl, size: 110),
+                  child: AppAvatar(
+                    avatarUrl: user.avatarUrl,
+                    displayName: user.displayName,
+                    size: 110,
+                  ),
                 ),
                 if (!guest)
                   PositionedDirectional(
