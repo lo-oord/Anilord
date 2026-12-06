@@ -54,3 +54,8 @@ ui-debug.log
 
 # Node project (Firestore rules tests)
 firestore-tests/node_modules/
+
+# Release signing (written by CI from repository secrets)
+/android/key.properties
+/android/app/*.jks
+/android/app/upload-keystore.jks

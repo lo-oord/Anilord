@@ -4,8 +4,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:anilord/features/auth/domain/google_client_id.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
 
@@ -18,13 +20,65 @@ class FirebaseAuthRepository implements AuthRepository {
 
   bool _googleInitialized = false;
 
+  /// Initializes the Google SDK once per process.
+  ///
+  /// On Android the app is identified by its package name and the SHA-1 of its
+  /// signing certificate, so [kGoogleServerClientId] must be the *web* OAuth
+  /// client of the same Firebase project (client_type 3 in google-services.json).
+  /// `GoogleSignIn.instance.initialize` throws when called twice, and the
+  /// plugin has no reset, so a failure here leaves the flag unset and the next
+  /// attempt retries the initialization.
   Future<void> _ensureGoogle() async {
     if (_googleInitialized) return;
-    await _googleSignIn.initialize(
-      serverClientId:
-          '496044404727-1m6t25v2tjs43vr3vstc2srei9h5rdmi.apps.googleusercontent.com',
+    try {
+      await _googleSignIn.initialize(serverClientId: kGoogleServerClientId);
+      _googleInitialized = true;
+    } on GoogleSignInException catch (error) {
+      DiagnosticsLog.instance.event(
+        'auth',
+        'google init failed code=${error.code.name} ${_short(error.description)}',
+      );
+      throw _googleFailure(error);
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('auth', error);
+      throw const AuthGoogleConfigurationFailure();
+    }
+  }
+
+  /// One place that turns a Google SDK failure into a typed, visible failure.
+  ///
+  /// `providerConfigurationError` is the one the SDK returns for a signing
+  /// certificate that does not match the registered OAuth client (ApiException
+  /// 10, DEVELOPER_ERROR), a missing `serverClientId`, or Play Services that is
+  /// too old; `clientConfigurationError` is the missing server client id.
+  AuthFailure _googleFailure(GoogleSignInException error) {
+    DiagnosticsLog.instance.event(
+      'auth',
+      'google failed code=${error.code.name} ${_short(error.description)}',
     );
-    _googleInitialized = true;
+    switch (error.code) {
+      case GoogleSignInExceptionCode.canceled:
+        return const AuthGoogleCancelledFailure();
+      case GoogleSignInExceptionCode.clientConfigurationError:
+      case GoogleSignInExceptionCode.providerConfigurationError:
+      case GoogleSignInExceptionCode.userMismatch:
+        return const AuthGoogleConfigurationFailure();
+      case GoogleSignInExceptionCode.interrupted:
+        return const AuthGoogleNetworkFailure();
+      case GoogleSignInExceptionCode.uiUnavailable:
+        return const AuthPlayServicesFailure();
+      case GoogleSignInExceptionCode.unknownError:
+        // A missing credential and a network drop both land here: the message
+        // says so and the log keeps the SDK's own description.
+        return const AuthGoogleSignInFailure();
+    }
+  }
+
+  /// A short, log-safe slice of an SDK message (never a token or an address).
+  static String _short(String? value) {
+    if (value == null || value.isEmpty) return '';
+    final String flat = value.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return flat.length <= 160 ? flat : '${flat.substring(0, 160)}…';
   }
 
   @override
@@ -79,8 +133,13 @@ class FirebaseAuthRepository implements AuthRepository {
           await _googleSignIn.authenticate();
       final GoogleSignInAuthentication googleAuth =
           googleUser.authentication;
+      final String? idToken = googleAuth.idToken;
+      if (idToken == null) {
+        DiagnosticsLog.instance.event('auth', 'google link has no idToken');
+        throw const AuthGoogleMissingTokenFailure();
+      }
       final AuthCredential googleCredential = GoogleAuthProvider.credential(
-        idToken: googleAuth.idToken,
+        idToken: idToken,
       );
       await user.linkWithCredential(googleCredential);
       await _firestore.collection('users').doc(user.uid).set(
@@ -94,11 +153,11 @@ class FirebaseAuthRepository implements AuthRepository {
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
     } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.canceled) {
-        throw const AuthGoogleCancelledFailure();
-      }
-      throw const AuthGoogleSignInFailure();
-    } catch (_) {
+      throw _googleFailure(error);
+    } on AuthFailure {
+      rethrow;
+    } catch (error) {
+      DiagnosticsLog.instance.error('auth', error);
       throw const AuthUnknownFailure();
     }
   }
@@ -267,17 +326,21 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<AppUser> signInWithGoogle() async {
     try {
       await _ensureGoogle();
+      // No scopeHint: the ID token already carries the identity, and
+      // email/profile are not authorization scopes for the button flow.
       final GoogleSignInAccount googleUser =
-          await _googleSignIn.authenticate(
-        scopeHint: const <String>['email', 'profile'],
-      );
+          await _googleSignIn.authenticate();
       final GoogleSignInAuthentication googleAuth =
           googleUser.authentication;
-      if (googleAuth.idToken == null) {
-        throw const AuthUnknownFailure();
+      final String? idToken = googleAuth.idToken;
+      // Firebase Auth cannot exchange anything without the ID token: this is
+      // a configuration problem, not a user mistake, and it must be visible.
+      if (idToken == null) {
+        DiagnosticsLog.instance.event('auth', 'google auth has no idToken');
+        throw const AuthGoogleMissingTokenFailure();
       }
       final OAuthCredential credential = GoogleAuthProvider.credential(
-        idToken: googleAuth.idToken,
+        idToken: idToken,
       );
       final UserCredential userCredential =
           await _auth.signInWithCredential(credential);
@@ -310,22 +373,20 @@ class FirebaseAuthRepository implements AuthRepository {
       }
       return await _loadUser(user);
     } on FirebaseAuthException catch (error) {
+      DiagnosticsLog.instance.event(
+        'auth',
+        'google firebase code=${error.code}',
+      );
       final AuthFailure mapped = _mapAuthError(error);
       throw mapped is AuthUnknownFailure
           ? const AuthGoogleSignInFailure()
           : mapped;
     } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.canceled) {
-        // A cancelled Google flow is silent.
-        throw const AuthGoogleCancelledFailure();
-      }
-      if (error.code == GoogleSignInExceptionCode.uiUnavailable) {
-        throw const AuthPlayServicesFailure();
-      }
-      throw const AuthGoogleSignInFailure();
+      throw _googleFailure(error);
     } on AuthFailure {
       rethrow;
-    } catch (_) {
+    } catch (error) {
+      DiagnosticsLog.instance.error('auth', error);
       throw const AuthGoogleSignInFailure();
     }
   }

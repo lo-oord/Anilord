@@ -1746,6 +1746,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get authErrorGoogleSignIn => 'تعذر تسجيل الدخول بجوجل. حاول مجددًا.';
 
   @override
+  String get authErrorGoogleConfig =>
+      'إعداد تسجيل الدخول بجوجل غير صحيح في هذا الإصدار. تأكد من تحديث التطبيق من المصدر الرسمي.';
+
+  @override
+  String get authErrorGoogleNetwork =>
+      'تعذّر الوصول إلى جوجل. تحقق من اتصالك ثم حاول مجددًا.';
+
+  @override
+  String get authErrorGoogleToken =>
+      'لم يصدر جوجل بيانات الدخول. حدّث خدمات جوجل بلاي ثم حاول مجددًا.';
+
+  @override
   String authErrorUsernameCooldown(String date) {
     return 'يمكنك تغيير اسم المستخدم بدءًا من $date.';
   }

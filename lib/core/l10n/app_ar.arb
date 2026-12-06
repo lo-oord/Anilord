@@ -899,6 +899,9 @@
   "authDisplayNameTooShort": "الاسم قصير (حرفان على الأقل)",
   "authDisplayNameTooLong": "الاسم طويل (30 حرفاً كحد أقصى)",
   "authErrorGoogleSignIn": "تعذر تسجيل الدخول بجوجل. حاول مجددًا.",
+  "authErrorGoogleConfig": "إعداد تسجيل الدخول بجوجل غير صحيح في هذا الإصدار. تأكد من تحديث التطبيق من المصدر الرسمي.",
+  "authErrorGoogleNetwork": "تعذّر الوصول إلى جوجل. تحقق من اتصالك ثم حاول مجددًا.",
+  "authErrorGoogleToken": "لم يصدر جوجل بيانات الدخول. حدّث خدمات جوجل بلاي ثم حاول مجددًا.",
   "authErrorUsernameCooldown": "يمكنك تغيير اسم المستخدم بدءًا من {date}.",
   "@authErrorUsernameCooldown": {
     "placeholders": {

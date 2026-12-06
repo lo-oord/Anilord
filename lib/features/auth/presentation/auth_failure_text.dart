@@ -16,7 +16,12 @@ String authFailureMessage(AppLocalizations l10n, AuthFailure failure) =>
       AuthUserNotFoundFailure() => l10n.authErrorUserNotFound,
       AuthUnknownFailure() => l10n.authErrorUnknown,
       AuthGoogleSignInFailure() => l10n.authErrorGoogleSignIn,
-      AuthGoogleCancelledFailure() => l10n.authErrorGoogleSignIn,
+      AuthGoogleConfigurationFailure() => l10n.authErrorGoogleConfig,
+      AuthGoogleNetworkFailure() => l10n.authErrorGoogleNetwork,
+      AuthGoogleMissingTokenFailure() => l10n.authErrorGoogleToken,
+      // A cancelled flow is silent: the caller checks for it, and this string
+      // is never shown.
+      AuthGoogleCancelledFailure() => '',
       AuthUsernameCooldownFailure(nextAllowed: final DateTime next) =>
         l10n.authErrorUsernameCooldown(_formatDate(l10n, next)),
       AuthAgeRestrictedFailure() => l10n.authErrorAgeRestricted,
@@ -41,6 +46,8 @@ String _formatDate(AppLocalizations l10n, DateTime date) {
 }
 
 /// Shows a small floating message above the form, using the active theme.
+/// An empty message means the failure is silent (a cancelled flow).
 void showAuthMessage(BuildContext context, String message) {
+  if (message.isEmpty) return;
   AppToast.error(context, message);
 }

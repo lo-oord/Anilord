@@ -69,10 +69,17 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
+      - name: Test
+        run: flutter test
+
       - name: Read app version
         id: version
         run: echo "version=$(awk '/^version:/ {print $2}' pubspec.yaml | cut -d'+' -f1)" >> "$GITHUB_OUTPUT"
 
+      # A release APK signed with anything but the registered key can never
+      # complete Google sign-in (the OAuth client is bound to the SHA-1 of the
+      # signing certificate). Missing secrets are a hard failure, not a silent
+      # fallback to the throwaway debug key of this runner.
       - name: Restore signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -80,14 +87,112 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "${KEYSTORE_BASE64}" ]; then
-            printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > android/app/upload-keystore.jks
-            printf 'storeFile=upload-keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
-              "${KEYSTORE_PASSWORD}" "${KEY_ALIAS}" "${KEY_PASSWORD}" > android/key.properties
-            echo "Release signing configured from repository secrets."
-          else
-            echo "No keystore secret found; release builds fall back to debug signing."
+          missing=""
+          [ -z "${KEYSTORE_BASE64}" ] && missing="${missing} KEYSTORE_BASE64"
+          [ -z "${KEYSTORE_PASSWORD}" ] && missing="${missing} KEYSTORE_PASSWORD"
+          [ -z "${KEY_ALIAS}" ] && missing="${missing} KEY_ALIAS"
+          [ -z "${KEY_PASSWORD}" ] && missing="${missing} KEY_PASSWORD"
+          if [ -n "${missing}" ]; then
+            {
+              echo "### Release signing secrets are missing"
+              echo ""
+              echo "Missing:${missing}"
+              echo ""
+              echo "Google sign-in only works when the APK is signed with the key"
+              echo "registered for package com.anilord.app in Firebase."
+              echo "Add the secrets under Settings -> Secrets and variables -> Actions."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Missing signing secrets:${missing}. Refusing to build an APK signed with the runner debug key."
+            exit 1
           fi
+          printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > android/app/upload-keystore.jks
+          printf 'storeFile=upload-keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "${KEYSTORE_PASSWORD}" "${KEY_ALIAS}" "${KEY_PASSWORD}" > android/key.properties
+          echo "Release signing configured from repository secrets."
+
+      - name: Print the release signing fingerprints
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          KEYTOOL="$(command -v keytool || echo "$JAVA_HOME/bin/keytool")"
+          "$KEYTOOL" -list -v \
+            -keystore android/app/upload-keystore.jks \
+            -storepass "${KEYSTORE_PASSWORD}" \
+            -alias "${KEY_ALIAS}" > keystore-info.txt 2>&1 || {
+              cat keystore-info.txt
+              echo "::error::keytool could not open the keystore; check KEYSTORE_PASSWORD and KEY_ALIAS."
+              exit 1
+            }
+          SHA1="$(grep -m1 -oE 'SHA1: *([0-9A-Fa-f]{2}:){19}[0-9A-Fa-f]{2}' keystore-info.txt | sed 's/^SHA1: *//' || true)"
+          SHA256="$(grep -m1 -oE 'SHA256: *([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}' keystore-info.txt | sed 's/^SHA256: *//' || true)"
+          if [ -z "${SHA1}" ] || [ -z "${SHA256}" ]; then
+            cat keystore-info.txt
+            echo "::error::Could not read the certificate fingerprints from the keystore."
+            exit 1
+          fi
+          echo "SHA1=${SHA1}" >> "$GITHUB_ENV"
+          echo "SHA256=${SHA256}" >> "$GITHUB_ENV"
+          {
+            echo "### Release signing certificate"
+            echo ""
+            echo "| | Fingerprint |"
+            echo "|---|---|"
+            echo "| SHA-1 | \`${SHA1}\` |"
+            echo "| SHA-256 | \`${SHA256}\` |"
+            echo ""
+            echo "These must be registered for \`com.anilord.app\` in the Firebase"
+            echo "project (Project settings -> Your apps -> Android) for Google"
+            echo "sign-in to work."
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the signing key is the one registered for Google sign-in
+        run: |
+          set -euo pipefail
+          cat > registered-hashes.py <<'PY'
+          import json, re
+          data = json.load(open('android/app/google-services.json'))
+          found = set()
+          for client in data.get('client', []):
+              for entry in client.get('oauth_client', []):
+                  if entry.get('client_type') != 1:
+                      continue
+                  android = entry.get('android_info') or {}
+                  if android.get('package_name') != 'com.anilord.app':
+                      continue
+                  value = (android.get('certificate_hash') or '').lower()
+                  value = re.sub(r'[^0-9a-f]', '', value)
+                  if value:
+                      found.add(value)
+          print(' '.join(sorted(found)))
+          PY
+          REGISTERED="$(python3 registered-hashes.py)"
+          if [ -z "${REGISTERED}" ]; then
+            echo "::error::android/app/google-services.json has no android oauth_client for com.anilord.app; Google sign-in cannot work."
+            exit 1
+          fi
+          ACTUAL="$(printf '%s' "${SHA1}" | tr -d ':' | tr 'A-F' 'a-f')"
+          if printf ' %s ' "${REGISTERED}" | grep -q " ${ACTUAL} "; then
+            echo "Signing key matches the registered android oauth_client."
+            exit 0
+          fi
+          {
+            echo "### Signing key does not match google-services.json"
+            echo ""
+            echo "Keystore SHA-1: \`${SHA1}\`"
+            echo ""
+            echo "Registered hashes: \`${REGISTERED}\`"
+            echo ""
+            echo "Google sign-in fails with a configuration error on any build"
+            echo "whose signing key is not registered for the Android app."
+            echo ""
+            echo "If Google Play re-signs this app, register the Play App Signing"
+            echo "key in Firebase as well; otherwise add the SHA-1 above and"
+            echo "download google-services.json again."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::Release keystore SHA-1 ${ACTUAL} is not registered in android/app/google-services.json (${REGISTERED}). Google sign-in will fail on these APKs unless Play re-signs them with a registered key."
 
       - name: Build split APKs (arm64-v8a, armeabi-v7a)
         run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
@@ -102,32 +207,32 @@ jobs:
           mv app-armeabi-v7a-release.apk "Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk"
           mv app-release.apk "Anilord-v${{ steps.version.outputs.version }}-universal.apk"
 
-      - name: Report signing certificate
-        continue-on-error: true
+      - name: Verify the built APKs carry the keystore certificate
         run: |
+          set -euo pipefail
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           APKSIGNER="$(find "$SDK" -name apksigner -type f 2>/dev/null | sort -V | tail -1)"
-          echo "apksigner: ${APKSIGNER:-not found}"
-          if [ -f android/key.properties ]; then
-            SIGNING="repository keystore (stable across builds)"
-          else
-            SIGNING="runner debug key (NOT stable - add KEYSTORE_BASE64 and friends)"
+          if [ -z "${APKSIGNER}" ]; then
+            echo "::warning::apksigner not found; skipping the APK certificate check."
+            exit 0
           fi
-          echo "Signing: $SIGNING"
-          {
-            echo "### Signing"
-            echo ""
-            echo "Package: com.anilord.app"
-            echo ""
-            echo "Key: $SIGNING"
-            echo ""
-          } >> "$GITHUB_STEP_SUMMARY"
-          for apk in build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk; do
-            echo "== ${apk}"
-            if [ -n "$APKSIGNER" ]; then
-              "$APKSIGNER" verify --print-certs "$apk" 2>/dev/null | grep -E "Signer #1 certificate (DN|SHA-1|SHA-256) digest" || echo "no certificate lines"
+          EXPECTED="$(printf '%s' "${SHA1}" | tr -d ':' | tr 'A-F' 'a-f')"
+          FAILED=0
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            ACTUAL="$("$APKSIGNER" verify --print-certs "$apk" 2>/dev/null \
+              | { grep -m1 -iE 'certificate.*SHA-1 digest' || true; } \
+              | awk -F': ' '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')"
+            if [ "${ACTUAL}" = "${EXPECTED}" ]; then
+              echo "OK $(basename "$apk") ${ACTUAL}"
+            else
+              echo "MISMATCH $(basename "$apk") got=${ACTUAL:-none} want=${EXPECTED}"
+              FAILED=1
             fi
           done
+          if [ "${FAILED}" -ne 0 ]; then
+            echo "::error::An APK was not signed with the release keystore; Google sign-in would fail on it."
+            exit 1
+          fi
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7

@@ -819,6 +819,9 @@
   "authDisplayNameTooShort": "At least 2 characters",
   "authDisplayNameTooLong": "At most 30 characters",
   "authErrorGoogleSignIn": "Google sign-in failed. Please try again.",
+  "authErrorGoogleConfig": "Google sign-in is misconfigured in this build. Make sure the app is the official build.",
+  "authErrorGoogleNetwork": "Google could not be reached. Check your connection and try again.",
+  "authErrorGoogleToken": "Google did not return sign-in data. Update Google Play services and try again.",
   "authErrorUsernameCooldown": "You can change your username from {date}.",
   "@authErrorUsernameCooldown": {
     "placeholders": {

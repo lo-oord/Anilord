@@ -3128,6 +3128,24 @@ abstract class AppLocalizations {
   /// **'تعذر تسجيل الدخول بجوجل. حاول مجددًا.'**
   String get authErrorGoogleSignIn;
 
+  /// No description provided for @authErrorGoogleConfig.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعداد تسجيل الدخول بجوجل غير صحيح في هذا الإصدار. تأكد من تحديث التطبيق من المصدر الرسمي.'**
+  String get authErrorGoogleConfig;
+
+  /// No description provided for @authErrorGoogleNetwork.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الوصول إلى جوجل. تحقق من اتصالك ثم حاول مجددًا.'**
+  String get authErrorGoogleNetwork;
+
+  /// No description provided for @authErrorGoogleToken.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يصدر جوجل بيانات الدخول. حدّث خدمات جوجل بلاي ثم حاول مجددًا.'**
+  String get authErrorGoogleToken;
+
   /// No description provided for @authErrorUsernameCooldown.
   ///
   /// In ar, this message translates to:

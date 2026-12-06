@@ -44,6 +44,18 @@ final class AuthGoogleSignInFailure extends AuthFailure {
   const AuthGoogleSignInFailure();
 }
 
+/// The Google client is misconfigured for this build: the signing key is not
+/// registered, the OAuth client or the server client id is wrong, or the
+/// provider is disabled. Only a new build can fix it.
+final class AuthGoogleConfigurationFailure extends AuthFailure {
+  const AuthGoogleConfigurationFailure();
+}
+
+/// Google could not be reached or the flow was interrupted.
+final class AuthGoogleNetworkFailure extends AuthFailure {
+  const AuthGoogleNetworkFailure();
+}
+
 /// The handle was already changed within the last 14 days.
 final class AuthUsernameCooldownFailure extends AuthFailure {
   const AuthUsernameCooldownFailure({required this.nextAllowed});
@@ -79,6 +91,12 @@ final class AuthGoogleCancelledFailure extends AuthFailure {
 /// Google Play Services is missing or out of date.
 final class AuthPlayServicesFailure extends AuthFailure {
   const AuthPlayServicesFailure();
+}
+
+/// The Google ID token was never issued, so there is nothing to sign in with.
+/// A configuration problem in disguise.
+final class AuthGoogleMissingTokenFailure extends AuthFailure {
+  const AuthGoogleMissingTokenFailure();
 }
 
 /// Too many attempts; the backend asks to wait before trying again.

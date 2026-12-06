@@ -1727,6 +1727,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Google sign-in failed. Please try again.';
 
   @override
+  String get authErrorGoogleConfig =>
+      'Google sign-in is misconfigured in this build. Make sure the app is the official build.';
+
+  @override
+  String get authErrorGoogleNetwork =>
+      'Google could not be reached. Check your connection and try again.';
+
+  @override
+  String get authErrorGoogleToken =>
+      'Google did not return sign-in data. Update Google Play services and try again.';
+
+  @override
   String authErrorUsernameCooldown(String date) {
     return 'You can change your username from $date.';
   }
