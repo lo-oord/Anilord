@@ -422,3 +422,42 @@ describe('everything else stays closed', () => {
     await assertFails(getDoc(doc(db, 'catalogue/one-piece')));
   });
 });
+
+describe('the exact payload a brand-new Google account writes', () => {
+  it('accepts the profile and handle in one transaction', async () => {
+    const db = aliceDb();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users/alice'), {
+      displayName: 'Alice',
+      username: 'alice1',
+      email: 'alice@example.com',
+      providers: ['google'],
+      syncEnabled: true,
+      profileComplete: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'usernames/alice1'), {
+      uid: 'alice',
+      createdAt: serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(getDoc(doc(db, 'users/alice')));
+  });
+
+  it('rejects the profile when the handle is not claimed with it', async () => {
+    const db = aliceDb();
+    await assertFails(
+      setDoc(doc(db, 'users/alice'), {
+        displayName: 'Alice',
+        username: 'alice1',
+        email: 'alice@example.com',
+        providers: ['google'],
+        syncEnabled: true,
+        profileComplete: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+});
