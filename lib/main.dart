@@ -78,13 +78,11 @@ Future<void> main() async {
   await openDownloadStorage();
   await openLibraryStorage();
   await openWatchStatsStorage();
-  await _backfillWatchStats();
   try {
     await NotificationStore.open();
   } on Object {
     // The centre stays empty when storage cannot open.
   }
-  await _startNotifications(preferences);
 
   runApp(
     ProviderScope(
@@ -92,6 +90,19 @@ Future<void> main() async {
       child: const AnilordApp(),
     ),
   );
+
+  // Nothing below is needed for the first frame: the statistics backfill, the
+  // notification channels and the first episode check all wait for it, so a
+  // cold start paints as early as the splash allows.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_afterFirstFrame(preferences));
+  });
+}
+
+/// Deferred start-up work, run once the first frame is on screen.
+Future<void> _afterFirstFrame(SharedPreferences preferences) async {
+  await _backfillWatchStats();
+  await _startNotifications(preferences);
 }
 
 /// Decodes the splash mark before the first frame, so the hand-off from the

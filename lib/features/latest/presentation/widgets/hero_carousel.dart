@@ -98,6 +98,12 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
 
   Future<void> _advance() async {
     if (!mounted || widget.items.isEmpty) return;
+    // A hidden tab keeps its widgets alive; its rotation must not keep
+    // animating behind the screen the person is actually looking at.
+    if (!TickerMode.valuesOf(context).enabled) {
+      _restart();
+      return;
+    }
     await _controller.nextPage(duration: _slide, curve: Curves.easeInOutCubic);
     _restart();
   }
