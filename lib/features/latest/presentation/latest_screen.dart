@@ -18,6 +18,7 @@ import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
+import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
@@ -368,6 +369,10 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       pending: !_settled.contains(item.episodeRef.opaque),
       heroTag: item.episodeRef.opaque,
       onTap: () => showEpisodeActionSheet(context, item),
+      onLongPress: () {
+        unawaited(cardLongPressHaptic());
+        unawaited(showLatestEpisodeActions(context, ref, item));
+      },
     );
     final bool isNew = _entered.add(item.episodeRef.opaque);
     if (!isNew) return card;

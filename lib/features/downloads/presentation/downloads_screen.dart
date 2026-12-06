@@ -11,6 +11,7 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
@@ -716,7 +717,10 @@ class _EpisodeRow extends ConsumerWidget {
           '/watch/${item.episodeRef.opaque}',
           extra: PlayerLaunch(anime: item.anime, episodeRef: item.episodeRef),
         ),
-        onLongPress: () => onDelete(item),
+        onLongPress: () {
+          unawaited(cardLongPressHaptic());
+          unawaited(showDownloadRowActions(context, item, onDelete: onDelete));
+        },
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(
             AppSpacing.md,

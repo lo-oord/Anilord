@@ -1196,6 +1196,42 @@ abstract class AppLocalizations {
   /// **'التفاصيل'**
   String get detailsAction;
 
+  /// No description provided for @addToLibrary.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة للمكتبة'**
+  String get addToLibrary;
+
+  /// No description provided for @copyTitleAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ الاسم'**
+  String get copyTitleAction;
+
+  /// No description provided for @selectAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديد'**
+  String get selectAction;
+
+  /// No description provided for @moveToSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'نقل إلى قسم آخر'**
+  String get moveToSection;
+
+  /// No description provided for @deleteDownloadAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف التنزيل'**
+  String get deleteDownloadAction;
+
+  /// No description provided for @continueAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'متابعة المشاهدة'**
+  String get continueAction;
+
   /// No description provided for @settingsSectionAbout.
   ///
   /// In ar, this message translates to:

@@ -9,7 +9,10 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'dart:async';
+
 import 'package:anilord/core/widgets/anime_grid_card.dart';
+import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
@@ -20,7 +23,6 @@ import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
-import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sort_sheet.dart';
 
 /// The library tab: four shelves of saved titles, live from the local
@@ -341,7 +343,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 }
 
-class _SectionList extends StatelessWidget {
+class _SectionList extends ConsumerWidget {
   const _SectionList({
     required this.section,
     required this.layout,
@@ -367,7 +369,7 @@ class _SectionList extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
@@ -429,7 +431,10 @@ class _SectionList extends StatelessWidget {
               '/anime/${entry.animeRef.opaque}',
               extra: entry.snapshot,
             ),
-            onLongPress: () => showLibrarySheet(context, entry.snapshot),
+            onLongPress: () {
+              unawaited(cardLongPressHaptic());
+              unawaited(showLibraryCardActions(context, ref, entry));
+            },
           );
         },
       );
@@ -453,15 +458,16 @@ class _SectionList extends StatelessWidget {
 
         return Column(
           children: <Widget>[
-            GestureDetector(
-              onLongPress: () => showLibrarySheet(context, entry.snapshot),
-              child: AnimeListCard.anime(
-                anime: entry.snapshot,
-                onTap: () => context.push(
-                  '/anime/${entry.animeRef.opaque}',
-                  extra: entry.snapshot,
-                ),
+            AnimeListCard.anime(
+              anime: entry.snapshot,
+              onTap: () => context.push(
+                '/anime/${entry.animeRef.opaque}',
+                extra: entry.snapshot,
               ),
+              onLongPress: () {
+                unawaited(cardLongPressHaptic());
+                unawaited(showLibraryCardActions(context, ref, entry));
+              },
             ),
             if (last != null)
               Padding(

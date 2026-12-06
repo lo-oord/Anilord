@@ -17,6 +17,7 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
@@ -286,6 +287,10 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
                               width: posterWidth,
                               height: posterHeight,
                               onTap: () => _openDetails(card),
+                              onLongPress: () {
+                                unawaited(cardLongPressHaptic());
+                                unawaited(showHeroActions(context, ref, card));
+                              },
                             );
                           },
                     ),
@@ -476,12 +481,14 @@ class _Poster extends StatelessWidget {
     required this.width,
     required this.height,
     required this.onTap,
+    required this.onLongPress,
   });
 
   final AnimeSummary item;
   final double width;
   final double height;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -490,6 +497,7 @@ class _Poster extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: GestureDetector(
         onTap: onTap,
+        onLongPress: onLongPress,
         behavior: HitTestBehavior.opaque,
         child: DecoratedBox(
           decoration: BoxDecoration(

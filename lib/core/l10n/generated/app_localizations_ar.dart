@@ -632,6 +632,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get detailsAction => 'التفاصيل';
 
   @override
+  String get addToLibrary => 'إضافة للمكتبة';
+
+  @override
+  String get copyTitleAction => 'نسخ الاسم';
+
+  @override
+  String get selectAction => 'تحديد';
+
+  @override
+  String get moveToSection => 'نقل إلى قسم آخر';
+
+  @override
+  String get deleteDownloadAction => 'حذف التنزيل';
+
+  @override
+  String get continueAction => 'متابعة المشاهدة';
+
+  @override
   String get settingsSectionAbout => 'حول التطبيق';
 
   @override

@@ -20,7 +20,7 @@ import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_grid_card.dart';
-import 'package:anilord/core/utils/copy_title.dart';
+import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
@@ -701,7 +701,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     );
     return Column(
       children: [
-        AnimeListCard.anime(anime: item, onTap: () => _openDetails(item)),
+        AnimeListCard.anime(
+          anime: item,
+          onTap: () => _openDetails(item),
+          onLongPress: () {
+            unawaited(cardLongPressHaptic());
+            unawaited(showAnimeCardActions(context, ref, item));
+          },
+        ),
         if (index != loaded - 1) const AppCardDivider(),
       ],
     );
@@ -748,7 +755,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           return AnimeGridCard(
             anime: item,
             onTap: () => _openDetails(item),
-            onLongPress: () => copyAnimeTitle(context, item.title),
+            onLongPress: () {
+              unawaited(cardLongPressHaptic());
+              unawaited(showAnimeCardActions(context, ref, item));
+            },
           );
         },
         firstPageProgressIndicatorBuilder: (BuildContext context) =>
@@ -792,7 +802,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           return AnimeGridCard(
             anime: item,
             onTap: () => _openDetails(item),
-            onLongPress: () => copyAnimeTitle(context, item.title),
+            onLongPress: () {
+              unawaited(cardLongPressHaptic());
+              unawaited(showAnimeCardActions(context, ref, item));
+            },
           );
         },
         firstPageProgressIndicatorBuilder: (BuildContext context) =>
@@ -845,6 +858,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                 AnimeListCard.anime(
                   anime: item,
                   onTap: () => _openDetails(item),
+                  onLongPress: () {
+                    unawaited(cardLongPressHaptic());
+                    unawaited(showAnimeCardActions(context, ref, item));
+                  },
                 ),
                 if (index != loaded - 1) const AppCardDivider(),
               ],

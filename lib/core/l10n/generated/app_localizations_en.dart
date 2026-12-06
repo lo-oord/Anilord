@@ -442,7 +442,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get libraryRemoved => 'Removed from library';
+  String get libraryRemoved => 'Removed from the library';
 
   @override
   String get undo => 'Undo';
@@ -623,6 +623,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get detailsAction => 'Details';
+
+  @override
+  String get addToLibrary => 'Add to library';
+
+  @override
+  String get copyTitleAction => 'Copy name';
+
+  @override
+  String get selectAction => 'Select';
+
+  @override
+  String get moveToSection => 'Move to another section';
+
+  @override
+  String get deleteDownloadAction => 'Delete download';
+
+  @override
+  String get continueAction => 'Continue watching';
 
   @override
   String get settingsSectionAbout => 'About';

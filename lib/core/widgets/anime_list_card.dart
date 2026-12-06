@@ -6,7 +6,6 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
-import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/relative_time.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
@@ -27,6 +26,7 @@ class AnimeListCard extends StatefulWidget {
     this.releasedAt,
     this.pending = false,
     this.onTap,
+    this.onLongPress,
     super.key,
   });
 
@@ -35,8 +35,10 @@ class AnimeListCard extends StatefulWidget {
     bool pending = false,
     String? heroTag,
     VoidCallback? onTap,
+    VoidCallback? onLongPress,
     Key? key,
   }) : this._(
+         onLongPress: onLongPress,
          key: key,
          pending: pending,
          variant: AnimeCardVariant.episode,
@@ -53,8 +55,10 @@ class AnimeListCard extends StatefulWidget {
   AnimeListCard.anime({
     required AnimeSummary anime,
     VoidCallback? onTap,
+    VoidCallback? onLongPress,
     Key? key,
   }) : this._(
+         onLongPress: onLongPress,
          key: key,
          variant: AnimeCardVariant.anime,
          title: anime.title,
@@ -84,6 +88,9 @@ class AnimeListCard extends StatefulWidget {
   final bool pending;
   final VoidCallback? onTap;
 
+  /// The context actions of this card; the shared sheet, wired by the page.
+  final VoidCallback? onLongPress;
+
   @override
   State<AnimeListCard> createState() => _AnimeListCardState();
 }
@@ -106,8 +113,7 @@ class _AnimeListCardState extends State<AnimeListCard> {
       curve: AppCurves.standard,
       child: InkWell(
         onTap: widget.onTap,
-        // A long press is the quiet way to take the title with you.
-        onLongPress: () => copyAnimeTitle(context, widget.title),
+        onLongPress: widget.onLongPress,
         onHighlightChanged: (bool highlighted) =>
             setState(() => _pressed = highlighted),
         borderRadius: AppRadii.largeShape,

@@ -7,8 +7,8 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/card_actions_sheet.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/library/data/continue_watching.dart';
@@ -62,39 +62,6 @@ class ContinueWatchingRow extends ConsumerWidget {
   }
 }
 
-/// One row of the action sheet. It carries its own context so the sheet is
-/// popped on the navigator that opened it, never on the page underneath.
-class _SheetAction extends StatelessWidget {
-  const _SheetAction({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.destructive = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final _Action value;
-  final bool destructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      leading: Icon(
-        icon,
-        size: 20,
-        color: destructive ? scheme.error : scheme.onSurfaceVariant,
-      ),
-      title: Text(
-        label,
-        style: TextStyle(color: destructive ? scheme.error : null),
-      ),
-      onTap: () => Navigator.of(context).pop(value),
-    );
-  }
-}
-
 class _Card extends ConsumerWidget {
   const _Card({super.key, required this.entry, required this.width});
 
@@ -113,49 +80,58 @@ class _Card extends ConsumerWidget {
     final ContinueWatchingController controller = ref.read(
       continueWatchingProvider.notifier,
     );
-    final _Action? action = await AppSheets.show<_Action>(
+    await showCardActions(
       context,
-      title: l10n.continueWatchingSection,
-      subtitle: entry.launch.anime.title,
-      children: <Widget>[
-        _SheetAction(
-          icon: PhosphorIconsRegular.eyeSlash,
-          label: l10n.continueRemove,
-          value: _Action.remove,
-          destructive: true,
+      title: entry.animeTitle,
+      coverUrl: entry.coverUrl,
+      subtitle: l10n.continueWatchingSection,
+      actions: <CardAction>[
+        CardAction(
+          icon: PhosphorIconsFill.play,
+          label: l10n.continueAction,
+          onSelected: () => _open(context),
         ),
-        _SheetAction(
+        CardAction(
+          icon: PhosphorIconsRegular.info,
+          label: l10n.detailsAction,
+          onSelected: () => context.push('/anime/${entry.animeRef.opaque}'),
+        ),
+        CardAction(
           icon: PhosphorIconsRegular.checkCircle,
           label: l10n.markWatchedAction,
-          value: _Action.watched,
+          onSelected: () => _guard(
+            context,
+            l10n,
+            () => controller.markWatched(entry.progress),
+          ),
+        ),
+        CardAction(
+          icon: PhosphorIconsRegular.eyeSlash,
+          label: l10n.continueRemove,
+          destructive: true,
+          onSelected: () {
+            // The toast goes up first, while the card still has a context:
+            // the shelf empties itself out from under this widget one frame
+            // later.
+            if (context.mounted) {
+              AppToast.show(
+                context,
+                l10n.continueRemoved,
+                actionLabel: l10n.undo,
+                onAction: () => unawaited(controller.restore(entry.animeRef)),
+              );
+            }
+            unawaited(
+              _guard(
+                context,
+                l10n,
+                () => controller.hide(entry.animeRef),
+              ),
+            );
+          },
         ),
       ],
     );
-    if (action == null || !context.mounted) return;
-    switch (action) {
-      case _Action.remove:
-        // The toast goes up first, while the card still has a context: the
-        // shelf empties itself out from under this widget one frame later.
-        if (context.mounted) {
-          AppToast.show(
-            context,
-            l10n.continueRemoved,
-            actionLabel: l10n.undo,
-            onAction: () => unawaited(controller.restore(entry.animeRef)),
-          );
-        }
-        await _guard(
-          context,
-          l10n,
-          () => controller.hide(entry.animeRef),
-        );
-      case _Action.watched:
-        await _guard(
-          context,
-          l10n,
-          () => controller.markWatched(entry.progress),
-        );
-    }
   }
 
   /// An action that fails reports itself instead of taking the app down with
@@ -282,4 +258,3 @@ class _Card extends ConsumerWidget {
   }
 }
 
-enum _Action { remove, watched }
