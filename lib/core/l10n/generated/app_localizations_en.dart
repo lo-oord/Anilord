@@ -582,6 +582,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sources you don\'t pick are fully switched off.';
 
   @override
+  String get contentBlockedTitle => 'This title is hidden';
+
+  @override
+  String get contentBlockedBody => 'It is kept behind the +18 content setting.';
+
+  @override
   String get adultContentTitle => '+18 content';
 
   @override

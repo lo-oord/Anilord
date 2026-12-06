@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/session/session_providers.dart';
+import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/providers.dart';
@@ -114,10 +115,20 @@ final downloadProbeProvider = Provider<DownloadProbe>((ref) {
 /// the downloader is being rebuilt for a new source list.
 final downloadItemsProvider = StreamProvider<List<DownloadItem>>((ref) async* {
   ref.keepAlive();
+  final ContentGate gate = ref.watch(contentGateProvider);
   final DownloadStore store = await ref.watch(
     downloadStoreFutureProvider.future,
   );
-  yield* store.watch();
+  // Only the page is filtered: the downloads themselves keep running and the
+  // files stay on disk for when the setting returns.
+  yield* store.watch().map(
+    (List<DownloadItem> items) => List<DownloadItem>.unmodifiable(
+      <DownloadItem>[
+        for (final DownloadItem item in items)
+          if (!gate.hidesSummary(item.anime)) item,
+      ],
+    ),
+  );
 });
 
 /// Downloads that are queued or running, for the small badges.

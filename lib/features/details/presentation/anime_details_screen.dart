@@ -12,6 +12,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
@@ -113,6 +114,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final AsyncValue<AnimeDetails> detailsAsync = ref.watch(
       animeDetailsProvider(animeRef),
     );
+    // Any route can carry a handle: a deep link, a notification, a stored
+    // search. The gate answers here, so the page never even paints.
+    if (detailsAsync.error is RestrictedContentFailure) {
+      return _blocked(l10n);
+    }
     final AsyncValue<List<Episode>> episodesAsync = ref.watch(
       animeEpisodesProvider(animeRef),
     );
@@ -394,6 +400,58 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     } else {
       context.go(AppRoutes.latest);
     }
+  }
+
+  Widget _blocked(AppLocalizations l10n) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  PhosphorIconsRegular.shieldCheck,
+                  size: 42,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  l10n.contentBlockedTitle,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  l10n.contentBlockedBody,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                OutlinedButton(
+                  onPressed: () => context.canPop()
+                      ? context.pop()
+                      : context.go(AppRoutes.latest),
+                  style: OutlinedButton.styleFrom(
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadii.pillShape,
+                    ),
+                  ),
+                  child: Text(l10n.backLabel),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _shell({

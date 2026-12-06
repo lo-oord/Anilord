@@ -262,6 +262,8 @@
   "settingsSectionAppearance": "الظهور والعرض",
   "settingsSectionContent": "المحتوى المعروض",
   "contentSheetHint": "المصادر غير المختارة تصبح غير مفعّلة تماماً.",
+  "contentBlockedTitle": "هذا المحتوى محجوب",
+  "contentBlockedBody": "هو محجوب بسبب إعداد المحتوى +18.",
   "adultContentTitle": "المحتوى +18",
   "adultContentHint": "غير متاح لأقل من 18 سنة",
   "adultLockedToast": "غير متاح لأقل من 18 سنة",

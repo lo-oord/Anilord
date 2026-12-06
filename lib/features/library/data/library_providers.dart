@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce/hive.dart';
 
 import 'package:anilord/core/session/session_providers.dart';
+import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/features/library/data/hive_library_repository.dart';
 import 'package:anilord/features/library/data/hive_watch_progress_repository.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
@@ -37,8 +38,18 @@ final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
   return repository;
 });
 
+/// The library as this account may see it: a hidden work stays in storage and
+/// returns the moment the +18 setting is enabled again.
 final libraryEntriesProvider = StreamProvider<List<LibraryEntry>>((ref) {
-  return ref.watch(libraryRepositoryProvider).watchAll();
+  final ContentGate gate = ref.watch(contentGateProvider);
+  return ref.watch(libraryRepositoryProvider).watchAll().map(
+    (List<LibraryEntry> entries) => List<LibraryEntry>.unmodifiable(
+      <LibraryEntry>[
+        for (final LibraryEntry entry in entries)
+          if (!gate.hidesSummary(entry.snapshot)) entry,
+      ],
+    ),
+  );
 });
 
 final watchProgressRepositoryProvider = Provider<WatchProgressRepository>((

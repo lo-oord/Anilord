@@ -262,6 +262,8 @@
   "settingsSectionAppearance": "Appearance & display",
   "settingsSectionContent": "Content shown",
   "contentSheetHint": "Sources you don't pick are fully switched off.",
+  "contentBlockedTitle": "This title is hidden",
+  "contentBlockedBody": "It is kept behind the +18 content setting.",
   "adultContentTitle": "+18 content",
   "adultContentHint": "Not available under 18",
   "adultLockedToast": "Not available under 18",

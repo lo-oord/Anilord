@@ -589,6 +589,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get contentSheetHint => 'المصادر غير المختارة تصبح غير مفعّلة تماماً.';
 
   @override
+  String get contentBlockedTitle => 'هذا المحتوى محجوب';
+
+  @override
+  String get contentBlockedBody => 'هو محجوب بسبب إعداد المحتوى +18.';
+
+  @override
   String get adultContentTitle => 'المحتوى +18';
 
   @override

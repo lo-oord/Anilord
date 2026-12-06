@@ -1112,6 +1112,18 @@ abstract class AppLocalizations {
   /// **'المصادر غير المختارة تصبح غير مفعّلة تماماً.'**
   String get contentSheetHint;
 
+  /// No description provided for @contentBlockedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا المحتوى محجوب'**
+  String get contentBlockedTitle;
+
+  /// No description provided for @contentBlockedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هو محجوب بسبب إعداد المحتوى +18.'**
+  String get contentBlockedBody;
+
   /// No description provided for @adultContentTitle.
   ///
   /// In ar, this message translates to:

@@ -23,6 +23,11 @@ final class NoServersFailure extends AnimeFailure {
   const NoServersFailure();
 }
 
+/// The work exists but the content gate keeps it out of this account's view.
+final class RestrictedContentFailure extends AnimeFailure {
+  const RestrictedContentFailure();
+}
+
 /// The answer was unusable, or nothing answered at all.
 final class UnexpectedFailure extends AnimeFailure {
   const UnexpectedFailure();

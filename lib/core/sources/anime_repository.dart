@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
@@ -27,12 +28,19 @@ class AnimeRepository {
     required List<AnimeSource> sources,
     FeedCache? feedCache,
     this.timeout = const Duration(seconds: 15),
+    ContentGate Function()? gate,
   }) : _sources = List<AnimeSource>.unmodifiable(sources),
+       _gateOf = gate ?? (() => ContentGate.open),
        _feedCache = feedCache ?? FeedCache();
 
   final List<AnimeSource> _sources;
+  final ContentGate Function() _gateOf;
   final FeedCache _feedCache;
   final Duration timeout;
+
+  /// The account's content gate, read on every use so a toggle applies at
+  /// once instead of waiting for a new repository.
+  ContentGate get gate => _gateOf();
 
   /// The one resolver every player and download reads streams from.
   late final StreamResolver resolver = StreamResolver(load: servers);
@@ -53,10 +61,15 @@ class AnimeRepository {
     (source, page) => source.getLatestEpisodes(page),
     latest: true,
     dateOf: (item) => item.releasedAt,
+    visible: (item) =>
+        gate.allows(genres: item.genres, title: item.animeTitle),
   );
 
-  _Feed<AnimeSummary> _newFeaturedFeed() =>
-      _Feed<AnimeSummary>(this, (source, page) => source.getFeatured(page));
+  _Feed<AnimeSummary> _newFeaturedFeed() => _Feed<AnimeSummary>(
+    this,
+    (source, page) => source.getFeatured(page),
+    visible: (item) => gate.allows(genres: item.genres, title: item.title),
+  );
 
   /// Drops every in-memory answer and page cursor, so the next request reads
   /// the catalogues afresh. Used by «مسح ذاكرة التخزين المؤقت».
@@ -94,12 +107,14 @@ class AnimeRepository {
   Future<PagedResult<LatestEpisode>?> cachedLatest() async {
     final rows = await _feedCache.read('latest');
     if (rows == null || rows.isEmpty) return null;
-    return PagedResult<LatestEpisode>(
-      items: <LatestEpisode>[
-        for (final row in rows) LatestEpisode.fromJson(row),
-      ],
-      hasNextPage: true,
-    );
+    final List<LatestEpisode> items = <LatestEpisode>[];
+    for (final row in rows) {
+      final LatestEpisode item = LatestEpisode.fromJson(row);
+      if (gate.allows(genres: item.genres, title: item.animeTitle)) {
+        items.add(item);
+      }
+    }
+    return PagedResult<LatestEpisode>(items: items, hasNextPage: true);
   }
 
   Future<PagedResult<LatestEpisode>> nextLatestEpisodes() =>
@@ -127,7 +142,9 @@ class AnimeRepository {
     final rows = await _feedCache.read('featured');
     if (rows == null || rows.isEmpty) return null;
     return PagedResult<AnimeSummary>(
-      items: <AnimeSummary>[for (final row in rows) AnimeSummary.fromJson(row)],
+      items: gate.filter(<AnimeSummary>[
+        for (final row in rows) AnimeSummary.fromJson(row),
+      ]),
       hasNextPage: true,
     );
   }
@@ -144,6 +161,7 @@ class AnimeRepository {
       _searchFeed = _Feed<AnimeSummary>(
         this,
         (source, page) => source.search(query, filters, page),
+        visible: (item) => gate.allows(genres: item.genres, title: item.title),
       );
     }
     return _searchFeed!.load(next: false);
@@ -161,6 +179,7 @@ class AnimeRepository {
       _searchFeed = _Feed<AnimeSummary>(
         this,
         (source, page) => source.search(query, filters, page),
+        visible: (item) => gate.allows(genres: item.genres, title: item.title),
       );
     }
     return _searchFeed!.batches();
@@ -201,6 +220,7 @@ class AnimeRepository {
         )) {
           continue;
         }
+        if (!gate.allows(genres: item.genres, title: item.title)) continue;
         pool.add(item);
       }
       if (!result.hasNextPage) break;
@@ -221,8 +241,16 @@ class AnimeRepository {
       () => source.getDetails(ref),
       'details',
     );
-    _store(key, details);
-    return details;
+    // A deep link, a notification or an old route can carry any handle: the
+    // gate answers before the page is allowed to exist.
+    if (gate.hidesSummary(details.summary)) {
+      throw const RestrictedContentFailure();
+    }
+    final allowed = details.related.isEmpty
+        ? details
+        : details.copyWith(related: gate.filter(details.related));
+    _store(key, allowed);
+    return allowed;
   }
 
   /// Reads the episodes of [ref] from its own catalogue.
@@ -367,10 +395,19 @@ class _CacheEntry {
 
 /// Keeps one independent page cursor per catalogue and merges the results.
 class _Feed<T extends Object> {
-  _Feed(this._repository, this._fetch, {this.latest = false, this.dateOf});
+  _Feed(
+    this._repository,
+    this._fetch, {
+    this.latest = false,
+    this.dateOf,
+    this.visible,
+  });
 
   final AnimeRepository _repository;
   final Future<PagedResult<T>> Function(AnimeSource source, int page) _fetch;
+
+  /// Items the content gate keeps out of the feed.
+  final bool Function(T item)? visible;
 
   /// Latest feeds order by release date when every item has one.
   final bool latest;
@@ -445,11 +482,17 @@ class _Feed<T extends Object> {
       _hasMore[sourceId] = false;
       return;
     }
+    final List<T> items = visible == null
+        ? result.items
+        : <T>[
+            for (final T item in result.items)
+              if (visible!(item)) item,
+          ];
     _cursors[sourceId] = page;
     _hasMore[sourceId] = result.hasNextPage;
     _lists[sourceId] = page == 0
-        ? <T>[...result.items]
-        : <T>[...?_lists[sourceId], ...result.items];
+        ? <T>[...items]
+        : <T>[...?_lists[sourceId], ...items];
   }
 
   PagedResult<T> _snapshot() {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
+import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/extractors/video_extractors.dart';
 import 'package:anilord/core/sources/latest_enricher.dart';
@@ -27,6 +28,7 @@ import 'package:anilord/core/sources/support/source_http.dart';
 /// inside its own isolate.
 AnimeRepository buildAnimeRepository({
   SourceConfig config = SourceConfig.bundled,
+  ContentGate Function()? gate,
 }) {
   final extraction = VideoExtraction(SourceHttp.mediaClient());
   final firestore = FirestoreClient(SourceHttp.jsonClient());
@@ -61,14 +63,23 @@ AnimeRepository buildAnimeRepository({
   addCartoon('cartoon-sp', CartoonCatalogue.spaceToonGo);
   addCartoon('cartoon-tg', CartoonCatalogue.classic);
 
-  return AnimeRepository(sources: List<AnimeSource>.unmodifiable(sources));
+  return AnimeRepository(
+    sources: List<AnimeSource>.unmodifiable(sources),
+    gate: gate,
+  );
 }
 
 /// The single repository every screen reads from. It is rebuilt when the
 /// remote configuration changes, so a new domain applies without a restart.
 final animeRepositoryProvider = Provider<AnimeRepository>((ref) {
   final SourceConfig config = ref.watch(effectiveSourceConfigProvider);
-  return buildAnimeRepository(config: config);
+  // Rebuild on a gate change so every cached feed is refilled under the new
+  // rule; the gate itself is read per call, so nothing stale can slip through.
+  ref.watch(contentGateProvider);
+  return buildAnimeRepository(
+    config: config,
+    gate: () => ref.read(contentGateProvider),
+  );
 });
 
 /// Reads the fields the latest feed leaves out, three titles at a time.

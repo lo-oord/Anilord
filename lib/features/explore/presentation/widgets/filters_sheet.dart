@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/constants/genre_catalog.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -43,6 +44,21 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
       widget.initial.yearFrom != null || widget.initial.yearTo != null;
 
   int get _yearMax => DateTime.now().year;
+
+  /// The catalogue minus whatever the +18 gate keeps hidden; the choice
+  /// already stored is dropped as well, so a filter can never keep an adult
+  /// genre alive after the setting is turned off.
+  List<String> _visibleGenres() {
+    final ContentGate gate = ref.watch(contentGateProvider);
+    final List<String> visible = <String>[
+      for (final String genre in genreCatalog)
+        if (!gate.hides(genres: <String>[genre], title: '')) genre,
+    ];
+    if (gate.hidesAdult) {
+      _genres.removeWhere((String genre) => !visible.contains(genre));
+    }
+    return visible;
+  }
 
   late double _yearFrom = (widget.initial.yearFrom ?? _yearMin).toDouble();
   late double _yearTo = (widget.initial.yearTo ?? _yearMax).toDouble();
@@ -108,7 +124,7 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
                     spacing: AppSpacing.xs,
                     runSpacing: AppSpacing.xs,
                     children: [
-                      for (final String genre in genreCatalog)
+                      for (final String genre in _visibleGenres())
                         _chip(
                           label: genre,
                           selected: _genres.contains(genre),

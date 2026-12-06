@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -79,6 +80,9 @@ class ContinueWatchingController
       throw progress.error!;
     }
     final Set<String> visible = ref.watch(visibleSourceIdsProvider);
+    // The shelf stores no genres, so the gate falls back to the title words it
+    // already has; a toggle rebuilds the shelf through this watch.
+    ref.watch(contentGateProvider);
     return _compose(progress.asData?.value ?? const <WatchProgress>[], visible);
   }
 
@@ -86,10 +90,14 @@ class ContinueWatchingController
     List<WatchProgress> progress,
     Set<String> visible,
   ) {
+    final ContentGate gate = ref.read(contentGateProvider);
     final Map<String, WatchProgress> latest = <String, WatchProgress>{};
     for (final WatchProgress item in progress) {
       if (_hidden.contains(item.animeRef.opaque)) continue;
       if (!visible.contains(item.animeRef.sourceId)) continue;
+      if (!gate.allows(genres: const <String>[], title: item.animeTitle)) {
+        continue;
+      }
       final WatchProgress? seen = latest[item.animeRef.opaque];
       if (seen == null || item.updatedAt.isAfter(seen.updatedAt)) {
         latest[item.animeRef.opaque] = item;

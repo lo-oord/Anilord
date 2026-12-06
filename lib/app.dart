@@ -8,6 +8,7 @@ import 'package:toastification/toastification.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/sources/config/source_config_provider.dart';
+import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/core/session/session_scope.dart';
@@ -170,6 +171,20 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       ref.invalidate(continueWatchingProvider);
       ref.invalidate(downloadStoreFutureProvider);
       ref.invalidate(downloadItemsProvider);
+    });
+
+    // Turning +18 content on or off, or the age lock lifting, applies to every
+    // open list at once instead of after a restart.
+    ref.listen<bool>(adultContentEnabledProvider, (bool? previous, bool next) {
+      if (previous == next) return;
+      ref.invalidate(animeRepositoryProvider);
+      ref.invalidate(latestFeedProvider);
+      ref.invalidate(featuredBatchesProvider);
+      ref.invalidate(featuredFeedProvider);
+      ref.invalidate(searchFeedProvider);
+      ref.invalidate(libraryEntriesProvider);
+      ref.invalidate(downloadItemsProvider);
+      ref.invalidate(continueWatchingProvider);
     });
 
     ref.listen<AsyncValue<List<LibraryEntry>>>(libraryEntriesProvider, (
