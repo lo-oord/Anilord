@@ -110,6 +110,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forgotPassword => 'Forgot your password?';
 
   @override
+  String get forgotPasswordHint =>
+      'That password does not match — you can reset it with a link sent to your address.';
+
+  @override
   String get signInAction => 'Sign in';
 
   @override
@@ -197,6 +201,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authErrorEmailInUse => 'That email is already registered.';
+
+  @override
+  String get registerResumeTitle => 'Finish your registration';
+
+  @override
+  String get registerEmailInUseResumeTitle => 'An unfinished registration?';
+
+  @override
+  String get registerEmailInUseResumeBody =>
+      'Sign in with the same address and password to pick up the remaining steps.';
+
+  @override
+  String get registerResumeAction => 'Sign in to finish it';
 
   @override
   String get authErrorUsernameTaken => 'That username is taken.';

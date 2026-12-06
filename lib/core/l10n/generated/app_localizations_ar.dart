@@ -119,6 +119,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get forgotPassword => 'نسيت كلمة المرور؟';
 
   @override
+  String get forgotPasswordHint =>
+      'كلمة المرور غير مطابقة — يمكنك إعادة تعيينها الآن برابط يصلك على بريدك.';
+
+  @override
   String get signInAction => 'دخول';
 
   @override
@@ -207,6 +211,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get authErrorEmailInUse => 'هذا البريد الإلكتروني مسجل بالفعل.';
+
+  @override
+  String get registerResumeTitle => 'أكمل تسجيلك';
+
+  @override
+  String get registerEmailInUseResumeTitle => 'لديك تسجيل غير مكتمل؟';
+
+  @override
+  String get registerEmailInUseResumeBody =>
+      'سجّل دخولك بنفس البريد وكلمة المرور لتكمل الخطوات المتبقية من حسابك.';
+
+  @override
+  String get registerResumeAction => 'سجّل دخولك لإكماله';
 
   @override
   String get authErrorUsernameTaken => 'اسم المستخدم هذا محجوز.';

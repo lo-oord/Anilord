@@ -109,8 +109,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // the route down to the logo.
       if (auth.isLoading) return null;
 
-      final AccountState accountState =
-          accountStateOf(auth.asData?.value);
+      final AccountState accountState = accountStateOf(auth.asData?.value);
       final bool onAuth = isAuthPath(path);
 
       // Never pull an in-progress registration off the register screen;
@@ -127,9 +126,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           // account, keeping the library and the progress on the device.
           return onAuth ? AppRoutes.latest : null;
         case AccountState.authenticatedUnverified:
-          return path == AppRoutes.verifyEmail
-              ? null
-              : AppRoutes.verifyEmail;
+          // The first missing step comes first: a registration left after the
+          // account was created resumes at the profile instead of dropping the
+          // person on the mail screen with nothing to do there.
+          if (auth.asData?.value?.profileComplete == false) {
+            return path == AppRoutes.complete ? null : AppRoutes.complete;
+          }
+          return path == AppRoutes.verifyEmail ? null : AppRoutes.verifyEmail;
         case AccountState.verifiedProfileIncomplete:
           if (path == AppRoutes.complete || path == AppRoutes.verifyEmail) {
             return null;
@@ -186,10 +189,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.complete,
         pageBuilder: (BuildContext context, GoRouterState state) {
-          final AppUser? user =
-              ref.read(authControllerProvider).asData?.value;
-          final bool google =
-              user?.providers.contains('google') ?? false;
+          final AppUser? user = ref.read(authControllerProvider).asData?.value;
+          final bool google = user?.providers.contains('google') ?? false;
           return _authTransition(
             state,
             ProfileCompletionHost(googleMode: google),

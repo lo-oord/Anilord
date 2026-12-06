@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_buttons.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_scaffold.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -84,14 +85,63 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
 
     try {
-      await ref.read(authControllerProvider.notifier).registerWithEmail(
+      await ref
+          .read(authControllerProvider.notifier)
+          .registerWithEmail(
             displayName: _displayName.text.trim(),
             username: _username.text.trim(),
             email: _email.text.trim(),
             password: password,
           );
     } on AuthFailure catch (failure) {
+      if (failure is AuthEmailInUseFailure) {
+        await _offerResume(password);
+      } else {
+        _show(failure);
+      }
+    } finally {
+      _finish();
+    }
+  }
+
+  /// An address that already exists is not a dead end: the account may be a
+  /// registration that never finished, and signing in resumes it at its first
+  /// missing step instead of showing a blank form again.
+  Future<void> _offerResume(String password) async {
+    if (!mounted) return;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final bool? resume = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.registerEmailInUseResumeTitle,
+      message: l10n.registerEmailInUseResumeBody,
+      primaryLabel: l10n.registerResumeAction,
+      primaryValue: true,
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+    );
+    if (resume != true || !mounted) return;
+
+    setState(() => _pending = _Action.email);
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .signInWithEmail(_email.text.trim(), password);
+      // The account state machine routes on to the step still missing.
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
       _show(failure);
+      if (failure is AuthInvalidCredentialsFailure) {
+        final bool? reset = await AppSheets.dialog<bool>(
+          context,
+          title: l10n.forgotPassword,
+          message: l10n.forgotPasswordHint,
+          primaryLabel: l10n.forgotPassword,
+          primaryValue: true,
+          secondaryLabel: l10n.cancel,
+          secondaryValue: false,
+        );
+        if (reset == true && mounted) context.push(AppRoutes.forgotPassword);
+      }
     } finally {
       _finish();
     }
@@ -135,10 +185,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           if (!available) {
             _takenCount++;
             if (_takenCount >= 2) {
-              _suggestions = suggestUsernames(
-                text,
-                _displayName.text.trim(),
-              );
+              _suggestions = suggestUsernames(text, _displayName.text.trim());
             }
           } else {
             _suggestions = const <String>[];
@@ -194,10 +241,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         Text(
           l10n.registerTitle,
           style: theme.textTheme.headlineMedium,
-        ).animate().fadeIn(
-              duration: 320.ms,
-              curve: AppCurves.standard,
-            ),
+        ).animate().fadeIn(duration: 320.ms, curve: AppCurves.standard),
         const SizedBox(height: AppSpacing.xxl),
         Form(
           key: _formKey,
@@ -216,8 +260,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 autofillHints: const <String>[AutofillHints.name],
                 enabled: !_busy,
                 nextFocus: _usernameFocus,
-                validator: (String? value) =>
-                    validateDisplayName(l10n, value),
+                validator: (String? value) => validateDisplayName(l10n, value),
               ),
               const SizedBox(height: AppSpacing.sm),
               AuthTextField(
@@ -278,10 +321,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           _checkingUsername
                               ? l10n.usernameChecking
                               : (_usernameAvailable == true
-                                  ? l10n.usernameAvailable
-                                  : (_usernameReason != null
-                                      ? usernameReasonMessage(l10n, _usernameReason!)
-                                      : l10n.usernameTaken)),
+                                    ? l10n.usernameAvailable
+                                    : (_usernameReason != null
+                                          ? usernameReasonMessage(
+                                              l10n,
+                                              _usernameReason!,
+                                            )
+                                          : l10n.usernameTaken)),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: _usernameAvailable == true
                                 ? theme.colorScheme.primary
@@ -337,8 +383,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 enabled: !_busy,
                 nextFocus: _confirmFocus,
                 visibilityLabel: l10n.passwordVisibility,
-                onToggleVisibility: () =>
-                    setState(() => _obscure = !_obscure),
+                onToggleVisibility: () => setState(() => _obscure = !_obscure),
                 validator: (String? value) => validatePassword(l10n, value),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -360,48 +405,48 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ],
           ),
         ).animate().fadeIn(
-              delay: 80.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 80.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
         const SizedBox(height: AppSpacing.xl),
         AuthPrimaryButton(
           label: l10n.registerAction,
           loading: _pending == _Action.email,
           onPressed: _busy ? null : _register,
         ).animate().fadeIn(
-              delay: 160.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 160.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
           child: AuthOrDivider(label: l10n.orDivider),
         ).animate().fadeIn(
-              delay: 190.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 190.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
         AuthGoogleButton(
           label: l10n.continueWithGoogle,
           loading: _pending == _Action.google,
           enabled: !_busy,
           onPressed: _signInWithGoogle,
         ).animate().fadeIn(
-              delay: 220.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 220.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
         const SizedBox(height: AppSpacing.md),
         AuthFooterPrompt(
           prompt: l10n.haveAccountPrompt,
           action: l10n.haveAccountAction,
           onPressed: _busy ? null : _back,
         ).animate().fadeIn(
-              delay: 260.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 260.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
       ],
     );
   }

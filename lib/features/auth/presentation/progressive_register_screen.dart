@@ -483,7 +483,9 @@ class _ProgressiveRegisterScreenState
       ),
       const SizedBox(height: AppSpacing.lg),
       Text(
-        _accountCreated ? l10n.completeProfileTitle : l10n.registerTitle,
+        widget.resumeMode || _accountCreated
+            ? l10n.completeProfileTitle
+            : l10n.registerTitle,
         style: theme.textTheme.headlineMedium,
       ),
       if (offline && !_accountCreated)

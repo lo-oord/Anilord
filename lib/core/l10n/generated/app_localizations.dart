@@ -242,6 +242,12 @@ abstract class AppLocalizations {
   /// **'نسيت كلمة المرور؟'**
   String get forgotPassword;
 
+  /// No description provided for @forgotPasswordHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور غير مطابقة — يمكنك إعادة تعيينها الآن برابط يصلك على بريدك.'**
+  String get forgotPasswordHint;
+
   /// No description provided for @signInAction.
   ///
   /// In ar, this message translates to:
@@ -415,6 +421,30 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'هذا البريد الإلكتروني مسجل بالفعل.'**
   String get authErrorEmailInUse;
+
+  /// No description provided for @registerResumeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكمل تسجيلك'**
+  String get registerResumeTitle;
+
+  /// No description provided for @registerEmailInUseResumeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لديك تسجيل غير مكتمل؟'**
+  String get registerEmailInUseResumeTitle;
+
+  /// No description provided for @registerEmailInUseResumeBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّل دخولك بنفس البريد وكلمة المرور لتكمل الخطوات المتبقية من حسابك.'**
+  String get registerEmailInUseResumeBody;
+
+  /// No description provided for @registerResumeAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّل دخولك لإكماله'**
+  String get registerResumeAction;
 
   /// No description provided for @authErrorUsernameTaken.
   ///
