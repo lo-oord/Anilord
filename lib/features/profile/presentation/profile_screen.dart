@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/constants/countries.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
@@ -23,46 +24,12 @@ import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
+import 'package:anilord/features/sync/data/sync_providers.dart';
+import 'package:anilord/features/sync/data/sync_service.dart';
 import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
 import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
-
-/// A country in the picker, with its flag and its name in both languages.
-class _Country {
-  const _Country(this.code, this.flag, this.arabic, this.english);
-
-  final String code;
-  final String flag;
-  final String arabic;
-  final String english;
-}
-
-const List<_Country> _countries = <_Country>[
-  _Country('SA', '🇸🇦', 'السعودية', 'Saudi Arabia'),
-  _Country('AE', '🇦🇪', 'الإمارات', 'United Arab Emirates'),
-  _Country('EG', '🇪🇬', 'مصر', 'Egypt'),
-  _Country('KW', '🇰🇼', 'الكويت', 'Kuwait'),
-  _Country('QA', '🇶🇦', 'قطر', 'Qatar'),
-  _Country('BH', '🇧🇭', 'البحرين', 'Bahrain'),
-  _Country('OM', '🇴🇲', 'عُمان', 'Oman'),
-  _Country('JO', '🇯🇴', 'الأردن', 'Jordan'),
-  _Country('LB', '🇱🇧', 'لبنان', 'Lebanon'),
-  _Country('IQ', '🇮🇶', 'العراق', 'Iraq'),
-  _Country('SY', '🇸🇾', 'سوريا', 'Syria'),
-  _Country('PS', '🇵🇸', 'فلسطين', 'Palestine'),
-  _Country('YE', '🇾🇪', 'اليمن', 'Yemen'),
-  _Country('MA', '🇲🇦', 'المغرب', 'Morocco'),
-  _Country('DZ', '🇩🇿', 'الجزائر', 'Algeria'),
-  _Country('TN', '🇹🇳', 'تونس', 'Tunisia'),
-  _Country('LY', '🇱🇾', 'ليبيا', 'Libya'),
-  _Country('SD', '🇸🇩', 'السودان', 'Sudan'),
-  _Country('TR', '🇹🇷', 'تركيا', 'Türkiye'),
-  _Country('US', '🇺🇸', 'الولايات المتحدة', 'United States'),
-  _Country('GB', '🇬🇧', 'المملكة المتحدة', 'United Kingdom'),
-  _Country('FR', '🇫🇷', 'فرنسا', 'France'),
-  _Country('DE', '🇩🇪', 'ألمانيا', 'Germany'),
-  _Country('JP', '🇯🇵', 'اليابان', 'Japan'),
-];
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -240,16 +207,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _editCountry() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final String language = ref.read(localeControllerProvider).languageCode;
-    final _Country? country = await AppSheets.raw<_Country>(
-      context,
-      builder: (BuildContext context) => _CountrySheet(
-        current: _user.countryCode,
-        arabic: language == 'ar',
-        title: l10n.countryPickerTitle,
-        searchHint: l10n.searchCountry,
-      ),
-    );
+    final AppCountry? country =
+        await pickCountry(context, current: _user.countryCode);
     if (country == null || !mounted) return;
     await _guard(() async {
       await ref
@@ -282,9 +241,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _link(String provider) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    if (provider == 'email') {
+      final String? password = await AppSheets.raw<String>(
+        context,
+        builder: (BuildContext context) => _EmailLinkSheet(l10n: l10n),
+      );
+      if (password == null || password.isEmpty || !mounted) return;
+      await _guard(() async {
+        await ref
+            .read(authControllerProvider.notifier)
+            .linkEmailPassword(password: password);
+        if (mounted) _message(l10n.providerLinked);
+      });
+      return;
+    }
     await _guard(() async {
       await ref.read(authControllerProvider.notifier).linkProvider(provider);
       if (mounted) _message(l10n.providerLinked);
+    });
+  }
+
+  /// The new address goes through verify-before-update, so the account keeps
+  /// its current address until the new one is verified.
+  Future<void> _changeEmail() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final String? email = await AppSheets.raw<String>(
+      context,
+      builder: (BuildContext context) => _EmailChangeSheet(l10n: l10n),
+    );
+    if (email == null || !mounted) return;
+    await _guard(() async {
+      await ref
+          .read(authControllerProvider.notifier)
+          .verifyBeforeUpdateEmail(email);
+      if (mounted) _message(l10n.emailVerificationChangeSent);
     });
   }
 
@@ -298,6 +288,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _chooseLanguage(String code) async {
     await ref.read(localeControllerProvider.notifier).select(Locale(code));
+    // The account's preferred language follows the interface language.
+    await _guard(() => ref
+            .read(authControllerProvider.notifier)
+            .updateDetails(preferredLanguage: code));
   }
 
   Future<void> _signOut() async {
@@ -352,10 +346,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       }
     }
 
-    await _guard(() async {
-      await ref.read(authControllerProvider.notifier).deleteAccount();
-      if (mounted) _message(l10n.accountDeleted);
-    });
+    if (!mounted) return;
+    // A blocking progress dialog: the account, its data and the handle are
+    // removed in a batch, and the dialog stays until it finishes.
+    await showDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) => _DeleteProgressDialog(
+        l10n: l10n,
+        action: () => ref.read(authControllerProvider.notifier).deleteAccount(),
+        onDeleted: () => _message(l10n.accountDeleted),
+        onFailed: (String message) => _message(message),
+      ),
+    );
   }
 
   // ----------------------------------------------------------------- view
@@ -369,11 +373,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ref.watch(authControllerProvider).asData?.value ??
         const AppUser.guest();
     final String language = ref.watch(localeControllerProvider).languageCode;
-    final _Country? country = user.countryCode == null
-        ? null
-        : _countries
-              .where((_Country item) => item.code == user.countryCode)
-              .firstOrNull;
+    final AppCountry? country = countryByCode(user.countryCode);
 
     return Scaffold(
       appBar: AppBar(
@@ -429,6 +429,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     icon: PhosphorIconsRegular.envelopeSimple,
                     title: l10n.emailLabel,
                     value: user.email ?? l10n.notSet,
+                    onTap: user.hasProvider('email') && !_busy
+                        ? _changeEmail
+                        : null,
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.calendarBlank,
@@ -443,8 +446,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     title: l10n.countryLabel,
                     value: country == null
                         ? l10n.notSet
-                        : '${country.flag}  '
-                              '${language == 'ar' ? country.arabic : country.english}',
+                        : '${country.flag}  ${country.name(language == 'ar')}',
                     onTap: _busy ? null : _editCountry,
                   ),
                   SettingsRow(
@@ -495,13 +497,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ],
                     ),
                   ),
-                  SettingsSwitchRow(
-                    icon: PhosphorIconsRegular.arrowsClockwise,
-                    title: l10n.syncLabel,
-                    subtitle: l10n.syncSubtitle,
-                    value: user.syncEnabled,
-                    enabled: !_busy,
-                    onChanged: _setSync,
+                  ValueListenableBuilder<SyncStatus>(
+                    valueListenable: ref.read(syncServiceProvider).status,
+                    builder: (
+                      BuildContext context,
+                      SyncStatus status,
+                      Widget? child,
+                    ) =>
+                        SettingsSwitchRow(
+                      icon: PhosphorIconsRegular.arrowsClockwise,
+                      title: l10n.syncLabel,
+                      subtitle: syncStatusText(l10n, user, status),
+                      value: user.syncEnabled,
+                      enabled: !_busy,
+                      onChanged: _setSync,
+                    ),
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.signOut,
@@ -988,150 +998,6 @@ class _AgeSheetState extends State<_AgeSheet> {
   }
 }
 
-class _CountrySheet extends StatefulWidget {
-  const _CountrySheet({
-    required this.current,
-    required this.arabic,
-    required this.title,
-    required this.searchHint,
-  });
-
-  final String? current;
-  final bool arabic;
-  final String title;
-  final String searchHint;
-
-  @override
-  State<_CountrySheet> createState() => _CountrySheetState();
-}
-
-class _CountrySheetState extends State<_CountrySheet> {
-  final TextEditingController _search = TextEditingController();
-  String _query = '';
-
-  String _name(_Country country) =>
-      widget.arabic ? country.arabic : country.english;
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    final String query = _query.trim().toLowerCase();
-    final List<_Country> visible = <_Country>[
-      for (final _Country country in _countries)
-        if (query.isEmpty ||
-            country.arabic.toLowerCase().contains(query) ||
-            country.english.toLowerCase().contains(query))
-          country,
-    ];
-
-    return Padding(
-      padding: EdgeInsetsDirectional.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.62,
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.xs,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Center(
-                    child: Container(
-                      width: 32,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
-                        borderRadius: AppRadii.pillShape,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(widget.title, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextField(
-                    controller: _search,
-                    onChanged: (String value) => setState(() => _query = value),
-                    textInputAction: TextInputAction.search,
-                    style: theme.textTheme.bodyMedium,
-                    decoration: InputDecoration(
-                      hintText: widget.searchHint,
-                      hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      prefixIcon: Icon(
-                        PhosphorIconsRegular.magnifyingGlass,
-                        size: 19,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHighest.withValues(
-                        alpha: theme.brightness == Brightness.dark ? 0.5 : 0.55,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: AppRadii.largeShape,
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.sm,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsetsDirectional.only(
-                  bottom: AppSpacing.xl,
-                ),
-                itemCount: visible.length,
-                itemBuilder: (BuildContext context, int index) {
-                  final _Country country = visible[index];
-                  final bool selected = country.code == widget.current;
-                  return ListTile(
-                    onTap: () => Navigator.of(context).pop(country),
-                    title: Text(
-                      '${country.flag}  ${_name(country)}',
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: selected ? scheme.primary : scheme.onSurface,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                      ),
-                    ),
-                    trailing: selected
-                        ? Icon(
-                            PhosphorIconsRegular.check,
-                            size: 18,
-                            color: scheme.primary,
-                          )
-                        : null,
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Passwords {
   const _Passwords(this.current, this.next);
 
@@ -1391,6 +1257,291 @@ class _DeleteDialogState extends State<_DeleteDialog> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The line under the sync switch: what the sync is doing right now.
+String syncStatusText(
+  AppLocalizations l10n,
+  AppUser user,
+  SyncStatus status,
+) {
+  if (!user.syncEnabled) return l10n.syncStatusOff;
+  switch (status) {
+    case SyncStatus.off:
+      return l10n.syncStatusOff;
+    case SyncStatus.syncing:
+      return l10n.syncStatusSyncing;
+    case SyncStatus.synced:
+      return l10n.syncStatusSynced;
+    case SyncStatus.offline:
+      return l10n.syncStatusOffline;
+  }
+}
+
+/// Asks for a password before adding it to a Google account.
+class _EmailLinkSheet extends StatefulWidget {
+  const _EmailLinkSheet({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  State<_EmailLinkSheet> createState() => _EmailLinkSheetState();
+}
+
+class _EmailLinkSheetState extends State<_EmailLinkSheet> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _password = TextEditingController();
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final FormState? form = _formKey.currentState;
+    if (form == null || !form.validate()) return;
+    Navigator.of(context).pop(_password.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = widget.l10n;
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: AutofillGroup(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                l10n.emailProviderLabel,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                l10n.linkEmailBody,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthTextField(
+                controller: _password,
+                label: l10n.labelPassword,
+                icon: PhosphorIconsRegular.lockSimple,
+                obscureText: _obscure,
+                autofillHints: const <String>[AutofillHints.newPassword],
+                textInputAction: TextInputAction.done,
+                visibilityLabel: l10n.passwordVisibility,
+                onToggleVisibility: () =>
+                    setState(() => _obscure = !_obscure),
+                onFieldSubmitted: (_) => _submit(),
+                validator: (String? value) => validatePassword(l10n, value),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(
+                onPressed: _submit,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.pillShape,
+                  ),
+                  textStyle: theme.textTheme.labelLarge,
+                ),
+                child: Text(l10n.linkAction),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks for the replacement address of an email account.
+class _EmailChangeSheet extends StatefulWidget {
+  const _EmailChangeSheet({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  State<_EmailChangeSheet> createState() => _EmailChangeSheetState();
+}
+
+class _EmailChangeSheetState extends State<_EmailChangeSheet> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _email = TextEditingController();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final FormState? form = _formKey.currentState;
+    if (form == null || !form.validate()) return;
+    Navigator.of(context).pop(_email.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = widget.l10n;
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: AutofillGroup(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                l10n.emailChangeTitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                l10n.emailChangeBody,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthTextField(
+                controller: _email,
+                label: l10n.emailVerificationNewEmail,
+                icon: PhosphorIconsRegular.envelopeSimple,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const <String>[AutofillHints.email],
+                textInputAction: TextInputAction.done,
+                validator: (String? value) => validateEmail(l10n, value),
+                onFieldSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(
+                onPressed: _submit,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.pillShape,
+                  ),
+                  textStyle: theme.textTheme.labelLarge,
+                ),
+                child: Text(l10n.sendAction),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The blocking progress dialog of the irreversible account deletion.
+class _DeleteProgressDialog extends StatefulWidget {
+  const _DeleteProgressDialog({
+    required this.l10n,
+    required this.action,
+    required this.onDeleted,
+    required this.onFailed,
+  });
+
+  final AppLocalizations l10n;
+  final Future<void> Function() action;
+  final VoidCallback onDeleted;
+  final ValueChanged<String> onFailed;
+
+  @override
+  State<_DeleteProgressDialog> createState() => _DeleteProgressDialogState();
+}
+
+class _DeleteProgressDialogState extends State<_DeleteProgressDialog> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+  }
+
+  Future<void> _run() async {
+    try {
+      await widget.action();
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      widget.onDeleted();
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      widget.onFailed(authFailureMessage(widget.l10n, failure));
+    } on Object {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      widget.onFailed(widget.l10n.authErrorUnknown);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return PopScope(
+      canPop: false,
+      child: Center(
+        child: Material(
+          color: AppSheets.surfaceColor(theme),
+          shape: AppSheets.surfaceShape(theme),
+          elevation: AppSheets.surfaceElevation(theme),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: scheme.primary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  widget.l10n.deleteAccountProgressing,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

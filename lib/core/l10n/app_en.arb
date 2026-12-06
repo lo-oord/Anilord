@@ -864,6 +864,13 @@
   "emailVerificationCheckNow": "I've verified",
   "emailVerificationWaiting": "Waiting for confirmation…",
   "sendAction": "Send",
+  "syncStatusSynced": "Synced",
+  "syncStatusSyncing": "Syncing…",
+  "syncStatusOffline": "Offline",
+  "syncStatusOff": "Sync is off",
+  "linkEmailBody": "Add a password so this email can sign in too.",
+  "emailChangeBody": "We will send a verification link to the new address. Your current email stays active until you verify it.",
+  "deleteAccountProgressing": "Deleting your account…",
   "authLinkGoogleTitle": "Link Google to your account",
   "authLinkGoogleBody": "That email already has a password. Enter it to link Google to the account.",
   "@authLinkGoogleBody": {

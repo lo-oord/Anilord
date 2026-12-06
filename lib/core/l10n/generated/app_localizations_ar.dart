@@ -1850,6 +1850,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sendAction => 'إرسال';
 
   @override
+  String get syncStatusSynced => 'تمت المزامنة';
+
+  @override
+  String get syncStatusSyncing => 'جارٍ المزامنة…';
+
+  @override
+  String get syncStatusOffline => 'غير متصل';
+
+  @override
+  String get syncStatusOff => 'المزامنة موقوفة';
+
+  @override
+  String get linkEmailBody =>
+      'أضف كلمة مرور لهذا البريد حتى تعمل أيضاً بتسجيل الدخول بالبريد.';
+
+  @override
+  String get emailChangeBody =>
+      'سنرسل رابط تحقق إلى البريد الجديد. يبقى بريدك الحالي فعّالاً حتى تتحقق منه.';
+
+  @override
+  String get deleteAccountProgressing => 'جارٍ حذف الحساب…';
+
+  @override
   String get authLinkGoogleTitle => 'ربط جوجل بالحساب';
 
   @override

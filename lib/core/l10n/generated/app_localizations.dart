@@ -3314,6 +3314,48 @@ abstract class AppLocalizations {
   /// **'إرسال'**
   String get sendAction;
 
+  /// No description provided for @syncStatusSynced.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت المزامنة'**
+  String get syncStatusSynced;
+
+  /// No description provided for @syncStatusSyncing.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ المزامنة…'**
+  String get syncStatusSyncing;
+
+  /// No description provided for @syncStatusOffline.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير متصل'**
+  String get syncStatusOffline;
+
+  /// No description provided for @syncStatusOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'المزامنة موقوفة'**
+  String get syncStatusOff;
+
+  /// No description provided for @linkEmailBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف كلمة مرور لهذا البريد حتى تعمل أيضاً بتسجيل الدخول بالبريد.'**
+  String get linkEmailBody;
+
+  /// No description provided for @emailChangeBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'سنرسل رابط تحقق إلى البريد الجديد. يبقى بريدك الحالي فعّالاً حتى تتحقق منه.'**
+  String get emailChangeBody;
+
+  /// No description provided for @deleteAccountProgressing.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ حذف الحساب…'**
+  String get deleteAccountProgressing;
+
   /// No description provided for @authLinkGoogleTitle.
   ///
   /// In ar, this message translates to:

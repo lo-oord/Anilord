@@ -944,6 +944,13 @@
   "emailVerificationCheckNow": "تحققت الآن",
   "emailVerificationWaiting": "بانتظار تأكيد التحقق…",
   "sendAction": "إرسال",
+  "syncStatusSynced": "تمت المزامنة",
+  "syncStatusSyncing": "جارٍ المزامنة…",
+  "syncStatusOffline": "غير متصل",
+  "syncStatusOff": "المزامنة موقوفة",
+  "linkEmailBody": "أضف كلمة مرور لهذا البريد حتى تعمل أيضاً بتسجيل الدخول بالبريد.",
+  "emailChangeBody": "سنرسل رابط تحقق إلى البريد الجديد. يبقى بريدك الحالي فعّالاً حتى تتحقق منه.",
+  "deleteAccountProgressing": "جارٍ حذف الحساب…",
   "authLinkGoogleTitle": "ربط جوجل بالحساب",
   "authLinkGoogleBody": "هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.",
   "@authLinkGoogleBody": {

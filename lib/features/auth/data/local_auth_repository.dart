@@ -265,6 +265,31 @@ class LocalAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AppUser> linkEmailPassword({required String password}) async {
+    await _wait(_profileLatency);
+    if (password.length < _minimumPasswordLength) {
+      throw const AuthWeakPasswordFailure();
+    }
+    final AppUser? session = _readSession();
+    if (session == null) throw const AuthInvalidCredentialsFailure();
+    final accounts = _readAccounts();
+    final index = accounts.indexWhere((account) => account.id == session.id);
+    if (index == -1) throw const AuthInvalidCredentialsFailure();
+    final account = accounts[index];
+    final List<String> providers = <String>[
+      ...account.providers.where((String provider) => provider != 'email'),
+      'email',
+    ];
+    final updated = account.copyWith(
+      secret: _seal(password),
+      providers: providers,
+    );
+    accounts[index] = updated;
+    await _writeAccounts(accounts);
+    return _persist(updated.toUser());
+  }
+
+  @override
   Future<void> reauthenticate({String? password, bool google = false}) async {
     await _wait(const Duration(milliseconds: 150));
   }

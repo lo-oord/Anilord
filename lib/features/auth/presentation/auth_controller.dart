@@ -201,6 +201,14 @@ class AuthController extends AsyncNotifier<AppUser?> {
     return user;
   }
 
+  /// Adds a password sign-in to a Google account.
+  Future<AppUser> linkEmailPassword({required String password}) async {
+    final AppUser user =
+        await _repository.linkEmailPassword(password: password);
+    state = AsyncData(user);
+    return user;
+  }
+
   Future<void> reauthenticate({String? password, bool google = false}) =>
       _repository.reauthenticate(password: password, google: google);
 

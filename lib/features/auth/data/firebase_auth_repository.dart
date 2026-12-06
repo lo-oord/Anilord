@@ -631,6 +631,33 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AppUser> linkEmailPassword({required String password}) async {
+    final User? firebaseUser = _auth.currentUser;
+    if (firebaseUser == null || firebaseUser.email == null) {
+      throw const AuthInvalidCredentialsFailure();
+    }
+    try {
+      final AuthCredential credential = EmailAuthProvider.credential(
+        email: firebaseUser.email!,
+        password: password,
+      );
+      await firebaseUser.linkWithCredential(credential);
+      await _firestore.collection('users').doc(firebaseUser.uid).set(
+        <String, Object?>{
+          'providers': FieldValue.arrayUnion(<String>['email']),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+      return await _loadUser(firebaseUser);
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     try {
       await _googleSignIn.signOut();
@@ -689,18 +716,30 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
+  /// Removes the account data 500 documents at a time: a single delete per
+  /// document would fail on a large library part-way through.
   Future<void> _deleteSubcollections(String uid) async {
     const List<String> collections = <String>[
       'library',
       'progress',
       'settings',
       'stats',
+      'searches',
+      'notifications',
     ];
+    const int page = 500;
     for (final String name in collections) {
-      final QuerySnapshot<Map<String, dynamic>> snap =
-          await _firestore.collection('users/$uid/$name').get();
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
-        await doc.reference.delete();
+      while (true) {
+        final QuerySnapshot<Map<String, dynamic>> snap =
+            await _firestore.collection('users/$uid/$name').limit(page).get();
+        if (snap.docs.isEmpty) break;
+        final WriteBatch batch = _firestore.batch();
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+            in snap.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+        if (snap.docs.length < page) break;
       }
     }
     // avatar doc

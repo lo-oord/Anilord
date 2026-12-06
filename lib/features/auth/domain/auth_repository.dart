@@ -73,6 +73,10 @@ abstract interface class AuthRepository {
   /// Links a second sign-in provider («google» or «email»).
   Future<AppUser> linkProvider(String provider);
 
+  /// Adds a password sign-in to a Google account, using the account's own
+  /// address and the chosen password.
+  Future<AppUser> linkEmailPassword({required String password});
+
   Future<void> signOut();
 
   /// Deletes the signed-in account and its stored data.

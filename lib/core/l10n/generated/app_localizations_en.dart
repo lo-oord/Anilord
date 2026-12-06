@@ -1834,6 +1834,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sendAction => 'Send';
 
   @override
+  String get syncStatusSynced => 'Synced';
+
+  @override
+  String get syncStatusSyncing => 'Syncing…';
+
+  @override
+  String get syncStatusOffline => 'Offline';
+
+  @override
+  String get syncStatusOff => 'Sync is off';
+
+  @override
+  String get linkEmailBody => 'Add a password so this email can sign in too.';
+
+  @override
+  String get emailChangeBody =>
+      'We will send a verification link to the new address. Your current email stays active until you verify it.';
+
+  @override
+  String get deleteAccountProgressing => 'Deleting your account…';
+
+  @override
   String get authLinkGoogleTitle => 'Link Google to your account';
 
   @override
