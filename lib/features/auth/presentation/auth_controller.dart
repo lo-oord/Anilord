@@ -3,14 +3,25 @@ import 'dart:async';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
+import 'package:anilord/core/session/account_data_purge.dart';
+import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/features/downloads/data/download_providers.dart';
+import 'package:anilord/features/downloads/data/download_service.dart';
+import 'package:anilord/features/downloads/domain/download_item.dart';
+import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
+import 'package:anilord/features/sync/data/sync_service.dart';
 
 /// The authentication backend used by every screen. Swapping this provider's
 /// implementation for Firebase is the only change the screens ever need.
@@ -30,8 +41,12 @@ class AuthController extends AsyncNotifier<AppUser?> {
   /// session (and never clears the data twice).
   bool _intentionalSignOut = false;
 
+  /// The wipe a scope change is running, awaited before the new account's
+  /// sync starts so nothing of the previous one is written or read.
+  Future<void>? _transition;
+
   @override
-  Future<AppUser?> build() {
+  Future<AppUser?> build() async {
     final AuthRepository repository = ref.watch(authRepositoryProvider);
     final Completer<AppUser?> first = Completer<AppUser?>();
     late final StreamSubscription<AppUser?> subscription;
@@ -48,23 +63,78 @@ class AuthController extends AsyncNotifier<AppUser?> {
       },
     );
     ref.onDispose(subscription.cancel);
-    return first.future;
+    final AppUser? user = await first.future;
+    // A device that still holds an earlier session's data is cleaned before
+    // this session is allowed to read anything.
+    await _enterSession(SessionScope.forUser(user));
+    return user;
   }
 
   /// Keeps the router in step with changes made elsewhere: a deleted or
   /// disabled account signs out cleanly and its synced data is cleared.
   void _onSessionChanged(AppUser? user) {
     final AppUser? previous = state.asData?.value;
-    if (user == null && previous != null && !_intentionalSignOut) {
-      unawaited(_endSession());
+    _transition = _adoptSession(
+      SessionScope.forUser(previous),
+      user,
+    ).catchError((Object error, StackTrace stack) {
+      DiagnosticsLog.instance.error('session', error);
+    });
+  }
+
+  /// Moves the device to the scope of [user], wiping the previous account's
+  /// data when the two scopes are not a continuation of each other.
+  Future<void> _adoptSession(SessionScope previous, AppUser? user) async {
+    final SessionScope next = SessionScope.forUser(user);
+    final bool deliberateExit = _intentionalSignOut && user == null;
+    final bool endedElsewhere =
+        user == null && !_intentionalSignOut && previous.id != SessionScope.none.id;
+    if (endedElsewhere) {
+      // Deleted, disabled or revoked from another device: leave a notice for
+      // the sign-in screen and no data behind.
+      await _endSession();
+    } else if (!deliberateExit && SessionScope.requiresPurge(previous, next)) {
+      await _wipeAccountData();
+    }
+    if (user != null) {
+      _intentionalSignOut = false;
+    }
+    if (!_intentionalSignOut) {
+      final SharedPreferences preferences = ref.read(
+        sharedPreferencesProvider,
+      );
+      if (next.isAccount) {
+        await preferences.setString(StorageKeys.sessionScope, next.id);
+      } else {
+        await preferences.remove(StorageKeys.sessionScope);
+      }
     }
     state = AsyncData(user);
+  }
+
+  /// Applies the scope of a session that is being established, so no caller
+  /// can start reading the new account before the previous one is gone.
+  Future<void> _enterSession(SessionScope next) async {
+    final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
+    final String? stored = preferences.getString(StorageKeys.sessionScope);
+    final bool foreign = next.isAccount && stored != null && stored != next.id;
+    // An account's data left on a device that now has no session was never
+    // cleaned: the app was killed mid sign-out, or the account was disabled.
+    final bool leftover = !next.isAccount && !next.isGuest && stored != null;
+    if (foreign || leftover) {
+      await _wipeAccountData();
+    }
+    if (next.isAccount) {
+      await preferences.setString(StorageKeys.sessionScope, next.id);
+    } else {
+      await preferences.remove(StorageKeys.sessionScope);
+    }
   }
 
   /// The session ended outside this device: clear the account's data and
   /// leave a one-time notice for the sign-in screen.
   Future<void> _endSession() async {
-    await _clearSyncedData();
+    await _wipeAccountData();
     try {
       await ref
           .read(sharedPreferencesProvider)
@@ -74,6 +144,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
 
   Future<void> signInWithEmail(String email, String password) async {
     final user = await _repository.signInWithEmail(email, password);
+    await _enterSession(SessionScope.forUser(user));
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
     await _syncFor(user);
@@ -91,6 +162,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
       displayName: displayName,
       username: username,
     );
+    await _enterSession(SessionScope.forUser(user));
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
     await _syncFor(user);
@@ -98,6 +170,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
 
   Future<void> signInWithGoogle() async {
     final user = await _repository.signInWithGoogle();
+    await _enterSession(SessionScope.forUser(user));
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
     await _syncFor(user);
@@ -105,6 +178,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
 
   Future<void> continueAsGuest() async {
     final user = await _repository.continueAsGuest();
+    await _enterSession(SessionScope.forUser(user));
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
   }
@@ -121,6 +195,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
       email: email,
       password: password,
     );
+    await _enterSession(SessionScope.forUser(user));
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
     await _syncFor(user);
@@ -216,39 +291,102 @@ class AuthController extends AsyncNotifier<AppUser?> {
       _repository.reauthenticate(password: password, google: google);
 
   Future<void> deleteAccount() async {
-    await _repository.deleteAccount();
-    state = const AsyncData(null);
-  }
-
-  Future<void> signOut() async {
     _intentionalSignOut = true;
-    try {
-      await ref.read(syncServiceProvider).flushProgress();
-      await ref.read(syncServiceProvider).flushStats();
-    } catch (_) {}
+    await _repository.deleteAccount();
     try {
       await ref.read(syncServiceProvider).detach();
     } catch (_) {}
-    await _clearSyncedData();
-    await _repository.signOut();
+    await _pauseAccountDownloads();
+    await _wipeAccountData();
     state = const AsyncData(null);
-    await FirebaseCrashlytics.instance.setUserIdentifier('');
   }
 
-  /// Removes everything the account synced to this device. Downloads, the
-  /// appearance, the notification choices and the queued outbox stay.
-  Future<void> _clearSyncedData() async {
+  /// Leaves the account, in a fixed order: flush what can still be saved,
+  /// stop everything tied to the account, wipe what it left on the device,
+  /// then sign the backend out.
+  Future<void> signOut() async {
+    _intentionalSignOut = true;
+    final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
+    final SyncService sync = ref.read(syncServiceProvider);
+    // 1. A last flush, bounded so a dead network never holds the screen.
     try {
-      final prefs = ref.read(sharedPreferencesProvider);
-      for (final String key in prefs.getKeys().toList()) {
-        if (key.startsWith('auth.')) continue;
-        if (key.startsWith('notifications.')) continue;
-        if (key.startsWith('downloads.')) continue;
-        if (key == 'settings.dataSaverMode') continue;
-        if (key.startsWith('sources.')) continue;
-        if (key == 'app.updateDismissed') continue;
-        if (key == 'sync_outbox') continue;
-        await prefs.remove(key);
+      await Future.wait<void>(<Future<void>>[
+        sync.flushProgress(),
+        sync.flushStats(),
+      ]).timeout(const Duration(seconds: 5));
+    } on Object {
+      // Whatever is left is dropped with the account's data below.
+    }
+    // 2. Stop the listeners and the outbox first: nothing of this account may
+    //    be written while it is being removed.
+    try {
+      await sync.detach();
+    } catch (_) {}
+    // 3. Transfers belong to this account and are paused, not deleted.
+    await _pauseAccountDownloads();
+    // 4-6. Notifications, scoped storage and the backend's local cache.
+    await _wipeAccountData();
+    // 7. Firebase and Google, so the chooser appears next time.
+    await _repository.signOut();
+    // 8. A clean session for the next account.
+    await preferences.remove(StorageKeys.sessionScope);
+    state = const AsyncData(null);
+  }
+
+  /// Pauses every running transfer of the current scope: it resumes for this
+  /// account only, never for the next one.
+  Future<void> _pauseAccountDownloads() async {
+    try {
+      final List<DownloadItem> items =
+          ref.read(downloadItemsProvider).asData?.value ??
+          const <DownloadItem>[];
+      final List<DownloadItem> active = <DownloadItem>[
+        for (final DownloadItem item in items)
+          if (item.status.isActive) item,
+      ];
+      if (active.isEmpty) return;
+      final DownloadService service = await ref
+          .read(downloadServiceProvider.future)
+          .timeout(const Duration(seconds: 3));
+      for (final DownloadItem item in active) {
+        await service.pause(item.id);
+      }
+    } on Object {
+      // A downloader that is not ready has nothing running.
+    }
+  }
+
+  /// Removes every record of the current account from the device.
+  Future<void> _wipeAccountData() async {
+    try {
+      await NotificationService.instance.cancelAll();
+    } catch (_) {}
+    try {
+      await NotificationStore.instance?.clear();
+    } catch (_) {}
+    final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
+    try {
+      await AccountDataPurge.wipePreferences(preferences);
+    } catch (_) {}
+    await AccountDataPurge.wipeBoxes();
+    try {
+      await _repository.clearLocalCaches();
+    } catch (_) {}
+    AccountDataPurge.clearImageCaches();
+    await _clearCrashlyticsIdentity();
+  }
+
+  /// Nothing of the previous account may stay attached to a crash report.
+  Future<void> _clearCrashlyticsIdentity() async {
+    try {
+      await FirebaseCrashlytics.instance.setUserIdentifier('');
+      for (final String key in <String>[
+        'sync_enabled',
+        'content_kinds',
+        'app_version',
+        'build_number',
+      ]) {
+        await FirebaseCrashlytics.instance.setCustomKey(key, '');
       }
     } catch (_) {}
   }
@@ -277,6 +415,13 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<void> _syncFor(AppUser? user) async {
     if (user == null || user.isGuest) return;
     if (!user.syncEnabled) return;
+    // Never start the new account's sync before the previous one is wiped.
+    final Future<void>? transition = _transition;
+    if (transition != null) {
+      try {
+        await transition;
+      } catch (_) {}
+    }
     try {
       await ref.read(syncServiceProvider).attach(user.id, enabled: true);
     } catch (_) {

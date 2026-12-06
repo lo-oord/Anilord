@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
@@ -15,7 +17,13 @@ class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  /// Replaced after a cache wipe, so the next read starts a fresh instance
+  /// that cannot serve the previous account's documents.
+  FirebaseFirestore? _firestoreInstance;
+
+  FirebaseFirestore get _firestore =>
+      _firestoreInstance ??= FirebaseFirestore.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
 
   bool _googleInitialized = false;
@@ -730,7 +738,29 @@ class FirebaseAuthRepository implements AuthRepository {
     try {
       await _googleSignIn.signOut();
     } catch (_) {}
+    // Disconnecting forgets the granted account as well, so the chooser
+    // appears next time instead of silently reusing the previous address.
+    try {
+      await _googleSignIn.disconnect();
+    } catch (_) {}
     await _auth.signOut();
+  }
+
+  @override
+  Future<void> clearLocalCaches() async {
+    final SharedPreferences preferences =
+        await SharedPreferences.getInstance();
+    try {
+      await _firestore.terminate();
+      await _firestore.clearPersistence();
+      await preferences.remove(StorageKeys.firestorePendingWipe);
+    } on Object catch (error) {
+      // The wipe is retried before the first Firestore use of the next start.
+      DiagnosticsLog.instance.error('firestore', error);
+      await preferences.setBool(StorageKeys.firestorePendingWipe, true);
+    } finally {
+      _firestoreInstance = null;
+    }
   }
 
   @override

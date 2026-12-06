@@ -115,6 +115,19 @@ class SyncService {
 
   bool get _ready => _enabled && _uid != null;
 
+  /// Whether writes are still waiting in the outbox. The sign-out warning asks
+  /// this before the account's local data is removed.
+  bool get hasPendingWrites {
+    final String? raw = _preferences.getString(_outboxKey);
+    if (raw == null || raw.isEmpty) return false;
+    try {
+      final Object? decoded = jsonDecode(raw);
+      return decoded is List && decoded.isNotEmpty;
+    } on FormatException {
+      return false;
+    }
+  }
+
   bool get _localWritesAllowed {
     final DateTime? until = _suppressLocalUntil;
     if (_applyingRemote) return false;

@@ -892,6 +892,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signOutBody => 'Do you want to sign out of your account?';
 
   @override
+  String get signOutUnsyncedBody =>
+      'Some changes have not been synced and will be lost when you sign out.';
+
+  @override
   String get downloadsTitle => 'Downloads';
 
   @override

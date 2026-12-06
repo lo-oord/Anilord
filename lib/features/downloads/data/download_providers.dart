@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
+import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/providers.dart';
@@ -51,6 +52,8 @@ final downloadStoreFutureProvider = FutureProvider<DownloadStore>((ref) async {
   // The list of downloads has a single owner: this store. Keeping it alive keeps
   // one Hive watcher, one folder and one live list for the whole session.
   ref.keepAlive();
+  // A scope change wipes the list, so the store is rebuilt for the new one.
+  ref.watch(sessionScopeProvider);
   final Directory root = await downloadsRoot();
   if (!await root.exists()) await root.create(recursive: true);
   if (!Hive.isBoxOpen(_downloadsBoxName)) {

@@ -13,6 +13,12 @@ abstract final class StorageKeys {
   static const String authSession = 'auth.session';
   static const String authAccounts = 'auth.accounts';
 
+  /// The account whose data the device currently holds.
+  static const String sessionScope = 'session.scope';
+
+  /// A Firestore cache wipe that has to be retried on the next cold start.
+  static const String firestorePendingWipe = 'system.firestorePendingWipe';
+
   static const String playerPreferences = 'player.preferences';
 
   static const String downloadPreferences = 'downloads.preferences';

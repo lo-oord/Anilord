@@ -358,6 +358,7 @@
   "signOutAction": "Sign out",
   "signOutTitle": "Sign out",
   "signOutBody": "Do you want to sign out of your account?",
+  "signOutUnsyncedBody": "Some changes have not been synced and will be lost when you sign out.",
   "downloadsTitle": "Downloads",
   "downloadsTabActive": "Downloading",
   "downloadsTabCompleted": "Completed",

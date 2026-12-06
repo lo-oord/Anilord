@@ -93,6 +93,10 @@ abstract interface class AuthRepository {
 
   Future<void> signOut();
 
+  /// Deletes the backend's local cache (Firestore persistence), so the
+  /// documents of a signed-out account can never be read by the next one.
+  Future<void> clearLocalCaches();
+
   /// Deletes the signed-in account and its stored data.
   Future<void> reauthenticate({String? password, bool google = false});
 

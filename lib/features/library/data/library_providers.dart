@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce/hive.dart';
 
+import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/features/library/data/hive_library_repository.dart';
 import 'package:anilord/features/library/data/hive_watch_progress_repository.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
@@ -26,6 +27,9 @@ Future<void> openLibraryStorage() async {
 }
 
 final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
+  // The device holds one account's data at a time: a scope change wipes it and
+  // rebuilds every repository from the new scope.
+  ref.watch(sessionScopeProvider);
   final HiveLibraryRepository repository = HiveLibraryRepository(
     Hive.box<dynamic>(_libraryBoxName),
   );
@@ -40,6 +44,7 @@ final libraryEntriesProvider = StreamProvider<List<LibraryEntry>>((ref) {
 final watchProgressRepositoryProvider = Provider<WatchProgressRepository>((
   ref,
 ) {
+  ref.watch(sessionScopeProvider);
   final HiveWatchProgressRepository repository =
       HiveWatchProgressRepository(Hive.box<dynamic>(_progressBoxName));
   ref.onDispose(repository.dispose);

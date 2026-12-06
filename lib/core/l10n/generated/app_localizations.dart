@@ -1688,6 +1688,12 @@ abstract class AppLocalizations {
   /// **'هل تريد تسجيل الخروج من حسابك؟'**
   String get signOutBody;
 
+  /// No description provided for @signOutUnsyncedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هناك تغييرات لم تتم مزامنتها وستُفقد عند تسجيل الخروج.'**
+  String get signOutUnsyncedBody;
+
   /// No description provided for @downloadsTitle.
   ///
   /// In ar, this message translates to:

@@ -305,10 +305,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _signOut() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    // Work that is still waiting in the outbox is lost with the account; say
+    // so before the confirmation instead of after.
+    final bool unsynced = ref.read(syncServiceProvider).hasPendingWrites;
     final bool? confirmed = await AppSheets.dialog<bool>(
       context,
       title: l10n.signOutTitle,
-      message: l10n.signOutBody,
+      message: unsynced ? l10n.signOutUnsyncedBody : l10n.signOutBody,
       secondaryLabel: l10n.cancel,
       secondaryValue: false,
       primaryLabel: l10n.signOutAction,
@@ -316,7 +319,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       destructive: true,
     );
     if (confirmed != true || !mounted) return;
-    await ref.read(authControllerProvider.notifier).signOut();
+    setState(() => _busy = true);
+    try {
+      await ref.read(authControllerProvider.notifier).signOut();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _deleteAccount() async {

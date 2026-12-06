@@ -9,7 +9,11 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/sources/config/source_config_provider.dart';
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/session/session_providers.dart';
+import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/app_settings.dart';
+import 'package:anilord/core/settings/adult_content.dart';
+import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -24,7 +28,11 @@ import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
+import 'package:anilord/features/explore/data/recent_searches.dart';
+import 'package:anilord/features/library/data/continue_watching.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
+import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
+import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/notifications/data/library_alert_index.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
@@ -141,6 +149,28 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     final AppThemeMode themeMode = ref.watch(themeControllerProvider);
     final bool amoled = ref.watch(amoledModeProvider);
     final AppSettings settings = ref.watch(appSettingsProvider);
+
+    // The device holds one account at a time. When the scope changes, every
+    // preference-backed state is rebuilt from the new, empty scope; the
+    // providers that read a box already watch the scope themselves.
+    ref.listen<SessionScope>(sessionScopeProvider, (
+      SessionScope? previous,
+      SessionScope next,
+    ) {
+      if (previous?.id == next.id) return;
+      ref.invalidate(contentPreferencesProvider);
+      ref.invalidate(adultContentPreferenceProvider);
+      ref.invalidate(recentSearchesProvider);
+      ref.invalidate(notificationSettingsProvider);
+      ref.invalidate(appSettingsProvider);
+      ref.invalidate(libraryEntriesProvider);
+      ref.invalidate(watchProgressProvider);
+      ref.invalidate(watchStatsDailyProvider);
+      ref.invalidate(watchStatsTotalsProvider);
+      ref.invalidate(continueWatchingProvider);
+      ref.invalidate(downloadStoreFutureProvider);
+      ref.invalidate(downloadItemsProvider);
+    });
 
     ref.listen<AsyncValue<List<LibraryEntry>>>(libraryEntriesProvider, (
       AsyncValue<List<LibraryEntry>>? previous,

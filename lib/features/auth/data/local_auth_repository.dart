@@ -311,8 +311,14 @@ class LocalAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     await _wait(const Duration(milliseconds: 150));
+    // Without this the stored session would sign the same account back in on
+    // the next launch, after its data has been wiped.
+    await _preferences.remove(StorageKeys.authSession);
     _publish(null);
   }
+
+  @override
+  Future<void> clearLocalCaches() async {}
 
   /// Closes the change channel when the provider is disposed.
   void dispose() {

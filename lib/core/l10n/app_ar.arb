@@ -421,6 +421,7 @@
   "signOutAction": "تسجيل الخروج",
   "signOutTitle": "تسجيل الخروج",
   "signOutBody": "هل تريد تسجيل الخروج من حسابك؟",
+  "signOutUnsyncedBody": "هناك تغييرات لم تتم مزامنتها وستُفقد عند تسجيل الخروج.",
   "downloadsTitle": "التنزيلات",
   "downloadsTabActive": "قيد التنزيل",
   "downloadsTabCompleted": "المكتملة",

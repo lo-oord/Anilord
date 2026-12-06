@@ -898,6 +898,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get signOutBody => 'هل تريد تسجيل الخروج من حسابك؟';
 
   @override
+  String get signOutUnsyncedBody =>
+      'هناك تغييرات لم تتم مزامنتها وستُفقد عند تسجيل الخروج.';
+
+  @override
   String get downloadsTitle => 'التنزيلات';
 
   @override

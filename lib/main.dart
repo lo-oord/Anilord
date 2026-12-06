@@ -15,6 +15,7 @@ import 'package:anilord/app.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/session/firestore_cache.dart';
 import 'package:anilord/core/system/night_mode.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
@@ -56,6 +57,9 @@ Future<void> main() async {
 
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  // A sign-out that could not finish its cache wipe retries here, before any
+  // screen can read a document of the previous account.
+  await clearPendingFirestoreWipe();
   // The diagnostics log runs in release too; it only holds internal ids.
   await DiagnosticsLog.instance.initialize();
   await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
