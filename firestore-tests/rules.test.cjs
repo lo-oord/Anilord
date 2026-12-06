@@ -461,3 +461,73 @@ describe('the exact payload a brand-new Google account writes', () => {
     );
   });
 });
+
+describe('the birth date and the country are written once', () => {
+  const born = (years) =>
+    Timestamp.fromDate(new Date(Date.now() - years * YEAR_MS));
+
+  it('accepts the first birth date and country', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        birthDate: born(20),
+        country: 'SA',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('refuses to change either once it exists', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+    const db = aliceDb();
+    const saved = born(20);
+    await assertSucceeds(
+      updateDoc(doc(db, 'users/alice'), {
+        birthDate: saved,
+        country: 'SA',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // An older date stays a legal age, so only immutability can refuse it.
+    await assertFails(
+      updateDoc(doc(db, 'users/alice'), {
+        birthDate: born(30),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db, 'users/alice'), {
+        country: 'EG',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Repeating the same values while completing the profile is allowed.
+    await assertSucceeds(
+      updateDoc(doc(db, 'users/alice'), {
+        birthDate: saved,
+        country: 'SA',
+        profileComplete: true,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('treats an empty country as unset, so it can be filled once', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile({ country: '' })));
+    const db = aliceDb();
+    await assertSucceeds(
+      updateDoc(doc(db, 'users/alice'), {
+        country: 'SA',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db, 'users/alice'), {
+        country: 'EG',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+});

@@ -1928,6 +1928,114 @@ abstract class AppLocalizations {
   /// **'السن'**
   String get ageLabel;
 
+  /// No description provided for @monthJanuary.
+  ///
+  /// In ar, this message translates to:
+  /// **'يناير'**
+  String get monthJanuary;
+
+  /// No description provided for @monthFebruary.
+  ///
+  /// In ar, this message translates to:
+  /// **'فبراير'**
+  String get monthFebruary;
+
+  /// No description provided for @monthMarch.
+  ///
+  /// In ar, this message translates to:
+  /// **'مارس'**
+  String get monthMarch;
+
+  /// No description provided for @monthApril.
+  ///
+  /// In ar, this message translates to:
+  /// **'أبريل'**
+  String get monthApril;
+
+  /// No description provided for @monthMay.
+  ///
+  /// In ar, this message translates to:
+  /// **'مايو'**
+  String get monthMay;
+
+  /// No description provided for @monthJune.
+  ///
+  /// In ar, this message translates to:
+  /// **'يونيو'**
+  String get monthJune;
+
+  /// No description provided for @monthJuly.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوليو'**
+  String get monthJuly;
+
+  /// No description provided for @monthAugust.
+  ///
+  /// In ar, this message translates to:
+  /// **'أغسطس'**
+  String get monthAugust;
+
+  /// No description provided for @monthSeptember.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبتمبر'**
+  String get monthSeptember;
+
+  /// No description provided for @monthOctober.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكتوبر'**
+  String get monthOctober;
+
+  /// No description provided for @monthNovember.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوفمبر'**
+  String get monthNovember;
+
+  /// No description provided for @monthDecember.
+  ///
+  /// In ar, this message translates to:
+  /// **'ديسمبر'**
+  String get monthDecember;
+
+  /// No description provided for @confirmAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد'**
+  String get confirmAction;
+
+  /// No description provided for @birthDateTooYoung.
+  ///
+  /// In ar, this message translates to:
+  /// **'العمر الأدنى 13 سنة — اختر تاريخاً أقدم'**
+  String get birthDateTooYoung;
+
+  /// No description provided for @birthDateLockedToast.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الميلاد محفوظ ولا يمكن تغييره'**
+  String get birthDateLockedToast;
+
+  /// No description provided for @countryLockedToast.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدولة محفوظة ولا يمكن تغييرها'**
+  String get countryLockedToast;
+
+  /// No description provided for @birthDateCountryImmutableTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن تغيير تاريخ الميلاد والدولة بعد الحفظ'**
+  String get birthDateCountryImmutableTitle;
+
+  /// No description provided for @birthDateCountryImmutableBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'راجع التاريخ والدولة قبل التأكيد، فهما لا يُعدّلان لاحقاً.'**
+  String get birthDateCountryImmutableBody;
+
   /// No description provided for @countryLabel.
   ///
   /// In ar, this message translates to:

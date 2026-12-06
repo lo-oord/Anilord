@@ -22,6 +22,7 @@ import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_buttons.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
 import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
@@ -229,8 +230,7 @@ class _ProgressiveRegisterScreenState
         _displayName = _nameCtrl.text.trim();
         _goTo(_usernameStep);
       case _usernameStep:
-        if (_username.trim().isEmpty ||
-            !isValidUsername(_username)) {
+        if (_username.trim().isEmpty || !isValidUsername(_username)) {
           _showError(l10n.authUsernameInvalid);
           return;
         }
@@ -257,7 +257,8 @@ class _ProgressiveRegisterScreenState
   }
 
   String? _validateStrongPassword(AppLocalizations l10n, String password) {
-    final bool valid = password.length >= 8 &&
+    final bool valid =
+        password.length >= 8 &&
         RegExp('[A-Za-z]').hasMatch(password) &&
         RegExp('[0-9]').hasMatch(password) &&
         RegExp('[^A-Za-z0-9]').hasMatch(password);
@@ -267,10 +268,9 @@ class _ProgressiveRegisterScreenState
   Future<void> _createAccount(AppLocalizations l10n) async {
     setState(() => _busy = true);
     try {
-      await ref.read(authControllerProvider.notifier).registerWithEmail(
-            email: _email,
-            password: _password,
-          );
+      await ref
+          .read(authControllerProvider.notifier)
+          .registerWithEmail(email: _email, password: _password);
       _accountCreated = true;
       // The verification email is sent in the background; the flow goes on.
       unawaited(() async {
@@ -294,15 +294,21 @@ class _ProgressiveRegisterScreenState
   }
 
   Future<void> _commitProfile(AppLocalizations l10n) async {
+    // The date and the country are written once and never again: ask first.
+    if (!await confirmPermanentProfileFields(context) || !mounted) return;
     setState(() => _busy = true);
     final DateTime? birthDate = _birthDate();
     try {
-      await ref.read(authControllerProvider.notifier).updateProfile(
+      await ref
+          .read(authControllerProvider.notifier)
+          .updateProfile(
             displayName: _displayName,
             username: _username,
             avatarUrl: _avatarDataUrl,
           );
-      await ref.read(authControllerProvider.notifier).updateDetails(
+      await ref
+          .read(authControllerProvider.notifier)
+          .updateDetails(
             age: _computeAge(),
             birthDate: birthDate,
             countryCode: _countryCode,
@@ -360,29 +366,23 @@ class _ProgressiveRegisterScreenState
   }
 
   Future<void> _pickBirthDate() async {
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final DateTime now = DateTime.now();
-    final List<int>? result = await AppSheets.raw<List<int>>(
+    final DateTime? chosen = await pickBirthDate(
       context,
-      builder: (BuildContext context) => _BirthDateSheet(
-        year: _birthYear ?? (now.year - 20),
-        month: _birthMonth ?? 1,
-        day: _birthDay ?? 1,
-        title: l10n.birthDateChoose,
-        action: l10n.saveChanges,
-      ),
+      current: _birthDate(),
     );
-    if (result == null || !mounted) return;
+    if (chosen == null || !mounted) return;
     setState(() {
-      _birthYear = result[0];
-      _birthMonth = result[1];
-      _birthDay = result[2];
+      _birthYear = chosen.year;
+      _birthMonth = chosen.month;
+      _birthDay = chosen.day;
     });
   }
 
   Future<void> _pickCountry() async {
-    final AppCountry? country =
-        await pickCountry(context, current: _countryCode);
+    final AppCountry? country = await pickCountry(
+      context,
+      current: _countryCode,
+    );
     if (country == null || !mounted) return;
     setState(() => _countryCode = country.code);
   }
@@ -423,8 +423,9 @@ class _ProgressiveRegisterScreenState
   }
 
   void _goBackDestination() {
-    final AccountState state =
-        accountStateOf(ref.read(authControllerProvider).asData?.value);
+    final AccountState state = accountStateOf(
+      ref.read(authControllerProvider).asData?.value,
+    );
     switch (state) {
       case AccountState.complete:
         context.go(AppRoutes.latest);
@@ -463,9 +464,7 @@ class _ProgressiveRegisterScreenState
             onPressed: _busy ? null : _signOut,
             style: TextButton.styleFrom(
               minimumSize: const Size(0, 32),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xs,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               textStyle: theme.textTheme.labelSmall,
             ),
             child: Text(l10n.signOutAction),
@@ -484,9 +483,7 @@ class _ProgressiveRegisterScreenState
       ),
       const SizedBox(height: AppSpacing.lg),
       Text(
-        _accountCreated
-            ? l10n.completeProfileTitle
-            : l10n.registerTitle,
+        _accountCreated ? l10n.completeProfileTitle : l10n.registerTitle,
         style: theme.textTheme.headlineMedium,
       ),
       if (offline && !_accountCreated)
@@ -573,38 +570,69 @@ class _ProgressiveRegisterScreenState
   ) {
     final List<Widget> rows = <Widget>[];
     if (_step > _emailStep && !_googleMode) {
-      rows.add(_row(theme, scheme, l10n.labelEmail, _email,
-          () => _goTo(_emailStep)));
+      rows.add(
+        _row(theme, scheme, l10n.labelEmail, _email, () => _goTo(_emailStep)),
+      );
     }
     if (_step > _passwordStep && !_googleMode) {
-      rows.add(_row(theme, scheme, l10n.labelPassword, '••••••••',
-          () => _goTo(_passwordStep)));
+      rows.add(
+        _row(
+          theme,
+          scheme,
+          l10n.labelPassword,
+          '••••••••',
+          () => _goTo(_passwordStep),
+        ),
+      );
     }
     if (_step > _nameStep) {
-      rows.add(_row(theme, scheme, l10n.labelDisplayName, _displayName,
-          () => _goTo(_nameStep)));
+      rows.add(
+        _row(
+          theme,
+          scheme,
+          l10n.labelDisplayName,
+          _displayName,
+          () => _goTo(_nameStep),
+        ),
+      );
     }
     if (_step > _usernameStep) {
-      rows.add(_row(theme, scheme, l10n.labelUsername, '@$_username',
-          () => _goTo(_usernameStep)));
+      rows.add(
+        _row(
+          theme,
+          scheme,
+          l10n.labelUsername,
+          '@$_username',
+          () => _goTo(_usernameStep),
+        ),
+      );
     }
     if (_step > _photoStep) {
-      rows.add(_row(
-        theme,
-        scheme,
-        l10n.photoLabel,
-        _avatarDataUrl == null && _remoteAvatarUrl != null
-            ? '✓'
-            : l10n.photoLabel,
-        () => _goTo(_photoStep),
-        trailing: _avatarDataUrl == null && _remoteAvatarUrl == null
-            ? l10n.skipAction
-            : null,
-      ));
+      rows.add(
+        _row(
+          theme,
+          scheme,
+          l10n.photoLabel,
+          _avatarDataUrl == null && _remoteAvatarUrl != null
+              ? '✓'
+              : l10n.photoLabel,
+          () => _goTo(_photoStep),
+          trailing: _avatarDataUrl == null && _remoteAvatarUrl == null
+              ? l10n.skipAction
+              : null,
+        ),
+      );
     }
     if (_step > _birthStep) {
-      rows.add(_row(theme, scheme, l10n.ageLabel, '$_birthDay/$_birthMonth/$_birthYear',
-          () => _goTo(_birthStep)));
+      rows.add(
+        _row(
+          theme,
+          scheme,
+          l10n.ageLabel,
+          '$_birthDay/$_birthMonth/$_birthYear',
+          () => _goTo(_birthStep),
+        ),
+      );
     }
     if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpacing.sm));
     return rows;
@@ -785,9 +813,9 @@ class _ProgressiveRegisterScreenState
                 ),
               ),
               child: Text(
-                _birthYear == null
+                _birthDate() == null
                     ? l10n.birthDateChoose
-                    : '$_birthDay/$_birthMonth/$_birthYear',
+                    : formatBirthDate(l10n, _birthDate()!),
               ),
             ),
             if (_birthYear != null)
@@ -863,176 +891,12 @@ class _ProgressiveRegisterScreenState
               Text(
                 item.key,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color:
-                      item.value ? scheme.primary : scheme.onSurfaceVariant,
+                  color: item.value ? scheme.primary : scheme.onSurfaceVariant,
                 ),
               ),
             ],
           ),
       ],
-    );
-  }
-}
-
-/// The birth date wheel: year, month, day, in the app's own sheet.
-class _BirthDateSheet extends StatefulWidget {
-  const _BirthDateSheet({
-    required this.year,
-    required this.month,
-    required this.day,
-    required this.title,
-    required this.action,
-  });
-
-  final int year;
-  final int month;
-  final int day;
-  final String title;
-  final String action;
-
-  @override
-  State<_BirthDateSheet> createState() => _BirthDateSheetState();
-}
-
-class _BirthDateSheetState extends State<_BirthDateSheet> {
-  late int _year = widget.year;
-  late int _month = widget.month;
-  late int _day = widget.day;
-
-  List<int> _daysInMonth(int year, int month) {
-    final int count = DateUtils.getDaysInMonth(year, month);
-    return <int>[for (int day = 1; day <= count; day++) day];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    final int currentYear = DateTime.now().year;
-    final List<int> days = _daysInMonth(_year, _month);
-    final int safeDay = _day.clamp(1, days.length);
-
-    return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Center(
-            child: Container(
-              width: 32,
-              height: 4,
-              decoration: BoxDecoration(
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
-                borderRadius: AppRadii.pillShape,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            widget.title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            height: 180,
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: ListWheelScrollView.useDelegate(
-                    itemExtent: 40,
-                    controller: FixedExtentScrollController(
-                      initialItem: _year - (currentYear - 100),
-                    ),
-                    onSelectedItemChanged: (int index) {
-                      setState(() {
-                        _year = currentYear - 100 + index;
-                        _day = _day.clamp(
-                          1,
-                          _daysInMonth(_year, _month).length,
-                        );
-                      });
-                    },
-                    childDelegate: ListWheelChildBuilderDelegate(
-                      childCount: 101,
-                      builder: (BuildContext context, int index) => Center(
-                        child: Text(
-                          '${currentYear - 100 + index}',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ListWheelScrollView.useDelegate(
-                    itemExtent: 40,
-                    controller: FixedExtentScrollController(
-                      initialItem: _month - 1,
-                    ),
-                    onSelectedItemChanged: (int index) {
-                      setState(() {
-                        _month = index + 1;
-                        _day = _day.clamp(
-                          1,
-                          _daysInMonth(_year, _month).length,
-                        );
-                      });
-                    },
-                    childDelegate: ListWheelChildBuilderDelegate(
-                      childCount: 12,
-                      builder: (BuildContext context, int index) => Center(
-                        child: Text(
-                          '${index + 1}',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ListWheelScrollView.useDelegate(
-                    itemExtent: 40,
-                    controller: FixedExtentScrollController(
-                      initialItem: safeDay - 1,
-                    ),
-                    onSelectedItemChanged: (int index) =>
-                        setState(() => _day = index + 1),
-                    childDelegate: ListWheelChildBuilderDelegate(
-                      childCount: days.length,
-                      builder: (BuildContext context, int index) => Center(
-                        child: Text(
-                          '${days[index]}',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton(
-            onPressed: () => Navigator.of(context)
-                .pop(<int>[_year, _month, safeDay]),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadii.pillShape,
-              ),
-              textStyle: theme.textTheme.labelLarge,
-            ),
-            child: Text(widget.action),
-          ),
-        ],
-      ),
     );
   }
 }

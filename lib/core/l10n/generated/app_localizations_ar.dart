@@ -1033,6 +1033,62 @@ class AppLocalizationsAr extends AppLocalizations {
   String get ageLabel => 'السن';
 
   @override
+  String get monthJanuary => 'يناير';
+
+  @override
+  String get monthFebruary => 'فبراير';
+
+  @override
+  String get monthMarch => 'مارس';
+
+  @override
+  String get monthApril => 'أبريل';
+
+  @override
+  String get monthMay => 'مايو';
+
+  @override
+  String get monthJune => 'يونيو';
+
+  @override
+  String get monthJuly => 'يوليو';
+
+  @override
+  String get monthAugust => 'أغسطس';
+
+  @override
+  String get monthSeptember => 'سبتمبر';
+
+  @override
+  String get monthOctober => 'أكتوبر';
+
+  @override
+  String get monthNovember => 'نوفمبر';
+
+  @override
+  String get monthDecember => 'ديسمبر';
+
+  @override
+  String get confirmAction => 'تأكيد';
+
+  @override
+  String get birthDateTooYoung => 'العمر الأدنى 13 سنة — اختر تاريخاً أقدم';
+
+  @override
+  String get birthDateLockedToast => 'تاريخ الميلاد محفوظ ولا يمكن تغييره';
+
+  @override
+  String get countryLockedToast => 'الدولة محفوظة ولا يمكن تغييرها';
+
+  @override
+  String get birthDateCountryImmutableTitle =>
+      'لا يمكن تغيير تاريخ الميلاد والدولة بعد الحفظ';
+
+  @override
+  String get birthDateCountryImmutableBody =>
+      'راجع التاريخ والدولة قبل التأكيد، فهما لا يُعدّلان لاحقاً.';
+
+  @override
   String get countryLabel => 'الدولة';
 
   @override

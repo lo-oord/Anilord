@@ -24,6 +24,7 @@ import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
 import 'package:anilord/features/sync/data/sync_service.dart';
@@ -48,7 +49,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowGuestSyncPrompt());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _maybeShowGuestSyncPrompt(),
+    );
   }
 
   Future<void> _maybeShowGuestSyncPrompt() async {
@@ -195,28 +198,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
     if (age == null || !mounted) return;
+    // The birth date behind this age is written once, so ask once.
+    if (!await confirmPermanentProfileFields(context) || !mounted) return;
     await _guard(() async {
-      await ref.read(authControllerProvider.notifier).updateDetails(
-        age: age,
-        birthDate: birthDateFromAge(age),
-        profileComplete: true,
-      );
+      await ref
+          .read(authControllerProvider.notifier)
+          .updateDetails(
+            age: age,
+            birthDate: birthDateFromAge(age),
+            profileComplete: true,
+          );
       if (mounted) _message(l10n.profileSaved);
     });
   }
 
   Future<void> _editCountry() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final AppCountry? country =
-        await pickCountry(context, current: _user.countryCode);
+    final AppCountry? country = await pickCountry(
+      context,
+      current: _user.countryCode,
+    );
     if (country == null || !mounted) return;
+    if (!await confirmPermanentProfileFields(context) || !mounted) return;
     await _guard(() async {
       await ref
           .read(authControllerProvider.notifier)
-          .updateDetails(
-            countryCode: country.code,
-            profileComplete: true,
-          );
+          .updateDetails(countryCode: country.code, profileComplete: true);
       if (mounted) _message(l10n.profileSaved);
     });
   }
@@ -289,9 +296,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _chooseLanguage(String code) async {
     await ref.read(localeControllerProvider.notifier).select(Locale(code));
     // The account's preferred language follows the interface language.
-    await _guard(() => ref
-            .read(authControllerProvider.notifier)
-            .updateDetails(preferredLanguage: code));
+    await _guard(
+      () => ref
+          .read(authControllerProvider.notifier)
+          .updateDetails(preferredLanguage: code),
+    );
   }
 
   Future<void> _signOut() async {
@@ -439,7 +448,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     value: user.age == null
                         ? l10n.notSet
                         : l10n.ageYears(user.age!),
-                    onTap: _busy ? null : _editAge,
+                    trailing: user.age == null ? null : const LockedValueIcon(),
+                    onTap: _busy
+                        ? null
+                        : user.age == null
+                        ? _editAge
+                        : () => _message(l10n.birthDateLockedToast),
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.globe,
@@ -447,7 +461,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     value: country == null
                         ? l10n.notSet
                         : '${country.flag}  ${country.name(language == 'ar')}',
-                    onTap: _busy ? null : _editCountry,
+                    trailing: user.countryCode == null
+                        ? null
+                        : const LockedValueIcon(),
+                    onTap: _busy
+                        ? null
+                        : user.countryCode == null
+                        ? _editCountry
+                        : () => _message(l10n.countryLockedToast),
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.translate,
@@ -499,19 +520,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   ValueListenableBuilder<SyncStatus>(
                     valueListenable: ref.read(syncServiceProvider).status,
-                    builder: (
-                      BuildContext context,
-                      SyncStatus status,
-                      Widget? child,
-                    ) =>
-                        SettingsSwitchRow(
-                      icon: PhosphorIconsRegular.arrowsClockwise,
-                      title: l10n.syncLabel,
-                      subtitle: syncStatusText(l10n, user, status),
-                      value: user.syncEnabled,
-                      enabled: !_busy,
-                      onChanged: _setSync,
-                    ),
+                    builder:
+                        (
+                          BuildContext context,
+                          SyncStatus status,
+                          Widget? child,
+                        ) => SettingsSwitchRow(
+                          icon: PhosphorIconsRegular.arrowsClockwise,
+                          title: l10n.syncLabel,
+                          subtitle: syncStatusText(l10n, user, status),
+                          value: user.syncEnabled,
+                          enabled: !_busy,
+                          onChanged: _setSync,
+                        ),
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.signOut,
@@ -797,10 +818,12 @@ class _IdentitySheet extends ConsumerStatefulWidget {
 
 class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name =
-      TextEditingController(text: widget.user.displayName);
-  late final TextEditingController _username =
-      TextEditingController(text: widget.user.username ?? '');
+  late final TextEditingController _name = TextEditingController(
+    text: widget.user.displayName,
+  );
+  late final TextEditingController _username = TextEditingController(
+    text: widget.user.username ?? '',
+  );
   final FocusNode _usernameFocus = FocusNode();
   late bool _usernameOk = (widget.user.username ?? '').isNotEmpty;
 
@@ -818,12 +841,8 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
     final FormState? form = _formKey.currentState;
     if (form == null || !form.validate() || !_canSave) return;
     if (normalizeUsername(_username.text).isEmpty) return;
-    Navigator.of(context).pop(
-      _Identity(
-        _name.text.trim(),
-        normalizeUsername(_username.text),
-      ),
-    );
+    Navigator.of(context)
+        .pop(_Identity(_name.text.trim(), normalizeUsername(_username.text)));
   }
 
   @override
@@ -1157,8 +1176,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
   }
 
   bool get _matches =>
-      _word.text.trim().toLowerCase() ==
-      widget.username.trim().toLowerCase();
+      _word.text.trim().toLowerCase() == widget.username.trim().toLowerCase();
 
   @override
   Widget build(BuildContext context) {
@@ -1263,11 +1281,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
 }
 
 /// The line under the sync switch: what the sync is doing right now.
-String syncStatusText(
-  AppLocalizations l10n,
-  AppUser user,
-  SyncStatus status,
-) {
+String syncStatusText(AppLocalizations l10n, AppUser user, SyncStatus status) {
   if (!user.syncEnabled) return l10n.syncStatusOff;
   switch (status) {
     case SyncStatus.off:
@@ -1349,8 +1363,7 @@ class _EmailLinkSheetState extends State<_EmailLinkSheet> {
                 autofillHints: const <String>[AutofillHints.newPassword],
                 textInputAction: TextInputAction.done,
                 visibilityLabel: l10n.passwordVisibility,
-                onToggleVisibility: () =>
-                    setState(() => _obscure = !_obscure),
+                onToggleVisibility: () => setState(() => _obscure = !_obscure),
                 onFieldSubmitted: (_) => _submit(),
                 validator: (String? value) => validatePassword(l10n, value),
               ),

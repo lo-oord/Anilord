@@ -104,6 +104,22 @@ service cloud.firestore {
                       || resource.data.usernameChangedAt <= request.time - duration.value(14, 'd')));
     }
 
+    // The birth date and the country are written once: after the first value
+    // they are immutable, so the age behind the content gate can never be
+    // lowered later. An empty country still counts as unset.
+    function birthDateOnce() {
+      return !('birthDate' in request.resource.data)
+          || !('birthDate' in resource.data)
+          || request.resource.data.birthDate == resource.data.birthDate;
+    }
+
+    function countryOnce() {
+      return !('country' in request.resource.data)
+          || !('country' in resource.data)
+          || request.resource.data.country == resource.data.country
+          || resource.data.country == '';
+    }
+
     function userNameTaken(username) {
       return exists(/databases/$(database)/documents/usernames/$(username));
     }
@@ -133,6 +149,8 @@ service cloud.firestore {
           && validUserFields()
           && emailMirrorsToken()
           && validAge()
+          && birthDateOnce()
+          && countryOnce()
           && usernameCooldown()
           && usernameClaimedByOwner();
 

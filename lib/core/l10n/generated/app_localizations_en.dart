@@ -1026,6 +1026,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ageLabel => 'Age';
 
   @override
+  String get monthJanuary => 'January';
+
+  @override
+  String get monthFebruary => 'February';
+
+  @override
+  String get monthMarch => 'March';
+
+  @override
+  String get monthApril => 'April';
+
+  @override
+  String get monthMay => 'May';
+
+  @override
+  String get monthJune => 'June';
+
+  @override
+  String get monthJuly => 'July';
+
+  @override
+  String get monthAugust => 'August';
+
+  @override
+  String get monthSeptember => 'September';
+
+  @override
+  String get monthOctober => 'October';
+
+  @override
+  String get monthNovember => 'November';
+
+  @override
+  String get monthDecember => 'December';
+
+  @override
+  String get confirmAction => 'Confirm';
+
+  @override
+  String get birthDateTooYoung =>
+      'The minimum age is 13 — pick an earlier date';
+
+  @override
+  String get birthDateLockedToast =>
+      'The birth date is saved and can\'t be changed';
+
+  @override
+  String get countryLockedToast => 'The country is saved and can\'t be changed';
+
+  @override
+  String get birthDateCountryImmutableTitle =>
+      'The birth date and country can\'t be changed after saving';
+
+  @override
+  String get birthDateCountryImmutableBody =>
+      'Check the date and country before confirming; neither can be edited later.';
+
+  @override
   String get countryLabel => 'Country';
 
   @override
