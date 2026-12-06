@@ -82,6 +82,19 @@ abstract final class AppTheme {
     return base.copyWith(
       colorScheme: scheme,
       textTheme: textTheme,
+      // One transition language everywhere. Android uses the predictive-back
+      // transition where the system offers it, and falls back to the same soft
+      // fade-forwards motion; the routes that set their own page keep theirs.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: <TargetPlatform, PageTransitionsBuilder>{
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
       primaryTextTheme: textTheme.apply(
         bodyColor: scheme.onPrimary,
         displayColor: scheme.onPrimary,

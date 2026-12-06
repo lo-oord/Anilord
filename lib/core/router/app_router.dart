@@ -30,6 +30,11 @@ import 'package:anilord/features/watch_stats/presentation/watch_stats_screen.dar
 import 'package:anilord/features/setup/presentation/setup_screen.dart';
 import 'package:anilord/features/splash/presentation/splash_screen.dart';
 
+/// The system «reduce animations» setting: a route that would move is simply
+/// shown, with the same calm surface and no travel.
+bool _reduceMotion(BuildContext context) =>
+    MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
 /// The first-run destination: the mark flies from the splash centre to the
 /// setup header in one 600ms easeInOutCubic motion while the page fades in.
 Page<void> _logoTransition(GoRouterState state, Widget child) {
@@ -44,13 +49,16 @@ Page<void> _logoTransition(GoRouterState state, Widget child) {
           Animation<double> animation,
           Animation<double> secondaryAnimation,
           Widget child,
-        ) => FadeTransition(
-          opacity: CurvedAnimation(
-            parent: animation,
-            curve: const Interval(0.15, 1, curve: Curves.easeInOutCubic),
-          ),
-          child: child,
-        ),
+        ) {
+          if (_reduceMotion(context)) return child;
+          return FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0.15, 1, curve: Curves.easeInOutCubic),
+            ),
+            child: child,
+          );
+        },
   );
 }
 
@@ -304,13 +312,16 @@ Page<void> _entranceTransition(GoRouterState state, Widget child) =>
             Animation<double> animation,
             Animation<double> secondaryAnimation,
             Widget child,
-          ) => FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeInOut,
-            ),
-            child: child,
-          ),
+          ) {
+            if (_reduceMotion(context)) return child;
+            return FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeInOut,
+              ),
+              child: child,
+            );
+          },
     );
 
 /// A calm fade for the title and player screens opened from any card.
@@ -326,13 +337,16 @@ Page<void> _fadeTransition(GoRouterState state, Widget child) =>
             Animation<double> animation,
             Animation<double> secondaryAnimation,
             Widget child,
-          ) => FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: AppCurves.standard,
-            ),
-            child: child,
-          ),
+          ) {
+            if (_reduceMotion(context)) return child;
+            return FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: AppCurves.standard,
+              ),
+              child: child,
+            );
+          },
     );
 
 /// The shared-axis transition between sign-in, register and recovery.
@@ -348,11 +362,14 @@ Page<void> _authTransition(GoRouterState state, Widget child) =>
             Animation<double> animation,
             Animation<double> secondaryAnimation,
             Widget child,
-          ) => SharedAxisTransition(
-            animation: animation,
-            secondaryAnimation: secondaryAnimation,
-            transitionType: SharedAxisTransitionType.horizontal,
-            fillColor: Colors.transparent,
-            child: child,
-          ),
+          ) {
+            if (_reduceMotion(context)) return child;
+            return SharedAxisTransition(
+              animation: animation,
+              secondaryAnimation: secondaryAnimation,
+              transitionType: SharedAxisTransitionType.horizontal,
+              fillColor: Colors.transparent,
+              child: child,
+            );
+          },
     );
