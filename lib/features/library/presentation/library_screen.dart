@@ -583,6 +583,17 @@ class _SectionList extends ConsumerWidget {
       );
     }
 
+    // One pass for the whole list: looking a title's progress up per row used
+    // to re-scan and re-sort every entry on each rebuild.
+    final Map<String, WatchProgress> latestProgress =
+        <String, WatchProgress>{};
+    for (final WatchProgress item in progress) {
+      final WatchProgress? current = latestProgress[item.animeRef.opaque];
+      if (current == null || item.updatedAt.isAfter(current.updatedAt)) {
+        latestProgress[item.animeRef.opaque] = item;
+      }
+    }
+
     final String needle = query.trim().toLowerCase();
     final List<LibraryEntry> items = <LibraryEntry>[
       for (final LibraryEntry entry in entries)
@@ -672,7 +683,7 @@ class _SectionList extends ConsumerWidget {
       itemBuilder: (BuildContext context, int index) {
         final LibraryEntry entry = items[index];
         final WatchProgress? last = section == LibrarySection.watching
-            ? _lastProgress(entry)
+            ? latestProgress[entry.animeRef.opaque]
             : null;
 
         return Column(
@@ -759,14 +770,4 @@ class _SectionList extends ConsumerWidget {
     return ascending ? result : -result;
   }
 
-  WatchProgress? _lastProgress(LibraryEntry entry) {
-    final List<WatchProgress> items = <WatchProgress>[
-      for (final WatchProgress item in progress)
-        if (item.animeRef == entry.animeRef) item,
-    ]..sort(
-        (WatchProgress a, WatchProgress b) =>
-            b.updatedAt.compareTo(a.updatedAt),
-      );
-    return items.isEmpty ? null : items.first;
-  }
 }
