@@ -194,6 +194,12 @@ abstract class AppLocalizations {
   /// **'إنشاء حساب'**
   String get registerTitle;
 
+  /// No description provided for @completeProfileTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكمل ملفك'**
+  String get completeProfileTitle;
+
   /// No description provided for @forgotTitle.
   ///
   /// In ar, this message translates to:
@@ -3098,6 +3104,24 @@ abstract class AppLocalizations {
   /// **'هذا الاسم غير مناسب'**
   String get usernameBlocked;
 
+  /// No description provided for @usernameCheckFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر التحقق'**
+  String get usernameCheckFailed;
+
+  /// No description provided for @authDisplayNameTooShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم قصير (حرفان على الأقل)'**
+  String get authDisplayNameTooShort;
+
+  /// No description provided for @authDisplayNameTooLong.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم طويل (30 حرفاً كحد أقصى)'**
+  String get authDisplayNameTooLong;
+
   /// No description provided for @authErrorGoogleSignIn.
   ///
   /// In ar, this message translates to:
@@ -3169,6 +3193,126 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'انتهت جلستك. سجّل الدخول مرة أخرى.'**
   String get authSessionEnded;
+
+  /// No description provided for @authNext.
+  ///
+  /// In ar, this message translates to:
+  /// **'التالي'**
+  String get authNext;
+
+  /// No description provided for @photoLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصورة'**
+  String get photoLabel;
+
+  /// No description provided for @photoChooseOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار صورة (اختياري)'**
+  String get photoChooseOptional;
+
+  /// No description provided for @skipAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تخطي'**
+  String get skipAction;
+
+  /// No description provided for @birthDateChoose.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار تاريخ الميلاد'**
+  String get birthDateChoose;
+
+  /// No description provided for @labelCountry.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدولة'**
+  String get labelCountry;
+
+  /// No description provided for @cropImageTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قص الصورة'**
+  String get cropImageTitle;
+
+  /// No description provided for @photoTooLarge.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر ضغط الصورة بما يكفي. اختر صورة أخرى.'**
+  String get photoTooLarge;
+
+  /// No description provided for @registerDiscardTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنهاء التسجيل؟'**
+  String get registerDiscardTitle;
+
+  /// No description provided for @registerDiscardBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستفقد ما أدخلته هنا. يمكنك المتابعة لاحقاً بتسجيل الدخول بالبريد نفسه.'**
+  String get registerDiscardBody;
+
+  /// No description provided for @discardAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنهاء'**
+  String get discardAction;
+
+  /// No description provided for @emailChangeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير البريد الإلكتروني'**
+  String get emailChangeTitle;
+
+  /// No description provided for @emailVerificationNewEmail.
+  ///
+  /// In ar, this message translates to:
+  /// **'البريد الجديد'**
+  String get emailVerificationNewEmail;
+
+  /// No description provided for @emailVerificationOpenMail.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح البريد'**
+  String get emailVerificationOpenMail;
+
+  /// No description provided for @emailVerificationResendIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة الإرسال خلال {seconds} ثانية'**
+  String emailVerificationResendIn(int seconds);
+
+  /// No description provided for @emailVerificationChangeEmail.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير البريد'**
+  String get emailVerificationChangeEmail;
+
+  /// No description provided for @emailVerificationChangeSent.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرسلنا رابط التحقق إلى البريد الجديد.'**
+  String get emailVerificationChangeSent;
+
+  /// No description provided for @emailVerificationCheckNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحققت الآن'**
+  String get emailVerificationCheckNow;
+
+  /// No description provided for @emailVerificationWaiting.
+  ///
+  /// In ar, this message translates to:
+  /// **'بانتظار تأكيد التحقق…'**
+  String get emailVerificationWaiting;
+
+  /// No description provided for @sendAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال'**
+  String get sendAction;
 
   /// No description provided for @authLinkGoogleTitle.
   ///

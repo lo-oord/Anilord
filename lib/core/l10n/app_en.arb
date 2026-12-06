@@ -39,6 +39,7 @@
   "errorUnexpected": "Something went wrong. Try again.",
   "signInTitle": "Sign in",
   "registerTitle": "Create an account",
+  "completeProfileTitle": "Finish your profile",
   "forgotTitle": "Reset your password",
   "labelEmail": "Email",
   "labelPassword": "Password",
@@ -814,6 +815,9 @@
   "usernameRepeatedSeparators": "no repeated dot or underscore",
   "usernameTrailingSeparator": "cannot end with a dot or underscore",
   "usernameBlocked": "that name is not allowed",
+  "usernameCheckFailed": "Couldn't check",
+  "authDisplayNameTooShort": "At least 2 characters",
+  "authDisplayNameTooLong": "At most 30 characters",
   "authErrorGoogleSignIn": "Google sign-in failed. Please try again.",
   "authErrorUsernameCooldown": "You can change your username from {date}.",
   "@authErrorUsernameCooldown": {
@@ -833,6 +837,33 @@
   "authErrorRequiresRecentLogin": "Sign in again to finish this step.",
   "authOfflineNotice": "No internet connection. Check your connection to continue.",
   "authSessionEnded": "Your session ended. Sign in again.",
+  "authNext": "Next",
+  "photoLabel": "Photo",
+  "photoChooseOptional": "Choose a photo (optional)",
+  "skipAction": "Skip",
+  "birthDateChoose": "Choose your birth date",
+  "labelCountry": "Country",
+  "cropImageTitle": "Crop photo",
+  "photoTooLarge": "The photo could not be compressed enough. Pick another one.",
+  "registerDiscardTitle": "Leave registration?",
+  "registerDiscardBody": "What you entered here is lost. You can resume later by signing in with the same email.",
+  "discardAction": "Leave",
+  "emailChangeTitle": "Change email address",
+  "emailVerificationNewEmail": "New email",
+  "emailVerificationOpenMail": "Open email",
+  "emailVerificationResendIn": "Resend in {seconds}s",
+  "@emailVerificationResendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "emailVerificationChangeEmail": "Change email",
+  "emailVerificationChangeSent": "We sent a verification link to the new address.",
+  "emailVerificationCheckNow": "I've verified",
+  "emailVerificationWaiting": "Waiting for confirmation…",
+  "sendAction": "Send",
   "authLinkGoogleTitle": "Link Google to your account",
   "authLinkGoogleBody": "That email already has a password. Enter it to link Google to the account.",
   "@authLinkGoogleBody": {

@@ -49,6 +49,11 @@ String? validatePassword(AppLocalizations l10n, String? value) {
 String? validateDisplayName(AppLocalizations l10n, String? value) {
   final String text = value?.trim() ?? '';
   if (text.isEmpty) return l10n.authDisplayNameRequired;
+  if (text.length < 2) return l10n.authDisplayNameTooShort;
+  if (text.length > 30) return l10n.authDisplayNameTooLong;
+  if (containsBlockedWord(text.toLowerCase())) {
+    return l10n.usernameBlocked;
+  }
   return null;
 }
 

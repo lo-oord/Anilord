@@ -86,6 +86,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get registerTitle => 'Create an account';
 
   @override
+  String get completeProfileTitle => 'Finish your profile';
+
+  @override
   String get forgotTitle => 'Reset your password';
 
   @override
@@ -1711,6 +1714,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usernameBlocked => 'that name is not allowed';
 
   @override
+  String get usernameCheckFailed => 'Couldn\'t check';
+
+  @override
+  String get authDisplayNameTooShort => 'At least 2 characters';
+
+  @override
+  String get authDisplayNameTooLong => 'At most 30 characters';
+
+  @override
   String get authErrorGoogleSignIn =>
       'Google sign-in failed. Please try again.';
 
@@ -1755,6 +1767,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authSessionEnded => 'Your session ended. Sign in again.';
+
+  @override
+  String get authNext => 'Next';
+
+  @override
+  String get photoLabel => 'Photo';
+
+  @override
+  String get photoChooseOptional => 'Choose a photo (optional)';
+
+  @override
+  String get skipAction => 'Skip';
+
+  @override
+  String get birthDateChoose => 'Choose your birth date';
+
+  @override
+  String get labelCountry => 'Country';
+
+  @override
+  String get cropImageTitle => 'Crop photo';
+
+  @override
+  String get photoTooLarge =>
+      'The photo could not be compressed enough. Pick another one.';
+
+  @override
+  String get registerDiscardTitle => 'Leave registration?';
+
+  @override
+  String get registerDiscardBody =>
+      'What you entered here is lost. You can resume later by signing in with the same email.';
+
+  @override
+  String get discardAction => 'Leave';
+
+  @override
+  String get emailChangeTitle => 'Change email address';
+
+  @override
+  String get emailVerificationNewEmail => 'New email';
+
+  @override
+  String get emailVerificationOpenMail => 'Open email';
+
+  @override
+  String emailVerificationResendIn(int seconds) {
+    return 'Resend in ${seconds}s';
+  }
+
+  @override
+  String get emailVerificationChangeEmail => 'Change email';
+
+  @override
+  String get emailVerificationChangeSent =>
+      'We sent a verification link to the new address.';
+
+  @override
+  String get emailVerificationCheckNow => 'I\'ve verified';
+
+  @override
+  String get emailVerificationWaiting => 'Waiting for confirmation…';
+
+  @override
+  String get sendAction => 'Send';
 
   @override
   String get authLinkGoogleTitle => 'Link Google to your account';

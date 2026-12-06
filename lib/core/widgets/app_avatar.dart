@@ -31,7 +31,17 @@ class AppAvatar extends StatelessWidget {
       child: ClipOval(
         child: path == null || path.isEmpty
             ? _fallback(scheme, size)
-            : (path.startsWith('data:')
+            : (path.startsWith('http://') || path.startsWith('https://')
+                ? Image.network(
+                    path,
+                    fit: BoxFit.cover,
+                    cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                    errorBuilder:
+                        (BuildContext context, Object error, StackTrace? stack) =>
+                            _fallback(scheme, size),
+                  )
+                : path.startsWith('data:')
                 ? Image.memory(
                     base64Decode(path.split(',').last),
                     fit: BoxFit.cover,

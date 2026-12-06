@@ -13,6 +13,7 @@ import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
 import 'package:anilord/features/auth/presentation/email_verification_screen.dart';
+import 'package:anilord/features/auth/presentation/profile_completion_host.dart';
 import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
 import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
 import 'package:anilord/features/details/presentation/anime_details_screen.dart';
@@ -191,7 +192,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               user?.providers.contains('google') ?? false;
           return _authTransition(
             state,
-            ProgressiveRegisterScreen(resumeMode: true, googleMode: google),
+            ProfileCompletionHost(googleMode: google),
           );
         },
       ),

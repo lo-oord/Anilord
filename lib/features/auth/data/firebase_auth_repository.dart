@@ -132,6 +132,13 @@ class FirebaseAuthRepository implements AuthRepository {
         avatarUrl = metaData;
       }
     } catch (_) {}
+    // A Google account already has a photo: show it until one is chosen.
+    if (avatarUrl == null || avatarUrl.isEmpty) {
+      final String? googlePhoto = firebaseUser.photoURL;
+      if (googlePhoto != null && googlePhoto.isNotEmpty) {
+        avatarUrl = googlePhoto;
+      }
+    }
     final List<String> providers = firebaseUser.providerData
         .map((UserInfo info) => info.providerId)
         .map(_mapProvider)

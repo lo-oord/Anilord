@@ -95,6 +95,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get registerTitle => 'إنشاء حساب';
 
   @override
+  String get completeProfileTitle => 'أكمل ملفك';
+
+  @override
   String get forgotTitle => 'استعادة كلمة المرور';
 
   @override
@@ -1731,6 +1734,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get usernameBlocked => 'هذا الاسم غير مناسب';
 
   @override
+  String get usernameCheckFailed => 'تعذّر التحقق';
+
+  @override
+  String get authDisplayNameTooShort => 'الاسم قصير (حرفان على الأقل)';
+
+  @override
+  String get authDisplayNameTooLong => 'الاسم طويل (30 حرفاً كحد أقصى)';
+
+  @override
   String get authErrorGoogleSignIn => 'تعذر تسجيل الدخول بجوجل. حاول مجددًا.';
 
   @override
@@ -1772,6 +1784,70 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get authSessionEnded => 'انتهت جلستك. سجّل الدخول مرة أخرى.';
+
+  @override
+  String get authNext => 'التالي';
+
+  @override
+  String get photoLabel => 'الصورة';
+
+  @override
+  String get photoChooseOptional => 'اختيار صورة (اختياري)';
+
+  @override
+  String get skipAction => 'تخطي';
+
+  @override
+  String get birthDateChoose => 'اختيار تاريخ الميلاد';
+
+  @override
+  String get labelCountry => 'الدولة';
+
+  @override
+  String get cropImageTitle => 'قص الصورة';
+
+  @override
+  String get photoTooLarge => 'تعذّر ضغط الصورة بما يكفي. اختر صورة أخرى.';
+
+  @override
+  String get registerDiscardTitle => 'إنهاء التسجيل؟';
+
+  @override
+  String get registerDiscardBody =>
+      'ستفقد ما أدخلته هنا. يمكنك المتابعة لاحقاً بتسجيل الدخول بالبريد نفسه.';
+
+  @override
+  String get discardAction => 'إنهاء';
+
+  @override
+  String get emailChangeTitle => 'تغيير البريد الإلكتروني';
+
+  @override
+  String get emailVerificationNewEmail => 'البريد الجديد';
+
+  @override
+  String get emailVerificationOpenMail => 'فتح البريد';
+
+  @override
+  String emailVerificationResendIn(int seconds) {
+    return 'إعادة الإرسال خلال $seconds ثانية';
+  }
+
+  @override
+  String get emailVerificationChangeEmail => 'تغيير البريد';
+
+  @override
+  String get emailVerificationChangeSent =>
+      'أرسلنا رابط التحقق إلى البريد الجديد.';
+
+  @override
+  String get emailVerificationCheckNow => 'تحققت الآن';
+
+  @override
+  String get emailVerificationWaiting => 'بانتظار تأكيد التحقق…';
+
+  @override
+  String get sendAction => 'إرسال';
 
   @override
   String get authLinkGoogleTitle => 'ربط جوجل بالحساب';

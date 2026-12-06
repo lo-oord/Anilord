@@ -39,6 +39,7 @@
   "errorUnexpected": "حدث خطأ غير متوقع. حاول مجددًا.",
   "signInTitle": "تسجيل الدخول",
   "registerTitle": "إنشاء حساب",
+  "completeProfileTitle": "أكمل ملفك",
   "forgotTitle": "استعادة كلمة المرور",
   "labelEmail": "البريد الإلكتروني",
   "labelPassword": "كلمة المرور",
@@ -894,6 +895,9 @@
   "usernameRepeatedSeparators": "لا تكرر النقطة أو الشرطة السفلية",
   "usernameTrailingSeparator": "لا ينتهي بنقطة أو شرطة سفلية",
   "usernameBlocked": "هذا الاسم غير مناسب",
+  "usernameCheckFailed": "تعذّر التحقق",
+  "authDisplayNameTooShort": "الاسم قصير (حرفان على الأقل)",
+  "authDisplayNameTooLong": "الاسم طويل (30 حرفاً كحد أقصى)",
   "authErrorGoogleSignIn": "تعذر تسجيل الدخول بجوجل. حاول مجددًا.",
   "authErrorUsernameCooldown": "يمكنك تغيير اسم المستخدم بدءًا من {date}.",
   "@authErrorUsernameCooldown": {
@@ -913,6 +917,33 @@
   "authErrorRequiresRecentLogin": "سجّل الدخول مرة أخرى لإتمام هذه الخطوة.",
   "authOfflineNotice": "لا يوجد اتصال بالإنترنت. تحقق من اتصالك للمتابعة.",
   "authSessionEnded": "انتهت جلستك. سجّل الدخول مرة أخرى.",
+  "authNext": "التالي",
+  "photoLabel": "الصورة",
+  "photoChooseOptional": "اختيار صورة (اختياري)",
+  "skipAction": "تخطي",
+  "birthDateChoose": "اختيار تاريخ الميلاد",
+  "labelCountry": "الدولة",
+  "cropImageTitle": "قص الصورة",
+  "photoTooLarge": "تعذّر ضغط الصورة بما يكفي. اختر صورة أخرى.",
+  "registerDiscardTitle": "إنهاء التسجيل؟",
+  "registerDiscardBody": "ستفقد ما أدخلته هنا. يمكنك المتابعة لاحقاً بتسجيل الدخول بالبريد نفسه.",
+  "discardAction": "إنهاء",
+  "emailChangeTitle": "تغيير البريد الإلكتروني",
+  "emailVerificationNewEmail": "البريد الجديد",
+  "emailVerificationOpenMail": "فتح البريد",
+  "emailVerificationResendIn": "إعادة الإرسال خلال {seconds} ثانية",
+  "@emailVerificationResendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "emailVerificationChangeEmail": "تغيير البريد",
+  "emailVerificationChangeSent": "أرسلنا رابط التحقق إلى البريد الجديد.",
+  "emailVerificationCheckNow": "تحققت الآن",
+  "emailVerificationWaiting": "بانتظار تأكيد التحقق…",
+  "sendAction": "إرسال",
   "authLinkGoogleTitle": "ربط جوجل بالحساب",
   "authLinkGoogleBody": "هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.",
   "@authLinkGoogleBody": {

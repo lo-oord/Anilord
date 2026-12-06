@@ -1,19 +1,18 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_cropper/image_cropper.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/constants/countries.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_avatar.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/features/auth/domain/account_state.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
@@ -23,46 +22,33 @@ import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_buttons.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
+import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
+import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
 
-class _Country {
-  const _Country(this.code, this.flag, this.arabic, this.english);
-  final String code;
-  final String flag;
-  final String arabic;
-  final String english;
-}
-
-const List<_Country> _countries = <_Country>[
-  _Country('SA', '🇸🇦', 'السعودية', 'Saudi Arabia'),
-  _Country('AE', '🇦🇪', 'الإمارات', 'United Arab Emirates'),
-  _Country('EG', '🇪🇬', 'مصر', 'Egypt'),
-  _Country('KW', '🇰🇼', 'الكويت', 'Kuwait'),
-  _Country('QA', '🇶🇦', 'قطر', 'Qatar'),
-  _Country('BH', '🇧🇭', 'البحرين', 'Bahrain'),
-  _Country('OM', '🇴🇲', 'عُمان', 'Oman'),
-  _Country('JO', '🇯🇴', 'الأردن', 'Jordan'),
-  _Country('LB', '🇱🇧', 'لبنان', 'Lebanon'),
-  _Country('IQ', '🇮🇶', 'العراق', 'Iraq'),
-  _Country('SY', '🇸🇾', 'سوريا', 'Syria'),
-  _Country('PS', '🇵🇸', 'فلسطين', 'Palestine'),
-  _Country('YE', '🇾🇪', 'اليمن', 'Yemen'),
-  _Country('MA', '🇲🇦', 'المغرب', 'Morocco'),
-  _Country('DZ', '🇩🇿', 'الجزائر', 'Algeria'),
-  _Country('TN', '🇹🇳', 'تونس', 'Tunisia'),
-  _Country('LY', '🇱🇾', 'ليبيا', 'Libya'),
-  _Country('SD', '🇸🇩', 'السودان', 'Sudan'),
-  _Country('OTHER', '🌍', 'دولة أخرى', 'Other'),
-];
-
+/// The progressive registration and completion screen.
+///
+/// Email → password → confirm (the account is created here, quietly sending
+/// the verification email) → display name → handle → photo → birth date →
+/// country. Only the current step is active; finished ones collapse into
+/// compact rows that can be tapped again.
 class ProgressiveRegisterScreen extends ConsumerStatefulWidget {
   const ProgressiveRegisterScreen({
     super.key,
     this.resumeMode = false,
     this.googleMode = false,
+    this.inSheet = false,
+    this.onCompleted,
   });
 
   final bool resumeMode;
   final bool googleMode;
+
+  /// Shown inside the non-dismissible completion sheet.
+  final bool inSheet;
+
+  /// Called instead of navigating when the profile is saved.
+  final VoidCallback? onCompleted;
 
   @override
   ConsumerState<ProgressiveRegisterScreen> createState() =>
@@ -71,94 +57,130 @@ class ProgressiveRegisterScreen extends ConsumerStatefulWidget {
 
 class _ProgressiveRegisterScreenState
     extends ConsumerState<ProgressiveRegisterScreen> {
-  // Step index 0..6
+  static const int _stepCount = 8;
+  static const int _emailStep = 0;
+  static const int _passwordStep = 1;
+  static const int _confirmStep = 2;
+  static const int _nameStep = 3;
+  static const int _usernameStep = 4;
+  static const int _photoStep = 5;
+  static const int _birthStep = 6;
+  static const int _countryStep = 7;
+
   int _step = 0;
   bool _busy = false;
   bool _obscure = true;
   bool _googleMode = false;
+  bool _accountCreated = false;
 
-  // Values
   String _email = '';
   String _password = '';
   String _displayName = '';
   String _username = '';
   String? _avatarDataUrl;
+  String? _remoteAvatarUrl;
   int? _birthYear;
   int? _birthMonth;
   int? _birthDay;
   String? _countryCode;
 
-  // controllers
   final TextEditingController _emailCtrl = TextEditingController();
   final TextEditingController _passwordCtrl = TextEditingController();
   final TextEditingController _confirmCtrl = TextEditingController();
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _usernameCtrl = TextEditingController();
-
-  // username state
-  Timer? _usernameTimer;
-  bool _checkingUsername = false;
-  bool? _usernameAvailable;
-  String? _usernameReason;
-  List<String> _suggestions = const <String>[];
+  final FocusNode _emailFocus = FocusNode();
+  final FocusNode _passwordFocus = FocusNode();
+  final FocusNode _confirmFocus = FocusNode();
+  final FocusNode _nameFocus = FocusNode();
+  final FocusNode _usernameFocus = FocusNode();
+  final GlobalKey _activeKey = GlobalKey();
+  final ScrollController _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _googleMode = widget.googleMode;
-    // Always resume from the signed-in account when one exists, so the screen
-    // never restarts at the password step after account creation (which made
-    // the password step repeat and hid the later fields).
-    final AppUser? existingUser =
-        ref.read(authControllerProvider).asData?.value;
-    final bool hasSignedInUser =
-        existingUser != null && !existingUser.isGuest;
-    if (hasSignedInUser || widget.resumeMode || widget.googleMode) {
-      final AppUser? user = existingUser;
-      if (user != null) {
-        _emailCtrl.text = user.email ?? '';
-        _email = user.email ?? '';
-        _displayName = user.displayName;
-        _nameCtrl.text = user.displayName;
-        _username = user.username ?? '';
-        _usernameCtrl.text = user.username ?? '';
-        _avatarDataUrl = user.avatarUrl;
-        _countryCode = user.countryCode;
-        if (user.providers.contains('google')) _googleMode = true;
-        // Determine first missing step. For an email account the password was
-        // already provided during registration, so we never restart at step 1.
-        int start = _googleMode ? 2 : 0;
-        if (!_googleMode) {
-          if (_email.trim().isNotEmpty) start = 2;
-        }
-        if (_displayName.trim().isNotEmpty) start = 3;
-        if (_username.trim().isNotEmpty) start = 4;
-        if (_avatarDataUrl != null) start = 5;
-        if (user.age != null) start = 6;
-        if (_countryCode != null) start = 7; // done
-        if (start > 6) start = 6;
-        _step = start;
-      } else {
-        _step = _googleMode ? 2 : 0;
+    final AppUser? user = ref.read(authControllerProvider).asData?.value;
+    final bool signedIn = user != null && !user.isGuest;
+    if (signedIn) {
+      _email = user.email ?? '';
+      _emailCtrl.text = _email;
+      _displayName = user.displayName;
+      _nameCtrl.text = _displayName;
+      _username = user.username ?? '';
+      _usernameCtrl.text = _username;
+      _avatarDataUrl = user.avatarUrl;
+      if (user.avatarUrl != null && user.avatarUrl!.startsWith('http')) {
+        _remoteAvatarUrl = user.avatarUrl;
       }
+      _countryCode = user.countryCode;
+      _accountCreated = true;
+      if (user.providers.contains('google')) _googleMode = true;
+      _step = _firstMissingStep(user);
+    } else {
+      _step = _googleMode ? _nameStep : _emailStep;
     }
-    if (_googleMode && _step < 2) _step = 2;
+  }
+
+  /// The first step the account is missing: the flow resumes there instead
+  /// of restarting at the password.
+  int _firstMissingStep(AppUser user) {
+    int start = _nameStep;
+    if (user.displayName.trim().length >= 2) start = _usernameStep;
+    if ((user.username ?? '').isNotEmpty) start = _photoStep;
+    if (user.avatarUrl != null || user.age != null) start = _birthStep;
+    if (user.age != null) start = _countryStep;
+    if (user.age != null && user.countryCode != null) return _stepCount;
+    return start;
   }
 
   @override
   void dispose() {
-    _usernameTimer?.cancel();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
     _nameCtrl.dispose();
     _usernameCtrl.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
+    _confirmFocus.dispose();
+    _nameFocus.dispose();
+    _usernameFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  void _showError(String msg) {
+  void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    showAuthMessage(context, message);
+  }
+
+  bool get _hasEntries =>
+      _emailCtrl.text.isNotEmpty ||
+      _passwordCtrl.text.isNotEmpty ||
+      _nameCtrl.text.isNotEmpty ||
+      _usernameCtrl.text.isNotEmpty ||
+      _avatarDataUrl != null ||
+      _birthYear != null ||
+      _countryCode != null;
+
+  void _scrollToActive() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? active = _activeKey.currentContext;
+      if (active == null) return;
+      Scrollable.ensureVisible(
+        active,
+        duration: AppDurations.normal,
+        curve: AppCurves.standard,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
+  void _goTo(int step) {
+    setState(() => _step = step);
+    _scrollToActive();
   }
 
   Future<void> _advance() async {
@@ -166,117 +188,140 @@ class _ProgressiveRegisterScreenState
     final AppLocalizations l10n = AppLocalizations.of(context);
 
     switch (_step) {
-      case 0:
-        final String? e = validateEmail(l10n, _emailCtrl.text);
-        if (e != null) {
-          _showError(e);
+      case _emailStep:
+        final String? error = validateEmail(l10n, _emailCtrl.text);
+        if (error != null) {
+          _showError(error);
           return;
         }
         _email = _emailCtrl.text.trim();
-        break;
-      case 1:
-        final String p = _passwordCtrl.text;
-        if (p.length < 8 ||
-            !RegExp(r'[A-Za-z]').hasMatch(p) ||
-            !RegExp(r'[0-9]').hasMatch(p) ||
-            !RegExp(r'[^A-Za-z0-9]').hasMatch(p)) {
-          _showError(l10n.authPasswordTooShort);
+        _goTo(_passwordStep);
+      case _passwordStep:
+        final String? error = _validateStrongPassword(l10n, _passwordCtrl.text);
+        if (error != null) {
+          _showError(error);
           return;
         }
-        if (_confirmCtrl.text != p) {
+        _goTo(_confirmStep);
+      case _confirmStep:
+        final String password = _passwordCtrl.text;
+        final String? error = _validateStrongPassword(l10n, password);
+        if (error != null) {
+          _showError(error);
+          return;
+        }
+        if (_confirmCtrl.text != password) {
           _showError(l10n.authPasswordMismatch);
           return;
         }
-        _password = p;
+        _password = password;
         if (!_googleMode) {
-          // Create account now
-          setState(() => _busy = true);
-          try {
-            await ref.read(authControllerProvider.notifier).registerWithEmail(
-                  email: _email,
-                  password: _password,
-                );
-          } on AuthFailure catch (failure) {
-            _showError(authFailureMessage(l10n, failure));
-            setState(() => _busy = false);
-            if (failure is AuthEmailInUseFailure) {
-              setState(() => _step = 0);
-            }
-            return;
-          } catch (_) {
-            _showError(l10n.authErrorUnknown);
-            setState(() => _busy = false);
-            return;
-          }
-          setState(() => _busy = false);
+          await _createAccount(l10n);
+          return;
         }
-        break;
-      case 2:
-        final String? e = validateDisplayName(l10n, _nameCtrl.text);
-        if (e != null) {
-          _showError(e);
+        _goTo(_nameStep);
+      case _nameStep:
+        final String? error = validateDisplayName(l10n, _nameCtrl.text);
+        if (error != null) {
+          _showError(error);
           return;
         }
         _displayName = _nameCtrl.text.trim();
-        break;
-      case 3:
-        if (_usernameAvailable != true) {
+        _goTo(_usernameStep);
+      case _usernameStep:
+        if (_username.trim().isEmpty ||
+            !isValidUsername(_username)) {
           _showError(l10n.authUsernameInvalid);
           return;
         }
-        _username = _usernameCtrl.text.trim().toLowerCase();
-        break;
-      case 4:
-        // photo optional
-        break;
-      case 5:
+        _goTo(_photoStep);
+      case _photoStep:
+        _goTo(_birthStep);
+      case _birthStep:
         if (_birthYear == null) {
-          _showError(l10n.authErrorUnknown);
+          _showError(l10n.birthDateChoose);
           return;
         }
         if (!isOldEnough(_computeAge())) {
           _showError(l10n.authErrorAgeRestricted);
           return;
         }
-        break;
-      case 6:
+        _goTo(_countryStep);
+      case _countryStep:
         if (_countryCode == null) {
-          _showError(l10n.authErrorUnknown);
+          _showError(l10n.labelCountry);
           return;
         }
-        await _commitProfile();
-        return;
+        await _commitProfile(l10n);
     }
-
-    if (_step < 6) setState(() => _step++);
   }
 
-  Future<void> _commitProfile() async {
+  String? _validateStrongPassword(AppLocalizations l10n, String password) {
+    final bool valid = password.length >= 8 &&
+        RegExp('[A-Za-z]').hasMatch(password) &&
+        RegExp('[0-9]').hasMatch(password) &&
+        RegExp('[^A-Za-z0-9]').hasMatch(password);
+    return valid ? null : l10n.authPasswordTooShort;
+  }
+
+  Future<void> _createAccount(AppLocalizations l10n) async {
     setState(() => _busy = true);
-    final AppLocalizations l10n = AppLocalizations.of(context);
+    try {
+      await ref.read(authControllerProvider.notifier).registerWithEmail(
+            email: _email,
+            password: _password,
+          );
+      _accountCreated = true;
+      // The verification email is sent in the background; the flow goes on.
+      unawaited(() async {
+        try {
+          await ref
+              .read(authControllerProvider.notifier)
+              .sendEmailVerification();
+        } catch (_) {}
+      }());
+      if (!mounted) return;
+      _goTo(_nameStep);
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      _showError(authFailureMessage(l10n, failure));
+      if (failure is AuthEmailInUseFailure) _goTo(_emailStep);
+    } catch (_) {
+      _showError(l10n.authErrorUnknown);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _commitProfile(AppLocalizations l10n) async {
+    setState(() => _busy = true);
+    final DateTime? birthDate = _birthDate();
     try {
       await ref.read(authControllerProvider.notifier).updateProfile(
             displayName: _displayName,
             username: _username,
             avatarUrl: _avatarDataUrl,
           );
-      final int age = _computeAge();
       await ref.read(authControllerProvider.notifier).updateDetails(
-        age: age,
-        birthDate: _birthDate(),
-        countryCode: _countryCode,
-        profileComplete: true,
-      );
+            age: _computeAge(),
+            birthDate: birthDate,
+            countryCode: _countryCode,
+            profileComplete: true,
+          );
       if (!mounted) return;
-      if (widget.resumeMode || _googleMode) {
+      if (widget.onCompleted != null) {
+        widget.onCompleted!.call();
+      } else if (_googleMode) {
         context.go(AppRoutes.latest);
       } else {
         context.go(AppRoutes.verifyEmail);
       }
     } on AuthFailure catch (failure) {
+      if (!mounted) return;
       _showError(authFailureMessage(l10n, failure));
-      if (failure is AuthUsernameTakenFailure) {
-        setState(() => _step = 3);
+      if (failure is AuthUsernameTakenFailure ||
+          failure is AuthUsernameCooldownFailure) {
+        _goTo(_usernameStep);
       }
     } catch (_) {
       _showError(l10n.authErrorUnknown);
@@ -299,59 +344,31 @@ class _ProgressiveRegisterScreenState
   }
 
   Future<void> _pickPhoto() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
     try {
-      final XFile? picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 640,
-        maxHeight: 640,
-        imageQuality: 88,
-      );
-      if (picked == null || !mounted) return;
-      final CroppedFile? cropped = await ImageCropper().cropImage(
-        sourcePath: picked.path,
-        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
-        uiSettings: <PlatformUiSettings>[
-          AndroidUiSettings(
-            toolbarTitle: 'قص الصورة',
-            toolbarColor: Theme.of(context).colorScheme.primary,
-            toolbarWidgetColor: Colors.white,
-            initAspectRatio: CropAspectRatioPreset.square,
-            lockAspectRatio: true,
-          ),
-          IOSUiSettings(title: 'قص الصورة', aspectRatioLockEnabled: true),
-        ],
-      );
-      if (cropped == null || !mounted) return;
-      final List<int> compressed =
-          await FlutterImageCompress.compressWithFile(
-        cropped.path,
-        minWidth: 256,
-        minHeight: 256,
-        quality: 70,
-        format: CompressFormat.jpeg,
-      ) ??
-          await picked.readAsBytes();
-      if (!mounted) return;
-      setState(() => _avatarDataUrl =
-          'data:image/jpeg;base64,${base64Encode(compressed)}');
-    } catch (e) {
-      if (mounted) _showError('تعذّر اختيار الصورة: $e');
+      final String? dataUrl = await pickProfilePhoto(context, l10n: l10n);
+      if (dataUrl == null || !mounted) return;
+      setState(() {
+        _avatarDataUrl = dataUrl;
+        _remoteAvatarUrl = null;
+      });
+    } on PhotoTooLargeException {
+      _showError(l10n.photoTooLarge);
+    } on Object {
+      if (mounted) _showError(l10n.avatarPickFailed);
     }
   }
 
   Future<void> _pickBirthDate() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final DateTime now = DateTime.now();
-    int year = _birthYear ?? (now.year - 20);
-    int month = _birthMonth ?? 1;
-    int day = _birthDay ?? 1;
-    final result = await AppSheets.raw<List<int>>(
+    final List<int>? result = await AppSheets.raw<List<int>>(
       context,
       builder: (BuildContext context) => _BirthDateSheet(
-        year: year,
-        month: month,
-        day: day,
-        title: l10n.agePickerTitle,
+        year: _birthYear ?? (now.year - 20),
+        month: _birthMonth ?? 1,
+        day: _birthDay ?? 1,
+        title: l10n.birthDateChoose,
         action: l10n.saveChanges,
       ),
     );
@@ -363,62 +380,72 @@ class _ProgressiveRegisterScreenState
     });
   }
 
-  void _onUsernameChanged(String value) {
-    _usernameTimer?.cancel();
-    final String text = normalizeUsername(value);
-    final String? reason = usernameInvalidReason(text);
-    if (text.isEmpty) {
-      setState(() {
-        _usernameAvailable = null;
-        _usernameReason = null;
-        _suggestions = const <String>[];
-      });
-      return;
-    }
-    if (reason != null) {
-      setState(() {
-        _usernameAvailable = false;
-        _usernameReason = reason;
-        _suggestions = const <String>[];
-      });
-      return;
-    }
-    setState(() {
-      _checkingUsername = true;
-      _usernameAvailable = null;
-      _usernameReason = null;
-    });
-    _usernameTimer = Timer(const Duration(milliseconds: 400), () async {
-      if (!mounted) return;
-      try {
-        final bool available = await ref
-            .read(authControllerProvider.notifier)
-            .checkUsernameAvailable(text);
-        if (!mounted) return;
-        setState(() {
-          _checkingUsername = false;
-          _usernameAvailable = available;
-          if (!available) {
-            _suggestions = suggestUsernames(text, _nameCtrl.text.trim());
-          } else {
-            _suggestions = const <String>[];
-          }
-        });
-      } catch (_) {
-        if (!mounted) return;
-        setState(() => _checkingUsername = false);
-      }
-    });
+  Future<void> _pickCountry() async {
+    final AppCountry? country =
+        await pickCountry(context, current: _countryCode);
+    if (country == null || !mounted) return;
+    setState(() => _countryCode = country.code);
   }
 
-  void _back() {
-    if (_step > 0) {
-      setState(() => _step--);
-    } else if (context.canPop()) {
-      context.pop();
+  Future<void> _signOut() async {
+    await ref.read(authControllerProvider.notifier).signOut();
+    if (!mounted) return;
+    if (widget.inSheet) {
+      Navigator.of(context).pop();
     } else {
       context.go(AppRoutes.signIn);
     }
+  }
+
+  /// Leaves the screen: a half-finished registration asks first.
+  Future<void> _leave() async {
+    if (widget.inSheet) {
+      // The only exit inside the sheet is the small sign-out action.
+      return;
+    }
+    if (!_accountCreated && !_hasEntries) {
+      _goBackDestination();
+      return;
+    }
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final bool? leave = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.registerDiscardTitle,
+      message: l10n.registerDiscardBody,
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+      primaryLabel: l10n.discardAction,
+      primaryValue: true,
+      destructive: true,
+    );
+    if (leave != true || !mounted) return;
+    _goBackDestination();
+  }
+
+  void _goBackDestination() {
+    final AccountState state =
+        accountStateOf(ref.read(authControllerProvider).asData?.value);
+    switch (state) {
+      case AccountState.complete:
+        context.go(AppRoutes.latest);
+      case AccountState.authenticatedUnverified:
+        context.go(AppRoutes.verifyEmail);
+      case AccountState.verifiedProfileIncomplete:
+        context.go(AppRoutes.complete);
+      case AccountState.guest:
+        context.go(AppRoutes.latest);
+      case AccountState.signedOut:
+        context.go(AppRoutes.signIn);
+    }
+  }
+
+  void _back() {
+    final int floor = _googleMode && !_accountCreated ? _nameStep : _nameStep;
+    if (_step > floor) {
+      _goTo(_step - 1);
+      return;
+    }
+    _leave();
   }
 
   @override
@@ -426,343 +453,375 @@ class _ProgressiveRegisterScreenState
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
+    final bool offline = ref.watch(offlineProvider);
 
-    return AuthScaffold(
-      showBack: true,
-      onBack: _back,
-      children: <Widget>[
-        const SizedBox(height: AppSpacing.lg),
-        LinearProgressIndicator(
-          value: (_step + 1) / 7,
+    final List<Widget> content = <Widget>[
+      if (widget.inSheet)
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton(
+            onPressed: _busy ? null : _signOut,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 32),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+              ),
+              textStyle: theme.textTheme.labelSmall,
+            ),
+            child: Text(l10n.signOutAction),
+          ),
+        )
+      else
+        const SizedBox(height: AppSpacing.md),
+      ClipRRect(
+        borderRadius: AppRadii.pillShape,
+        child: LinearProgressIndicator(
+          value: _step / _stepCount,
+          minHeight: 3,
           backgroundColor: scheme.surfaceContainerHighest,
           valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        Text(
-          l10n.registerTitle,
-          style: theme.textTheme.headlineMedium,
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      Text(
+        _accountCreated
+            ? l10n.completeProfileTitle
+            : l10n.registerTitle,
+        style: theme.textTheme.headlineMedium,
+      ),
+      if (offline && !_accountCreated)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
+          child: Text(
+            l10n.authOfflineNotice,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        ..._buildCompletedRows(theme, scheme, l10n),
-        _buildActiveStep(theme, scheme, l10n),
-        const SizedBox(height: AppSpacing.xl),
-        AuthPrimaryButton(
-          label: _step == 6 ? l10n.registerAction : 'التالي',
-          loading: _busy,
-          onPressed: _busy ? null : _advance,
+      const SizedBox(height: AppSpacing.lg),
+      ..._completedRows(theme, scheme, l10n),
+      KeyedSubtree(
+        key: _activeKey,
+        child: AnimatedSwitcher(
+          duration: AppDurations.normal,
+          switchInCurve: AppCurves.standard,
+          switchOutCurve: AppCurves.standard,
+          transitionBuilder: (Widget child, Animation<double> animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: SizeTransition(
+                sizeFactor: animation,
+                alignment: AlignmentDirectional.topCenter,
+                child: child,
+              ),
+            );
+          },
+          child: KeyedSubtree(
+            key: ValueKey<int>(_step),
+            child: _activeStep(theme, scheme, l10n),
+          ),
         ),
-      ],
+      ),
+      const SizedBox(height: AppSpacing.xl),
+      AuthPrimaryButton(
+        label: _step == _countryStep ? l10n.registerAction : l10n.authNext,
+        loading: _busy,
+        onPressed: _busy || (offline && !_accountCreated) ? null : _advance,
+      ),
+      const SizedBox(height: AppSpacing.lg),
+    ];
+
+    final Widget body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: content,
+    );
+
+    if (widget.inSheet) {
+      return PopScope(
+        canPop: false,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          padding: EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+            AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: AutofillGroup(child: body),
+        ),
+      );
+    }
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop) _leave();
+      },
+      child: AuthScaffold(
+        showBack: true,
+        onBack: _back,
+        children: <Widget>[AutofillGroup(child: body)],
+      ),
     );
   }
 
-  List<Widget> _buildCompletedRows(
+  List<Widget> _completedRows(
     ThemeData theme,
     ColorScheme scheme,
     AppLocalizations l10n,
   ) {
     final List<Widget> rows = <Widget>[];
-    if (_step > 0) {
-      rows.add(_collapsedRow(theme, scheme, 'البريد', _email, () {
-        setState(() => _step = 0);
-      }));
+    if (_step > _emailStep && !_googleMode) {
+      rows.add(_row(theme, scheme, l10n.labelEmail, _email,
+          () => _goTo(_emailStep)));
     }
-    if (_step > 1) {
-      rows.add(_collapsedRow(theme, scheme, 'كلمة المرور', '••••••••', () {
-        setState(() => _step = 1);
-      }));
+    if (_step > _passwordStep && !_googleMode) {
+      rows.add(_row(theme, scheme, l10n.labelPassword, '••••••••',
+          () => _goTo(_passwordStep)));
     }
-    if (_step > 2) {
-      rows.add(_collapsedRow(theme, scheme, l10n.labelDisplayName, _displayName,
-          () {
-        setState(() => _step = 2);
-      }));
+    if (_step > _nameStep) {
+      rows.add(_row(theme, scheme, l10n.labelDisplayName, _displayName,
+          () => _goTo(_nameStep)));
     }
-    if (_step > 3) {
-      rows.add(_collapsedRow(theme, scheme, l10n.labelUsername, '@$_username',
-          () {
-        setState(() => _step = 3);
-      }));
+    if (_step > _usernameStep) {
+      rows.add(_row(theme, scheme, l10n.labelUsername, '@$_username',
+          () => _goTo(_usernameStep)));
     }
-    if (_step > 4 && _avatarDataUrl != null) {
-      rows.add(_collapsedRow(theme, scheme, 'الصورة', '✓', () {
-        setState(() => _step = 4);
-      }));
+    if (_step > _photoStep) {
+      rows.add(_row(
+        theme,
+        scheme,
+        l10n.photoLabel,
+        _avatarDataUrl == null && _remoteAvatarUrl != null
+            ? '✓'
+            : l10n.photoLabel,
+        () => _goTo(_photoStep),
+        trailing: _avatarDataUrl == null && _remoteAvatarUrl == null
+            ? l10n.skipAction
+            : null,
+      ));
     }
-    if (_step > 5 && _birthYear != null) {
-      rows.add(_collapsedRow(
-          theme, scheme, l10n.ageLabel, '$_birthDay/$_birthMonth/$_birthYear',
-          () {
-        setState(() => _step = 5);
-      }));
+    if (_step > _birthStep) {
+      rows.add(_row(theme, scheme, l10n.ageLabel, '$_birthDay/$_birthMonth/$_birthYear',
+          () => _goTo(_birthStep)));
     }
     if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpacing.sm));
     return rows;
   }
 
-  Widget _collapsedRow(
+  Widget _row(
     ThemeData theme,
     ColorScheme scheme,
     String label,
     String value,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    String? trailing,
+  }) {
     return InkWell(
       onTap: onTap,
+      borderRadius: AppRadii.largeShape,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         child: Row(
           children: <Widget>[
-            Icon(PhosphorIconsRegular.checkCircle,
-                size: 16, color: scheme.primary),
+            Icon(
+              PhosphorIconsRegular.checkCircle,
+              size: 16,
+              color: scheme.primary,
+            ),
             const SizedBox(width: AppSpacing.xs),
-            Text(label,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant)),
+            Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
             const Spacer(),
-            Text(value,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(fontWeight: FontWeight.w600)),
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
             const SizedBox(width: AppSpacing.xs),
-            Icon(PhosphorIconsRegular.pencilSimple,
-                size: 14, color: scheme.onSurfaceVariant),
+            if (trailing != null)
+              Text(
+                trailing,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            Icon(
+              PhosphorIconsRegular.pencilSimple,
+              size: 14,
+              color: scheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildActiveStep(
+  Widget _activeStep(
     ThemeData theme,
     ColorScheme scheme,
     AppLocalizations l10n,
   ) {
     switch (_step) {
-      case 0:
+      case _emailStep:
         return AuthTextField(
           controller: _emailCtrl,
+          focusNode: _emailFocus,
           label: l10n.labelEmail,
           icon: PhosphorIconsRegular.envelopeSimple,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
           autofillHints: const <String>[AutofillHints.email],
           enabled: !_busy,
+          nextFocus: _passwordFocus,
+          validator: (String? value) => validateEmail(l10n, value),
           onChanged: (_) => setState(() {}),
         );
-      case 1:
+      case _passwordStep:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             AuthTextField(
               controller: _passwordCtrl,
+              focusNode: _passwordFocus,
               label: l10n.labelPassword,
               icon: PhosphorIconsRegular.lockSimple,
               obscureText: _obscure,
               textInputAction: TextInputAction.next,
               autofillHints: const <String>[AutofillHints.newPassword],
               enabled: !_busy,
+              nextFocus: _confirmFocus,
               visibilityLabel: l10n.passwordVisibility,
               onToggleVisibility: () => setState(() => _obscure = !_obscure),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: AppSpacing.sm),
             _passwordChecklist(theme, scheme, l10n, _passwordCtrl.text),
-            const SizedBox(height: AppSpacing.sm),
-            AuthTextField(
-              controller: _confirmCtrl,
-              label: l10n.labelConfirmPassword,
-              icon: PhosphorIconsRegular.lockSimple,
-              obscureText: _obscure,
-              textInputAction: TextInputAction.done,
-              enabled: !_busy,
-              visibilityLabel: l10n.passwordVisibility,
-              onToggleVisibility: () => setState(() => _obscure = !_obscure),
-              onChanged: (_) => setState(() {}),
-            ),
           ],
         );
-      case 2:
+      case _confirmStep:
+        return AuthTextField(
+          controller: _confirmCtrl,
+          focusNode: _confirmFocus,
+          label: l10n.labelConfirmPassword,
+          icon: PhosphorIconsRegular.lockSimple,
+          obscureText: _obscure,
+          textInputAction: TextInputAction.done,
+          enabled: !_busy,
+          visibilityLabel: l10n.passwordVisibility,
+          onToggleVisibility: () => setState(() => _obscure = !_obscure),
+          onFieldSubmitted: (_) => _advance(),
+          onChanged: (_) => setState(() {}),
+        );
+      case _nameStep:
         return AuthTextField(
           controller: _nameCtrl,
+          focusNode: _nameFocus,
           label: l10n.labelDisplayName,
           icon: PhosphorIconsRegular.user,
           textInputAction: TextInputAction.next,
           autofillHints: const <String>[AutofillHints.name],
           enabled: !_busy,
+          nextFocus: _usernameFocus,
+          validator: (String? value) => validateDisplayName(l10n, value),
           onChanged: (_) => setState(() {}),
         );
-      case 3:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            AuthTextField(
-              controller: _usernameCtrl,
-              label: l10n.labelUsername,
-              icon: PhosphorIconsRegular.at,
-              prefixText: '@',
-              textInputAction: TextInputAction.next,
-              autofillHints: const <String>[AutofillHints.username],
-              enabled: !_busy,
-              inputFormatters: <TextInputFormatter>[
-                TextInputFormatter.withFunction(
-                  (TextEditingValue oldValue, TextEditingValue newValue) =>
-                      newValue.copyWith(
-                    text: formatUsernameInput(newValue.text),
-                    selection: TextSelection.collapsed(
-                      offset: formatUsernameInput(newValue.text).length,
-                    ),
-                  ),
-                ),
-              ],
-              onChanged: _onUsernameChanged,
-            ),
-            if (_checkingUsername ||
-                _usernameAvailable != null ||
-                _usernameReason != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppSpacing.xs,
-                  bottom: AppSpacing.xs,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    if (_checkingUsername)
-                      const SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else if (_usernameAvailable == true)
-                      Icon(PhosphorIconsRegular.check,
-                          size: 14, color: const Color(0xFF3FA45B))
-                    else
-                      Icon(PhosphorIconsRegular.x,
-                          size: 14, color: scheme.error),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        _checkingUsername
-                            ? l10n.usernameChecking
-                            : (_usernameAvailable == true
-                                ? l10n.usernameAvailable
-                                : (_usernameReason != null
-                                    ? usernameReasonMessage(l10n, _usernameReason!)
-                                    : l10n.usernameTaken)),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: _usernameAvailable == true
-                              ? const Color(0xFF3FA45B)
-                              : scheme.error,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (_suggestions.isNotEmpty)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppSpacing.xs,
-                  bottom: AppSpacing.sm,
-                ),
-                child: Wrap(
-                  spacing: AppSpacing.xs,
-                  children: <Widget>[
-                    for (final String s in _suggestions)
-                      ActionChip(
-                        label: Text(
-                          s,
-                          style: const TextStyle(
-                            color: Color(0xFF3E7BFA),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        backgroundColor: const Color(0xFF3E7BFA).withValues(alpha: 0.12),
-                        side: const BorderSide(color: Color(0xFF3E7BFA)),
-                        onPressed: () {
-                          _usernameCtrl.text = s;
-                          _onUsernameChanged(s);
-                        },
-                      ),
-                  ],
-                ),
-              ),
-          ],
+      case _usernameStep:
+        return UsernameField(
+          controller: _usernameCtrl,
+          focusNode: _usernameFocus,
+          initialUsername: _username,
+          enabled: !_busy,
+          label: l10n.labelUsername,
+          onStatusChanged: (String available) {
+            if (available != _username) setState(() => _username = available);
+          },
         );
-      case 4:
+      case _photoStep:
+        final String? preview = _avatarDataUrl ?? _remoteAvatarUrl;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Center(
-              child: CircleAvatar(
-                radius: 48,
-                backgroundColor: scheme.surfaceContainerHighest,
-                backgroundImage: _avatarDataUrl == null
-                    ? null
-                    : MemoryImage(
-                        base64Decode(_avatarDataUrl!.split(',').last),
-                      ),
-                child: _avatarDataUrl == null
-                    ? Icon(
-                        PhosphorIconsRegular.user,
-                        size: 40,
-                        color: scheme.onSurfaceVariant,
-                      )
-                    : null,
-              ),
-            ),
+            Center(child: AppAvatar(avatarUrl: preview, size: 96)),
             const SizedBox(height: AppSpacing.md),
             OutlinedButton.icon(
-              onPressed: _pickPhoto,
-              icon: const Icon(PhosphorIconsRegular.imageSquare),
-              label: const Text('اختيار صورة (اختياري)'),
+              onPressed: _busy ? null : _pickPhoto,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadii.pillShape,
+                ),
+              ),
+              icon: const Icon(PhosphorIconsRegular.imageSquare, size: 18),
+              label: Text(l10n.photoChooseOptional),
             ),
             TextButton(
-              onPressed: () => _advance(),
-              child: const Text('تخطي'),
+              onPressed: _busy ? null : () => _advance(),
+              child: Text(l10n.skipAction),
             ),
           ],
         );
-      case 5:
+      case _birthStep:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             OutlinedButton(
-              onPressed: _pickBirthDate,
-              child: Text(_birthYear == null
-                  ? 'اختيار تاريخ الميلاد'
-                  : '$_birthDay/$_birthMonth/$_birthYear'),
+              onPressed: _busy ? null : _pickBirthDate,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadii.pillShape,
+                ),
+              ),
+              child: Text(
+                _birthYear == null
+                    ? l10n.birthDateChoose
+                    : '$_birthDay/$_birthMonth/$_birthYear',
+              ),
             ),
             if (_birthYear != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.xs),
                 child: Text(
-                  'العمر: ${_computeAge()}',
+                  l10n.ageYears(_computeAge()),
                   textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
           ],
         );
-      case 6:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            DropdownButtonFormField<String>(
-              initialValue: _countryCode,
-              items: <DropdownMenuItem<String>>[
-                for (final _Country c in _countries)
-                  DropdownMenuItem<String>(
-                    value: c.code,
-                    child: Text('${c.flag}  ${c.arabic}'),
-                  ),
-              ],
-              onChanged: (String? v) =>
-                  setState(() => _countryCode = v),
-              decoration: const InputDecoration(labelText: 'الدولة'),
-            ),
-          ],
-        );
+      case _countryStep:
       default:
-        return const SizedBox.shrink();
+        final AppCountry? country = countryByCode(_countryCode);
+        final bool arabic =
+            Localizations.localeOf(context).languageCode == 'ar';
+        return OutlinedButton(
+          onPressed: _busy ? null : _pickCountry,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppRadii.pillShape,
+            ),
+          ),
+          child: Text(
+            country == null
+                ? l10n.labelCountry
+                : '${country.flag}  ${country.name(arabic)}',
+          ),
+        );
     }
   }
 
@@ -774,29 +833,38 @@ class _ProgressiveRegisterScreenState
   ) {
     final List<MapEntry<String, bool>> items = <MapEntry<String, bool>>[
       MapEntry<String, bool>(l10n.passwordRuleLength, password.length >= 8),
-      MapEntry<String, bool>(l10n.passwordRuleLetter,
-          RegExp(r'[A-Za-z]').hasMatch(password)),
-      MapEntry<String, bool>(l10n.passwordRuleNumber,
-          RegExp(r'[0-9]').hasMatch(password)),
-      MapEntry<String, bool>(l10n.passwordRuleSymbol,
-          RegExp(r'[^A-Za-z0-9]').hasMatch(password)),
+      MapEntry<String, bool>(
+        l10n.passwordRuleLetter,
+        RegExp('[A-Za-z]').hasMatch(password),
+      ),
+      MapEntry<String, bool>(
+        l10n.passwordRuleNumber,
+        RegExp('[0-9]').hasMatch(password),
+      ),
+      MapEntry<String, bool>(
+        l10n.passwordRuleSymbol,
+        RegExp('[^A-Za-z0-9]').hasMatch(password),
+      ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        for (final MapEntry<String, bool> e in items)
+        for (final MapEntry<String, bool> item in items)
           Row(
             children: <Widget>[
               Icon(
-                e.value ? PhosphorIconsFill.check : PhosphorIconsRegular.circle,
+                item.value
+                    ? PhosphorIconsFill.check
+                    : PhosphorIconsRegular.circle,
                 size: 14,
-                color: e.value ? scheme.primary : scheme.onSurfaceVariant,
+                color: item.value ? scheme.primary : scheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xxs),
               Text(
-                e.key,
+                item.key,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: e.value ? scheme.primary : scheme.onSurfaceVariant,
+                  color:
+                      item.value ? scheme.primary : scheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -806,6 +874,7 @@ class _ProgressiveRegisterScreenState
   }
 }
 
+/// The birth date wheel: year, month, day, in the app's own sheet.
 class _BirthDateSheet extends StatefulWidget {
   const _BirthDateSheet({
     required this.year,
@@ -830,17 +899,25 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
   late int _month = widget.month;
   late int _day = widget.day;
 
+  List<int> _daysInMonth(int year, int month) {
+    final int count = DateUtils.getDaysInMonth(year, month);
+    return <int>[for (int day = 1; day <= count; day++) day];
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final int currentYear = DateTime.now().year;
+    final List<int> days = _daysInMonth(_year, _month);
+    final int safeDay = _day.clamp(1, days.length);
+
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         AppSpacing.md,
         AppSpacing.sm,
         AppSpacing.md,
-        AppSpacing.xl,
+        AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -857,8 +934,11 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          Text(widget.title, textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium),
+          Text(
+            widget.title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: AppSpacing.md),
           SizedBox(
             height: 180,
@@ -868,14 +948,24 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
                   child: ListWheelScrollView.useDelegate(
                     itemExtent: 40,
                     controller: FixedExtentScrollController(
-                        initialItem: _year - 1940),
-                    onSelectedItemChanged: (int i) =>
-                        setState(() => _year = 1940 + i),
+                      initialItem: _year - (currentYear - 100),
+                    ),
+                    onSelectedItemChanged: (int index) {
+                      setState(() {
+                        _year = currentYear - 100 + index;
+                        _day = _day.clamp(
+                          1,
+                          _daysInMonth(_year, _month).length,
+                        );
+                      });
+                    },
                     childDelegate: ListWheelChildBuilderDelegate(
-                      childCount: currentYear - 1940 + 1,
-                      builder: (BuildContext c, int i) => Center(
-                        child: Text('${1940 + i}',
-                            style: theme.textTheme.titleMedium),
+                      childCount: 101,
+                      builder: (BuildContext context, int index) => Center(
+                        child: Text(
+                          '${currentYear - 100 + index}',
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
                     ),
                   ),
@@ -884,14 +974,24 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
                   child: ListWheelScrollView.useDelegate(
                     itemExtent: 40,
                     controller: FixedExtentScrollController(
-                        initialItem: _month - 1),
-                    onSelectedItemChanged: (int i) =>
-                        setState(() => _month = i + 1),
+                      initialItem: _month - 1,
+                    ),
+                    onSelectedItemChanged: (int index) {
+                      setState(() {
+                        _month = index + 1;
+                        _day = _day.clamp(
+                          1,
+                          _daysInMonth(_year, _month).length,
+                        );
+                      });
+                    },
                     childDelegate: ListWheelChildBuilderDelegate(
                       childCount: 12,
-                      builder: (BuildContext c, int i) => Center(
-                        child: Text('${i + 1}',
-                            style: theme.textTheme.titleMedium),
+                      builder: (BuildContext context, int index) => Center(
+                        child: Text(
+                          '${index + 1}',
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
                     ),
                   ),
@@ -900,14 +1000,17 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
                   child: ListWheelScrollView.useDelegate(
                     itemExtent: 40,
                     controller: FixedExtentScrollController(
-                        initialItem: _day - 1),
-                    onSelectedItemChanged: (int i) =>
-                        setState(() => _day = i + 1),
+                      initialItem: safeDay - 1,
+                    ),
+                    onSelectedItemChanged: (int index) =>
+                        setState(() => _day = index + 1),
                     childDelegate: ListWheelChildBuilderDelegate(
-                      childCount: 31,
-                      builder: (BuildContext c, int i) => Center(
-                        child: Text('${i + 1}',
-                            style: theme.textTheme.titleMedium),
+                      childCount: days.length,
+                      builder: (BuildContext context, int index) => Center(
+                        child: Text(
+                          '${days[index]}',
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
                     ),
                   ),
@@ -917,13 +1020,14 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
           ),
           const SizedBox(height: AppSpacing.lg),
           FilledButton(
-            onPressed: () =>
-                Navigator.of(context).pop(<int>[_year, _month, _day]),
+            onPressed: () => Navigator.of(context)
+                .pop(<int>[_year, _month, safeDay]),
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 48),
               shape: const RoundedRectangleBorder(
                 borderRadius: AppRadii.pillShape,
               ),
+              textStyle: theme.textTheme.labelLarge,
             ),
             child: Text(widget.action),
           ),
