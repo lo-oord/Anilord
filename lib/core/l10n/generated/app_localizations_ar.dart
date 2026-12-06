@@ -641,6 +641,52 @@ class AppLocalizationsAr extends AppLocalizations {
   String get selectAction => 'تحديد';
 
   @override
+  String get selectAll => 'تحديد الكل';
+
+  @override
+  String stepOf(int current, int total) {
+    return 'الخطوة $current من $total';
+  }
+
+  @override
+  String selectionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عنصر محدد',
+      many: '$count عنصرًا محددًا',
+      few: '$count عناصر محددة',
+      two: 'عنصران محددان',
+      one: 'عنصر واحد محدد',
+      zero: 'لا شيء محدد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deleteSelectedTitle => 'حذف الحلقات المحددة؟';
+
+  @override
+  String deleteSelectedBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'سيُحذف $count حلقة من هذا الجهاز.',
+      many: 'سيُحذف $count حلقة من هذا الجهاز.',
+      few: 'ستُحذف $count حلقات من هذا الجهاز.',
+      two: 'ستُحذف حلقتان من هذا الجهاز.',
+      one: 'ستُحذف حلقة واحدة من هذا الجهاز.',
+      zero: 'لن يُحذف شيء.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMoved(String section) {
+    return 'نُقل إلى $section';
+  }
+
+  @override
   String get moveToSection => 'نقل إلى قسم آخر';
 
   @override

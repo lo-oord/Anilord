@@ -1,23 +1,26 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/permission_sheet.dart';
+import 'package:anilord/core/widgets/selection_mode.dart';
 
 /// The navigation shell: the active tab fills the screen while the floating
 /// navigation bar hovers above it.
-class AppShell extends StatefulWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
@@ -36,6 +39,9 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final StatefulNavigationShell navigationShell = widget.navigationShell;
+    final int selection = ref.watch(selectionModeProvider);
+    final bool selecting = selection > 0;
+
     return Scaffold(
       extendBody: true,
       body: Stack(
@@ -44,7 +50,21 @@ class _AppShellState extends State<AppShell> {
           navigationShell,
           Align(
             alignment: AlignmentDirectional.bottomCenter,
-            child: FloatingNavBar(navigationShell: navigationShell),
+            // A selection owns the bottom of the screen: the bar slides away
+            // and stops taking taps until the selection ends.
+            child: IgnorePointer(
+              ignoring: selecting,
+              child: AnimatedSlide(
+                offset: selecting ? const Offset(0, 1.4) : Offset.zero,
+                duration: AppDurations.normal,
+                curve: AppCurves.standard,
+                child: AnimatedOpacity(
+                  opacity: selecting ? 0 : 1,
+                  duration: AppDurations.fast,
+                  child: FloatingNavBar(navigationShell: navigationShell),
+                ),
+              ),
+            ),
           ),
         ],
       ),

@@ -1214,6 +1214,42 @@ abstract class AppLocalizations {
   /// **'تحديد'**
   String get selectAction;
 
+  /// No description provided for @selectAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديد الكل'**
+  String get selectAll;
+
+  /// No description provided for @stepOf.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخطوة {current} من {total}'**
+  String stepOf(int current, int total);
+
+  /// No description provided for @selectionCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, zero{لا شيء محدد} one{عنصر واحد محدد} two{عنصران محددان} few{{count} عناصر محددة} many{{count} عنصرًا محددًا} other{{count} عنصر محدد}}'**
+  String selectionCount(int count);
+
+  /// No description provided for @deleteSelectedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الحلقات المحددة؟'**
+  String get deleteSelectedTitle;
+
+  /// No description provided for @deleteSelectedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, zero{لن يُحذف شيء.} one{ستُحذف حلقة واحدة من هذا الجهاز.} two{ستُحذف حلقتان من هذا الجهاز.} few{ستُحذف {count} حلقات من هذا الجهاز.} many{سيُحذف {count} حلقة من هذا الجهاز.} other{سيُحذف {count} حلقة من هذا الجهاز.}}'**
+  String deleteSelectedBody(int count);
+
+  /// No description provided for @libraryMoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُقل إلى {section}'**
+  String libraryMoved(String section);
+
   /// No description provided for @moveToSection.
   ///
   /// In ar, this message translates to:

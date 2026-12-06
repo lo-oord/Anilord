@@ -15,11 +15,15 @@ import 'package:anilord/core/widgets/anime_grid_card.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
+import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/downloads/presentation/widgets/downloads_entry_button.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
+import 'package:anilord/features/library/domain/library_repository.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
@@ -49,9 +53,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   bool _searching = false;
   String _query = '';
 
+  /// The titles picked for a bulk action, by their ref.
+  final Set<String> _selected = <String>{};
+  int _tabIndex = 0;
+
+  bool get _selecting => _selected.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
+    _tabIndex = _tabs.index;
+    _tabs.addListener(_handleTabChange);
     final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
     _sort = LibrarySort.fromName(
       prefs.getString(StorageKeys.librarySort),
@@ -61,10 +73,129 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
   @override
   void dispose() {
+    _tabs.removeListener(_handleTabChange);
     _tabs.dispose();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
+  }
+
+  /// A selection belongs to the shelf it was made on: changing the shelf
+  /// clears it instead of acting on titles that are no longer on screen.
+  void _handleTabChange() {
+    if (_tabs.index == _tabIndex) return;
+    _tabIndex = _tabs.index;
+    _clearSelection();
+  }
+
+  void _syncSelectionCount() {
+    ref.read(selectionModeProvider.notifier).setCount(_selected.length);
+  }
+
+  void _clearSelection() {
+    if (_selected.isEmpty) {
+      ref.read(selectionModeProvider.notifier).clear();
+      return;
+    }
+    setState(_selected.clear);
+    ref.read(selectionModeProvider.notifier).clear();
+  }
+
+  void _toggleSelection(LibraryEntry entry) {
+    setState(() {
+      if (!_selected.remove(entry.animeRef.opaque)) {
+        _selected.add(entry.animeRef.opaque);
+      }
+    });
+    _syncSelectionCount();
+  }
+
+  void _startSelection(LibraryEntry entry) {
+    setState(() => _selected.add(entry.animeRef.opaque));
+    _syncSelectionCount();
+  }
+
+  void _selectAllInSection() {
+    final LibrarySection section = LibrarySection.values[_tabs.index];
+    final List<LibraryEntry> entries =
+        ref.read(libraryEntriesProvider).asData?.value ??
+        const <LibraryEntry>[];
+    setState(() {
+      for (final LibraryEntry entry in entries) {
+        if (entry.section == section) _selected.add(entry.animeRef.opaque);
+      }
+    });
+    _syncSelectionCount();
+  }
+
+  Map<String, LibraryEntry> _entriesByKey() => <String, LibraryEntry>{
+    for (final LibraryEntry entry
+        in ref.read(libraryEntriesProvider).asData?.value ??
+            const <LibraryEntry>[])
+      entry.animeRef.opaque: entry,
+  };
+
+  Future<void> _moveSelected() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final LibrarySection? target = await AppSheets.show<LibrarySection>(
+      context,
+      title: l10n.moveToSection,
+      children: <Widget>[
+        for (final LibrarySection section in LibrarySection.values)
+          Builder(
+            builder: (BuildContext tileContext) => ListTile(
+              leading: Icon(section.icon),
+              title: Text(section.label(l10n)),
+              onTap: () => Navigator.of(tileContext).pop(section),
+            ),
+          ),
+      ],
+    );
+    if (target == null || !mounted) return;
+    final LibraryRepository repository = ref.read(libraryRepositoryProvider);
+    final Map<String, LibraryEntry> byKey = _entriesByKey();
+    try {
+      for (final String key in <String>[..._selected]) {
+        final LibraryEntry? entry = byKey[key];
+        if (entry == null) continue;
+        await repository.move(entry.animeRef, target);
+      }
+      if (!mounted) return;
+      _clearSelection();
+      AppToast.success(context, l10n.libraryMoved(target.label(l10n)));
+    } on Object {
+      if (mounted) AppToast.error(context, l10n.librarySaveFailed);
+    }
+  }
+
+  Future<void> _removeSelected() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final LibraryRepository repository = ref.read(libraryRepositoryProvider);
+    final Map<String, LibraryEntry> byKey = _entriesByKey();
+    final List<LibraryEntry> removed = <LibraryEntry>[
+      for (final String key in _selected)
+        if (byKey[key] != null) byKey[key]!,
+    ];
+    final double bottom = AppToast.bottomMarginFor(context);
+    try {
+      for (final LibraryEntry entry in removed) {
+        await repository.remove(entry.animeRef);
+      }
+      if (!mounted) return;
+      _clearSelection();
+      AppToast.afterDismiss(
+        l10n.libraryRemoved,
+        bottom: bottom,
+        actionLabel: l10n.undo,
+        onAction: () {
+          for (final LibraryEntry entry in removed) {
+            unawaited(repository.add(entry.snapshot, entry.section));
+          }
+        },
+      );
+    } on Object {
+      if (mounted) AppToast.error(context, l10n.actionFailed);
+    }
   }
 
   Future<void> _persistSort() async {
@@ -125,9 +256,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             .length,
     };
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
+    return PopScope(
+      // The back gesture leaves selection mode first, then the tab.
+      canPop: !_selecting,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop && _selecting) _clearSelection();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
         child: Padding(
           padding: EdgeInsetsDirectional.only(
             bottom: FloatingNavBar.reservedHeight(context),
@@ -196,6 +333,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         loading: entriesAsync.isLoading && entries.isEmpty,
                         failed: entriesAsync.hasError && entries.isEmpty,
                         onRetry: () => ref.invalidate(libraryEntriesProvider),
+                        selected: _selected,
+                        selecting: _selecting,
+                        onToggle: _toggleSelection,
+                        onSelectMode: _startSelection,
                       ),
                   ],
                 ),
@@ -203,6 +344,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -212,6 +354,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     ColorScheme scheme,
     AppLocalizations l10n,
   ) {
+    if (_selecting) return _selectionBar(theme, scheme, l10n);
     return Row(
       key: const ValueKey<String>('library-title'),
       children: <Widget>[
@@ -236,6 +379,53 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           color: scheme.onSurface,
         ),
         const DownloadsEntryButton(),
+      ],
+    );
+  }
+
+  /// The contextual bar that replaces the title while titles are picked.
+  Widget _selectionBar(
+    ThemeData theme,
+    ColorScheme scheme,
+    AppLocalizations l10n,
+  ) {
+    return Row(
+      key: const ValueKey<String>('library-selection'),
+      children: <Widget>[
+        IconButton(
+          onPressed: _clearSelection,
+          tooltip: l10n.cancel,
+          icon: const Icon(PhosphorIconsRegular.x, size: 22),
+          color: scheme.onSurface,
+        ),
+        Expanded(
+          child: Text(
+            l10n.selectionCount(_selected.length),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: _selectAllInSection,
+          tooltip: l10n.selectAll,
+          icon: const Icon(PhosphorIconsRegular.checkSquare, size: 22),
+          color: scheme.onSurfaceVariant,
+        ),
+        IconButton(
+          onPressed: _moveSelected,
+          tooltip: l10n.moveToSection,
+          icon: const Icon(PhosphorIconsRegular.arrowsLeftRight, size: 22),
+          color: scheme.onSurfaceVariant,
+        ),
+        IconButton(
+          onPressed: _removeSelected,
+          tooltip: l10n.removeFromLibrary,
+          icon: const Icon(PhosphorIconsRegular.trash, size: 22),
+          color: scheme.error,
+        ),
       ],
     );
   }
@@ -355,6 +545,10 @@ class _SectionList extends ConsumerWidget {
     required this.loading,
     required this.failed,
     required this.onRetry,
+    required this.selected,
+    required this.selecting,
+    required this.onToggle,
+    required this.onSelectMode,
   });
 
   final LibrarySection section;
@@ -367,6 +561,10 @@ class _SectionList extends ConsumerWidget {
   final bool loading;
   final bool failed;
   final VoidCallback onRetry;
+  final Set<String> selected;
+  final bool selecting;
+  final ValueChanged<LibraryEntry> onToggle;
+  final ValueChanged<LibraryEntry> onSelectMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -425,16 +623,37 @@ class _SectionList extends ConsumerWidget {
         itemCount: items.length,
         itemBuilder: (BuildContext context, int index) {
           final LibraryEntry entry = items[index];
-          return AnimeGridCard(
-            anime: entry.snapshot,
-            onTap: () => context.push(
-              '/anime/${entry.animeRef.opaque}',
-              extra: entry.snapshot,
+          return SelectableCard(
+            selecting: selecting,
+            selected: selected.contains(entry.animeRef.opaque),
+            child: AnimeGridCard(
+              anime: entry.snapshot,
+              onTap: () {
+                if (selecting) {
+                  onToggle(entry);
+                } else {
+                  context.push(
+                    '/anime/${entry.animeRef.opaque}',
+                    extra: entry.snapshot,
+                  );
+                }
+              },
+              onLongPress: () {
+                unawaited(cardLongPressHaptic());
+                if (selecting) {
+                  onToggle(entry);
+                } else {
+                  unawaited(
+                    showLibraryCardActions(
+                      context,
+                      ref,
+                      entry,
+                      onSelect: () => onSelectMode(entry),
+                    ),
+                  );
+                }
+              },
             ),
-            onLongPress: () {
-              unawaited(cardLongPressHaptic());
-              unawaited(showLibraryCardActions(context, ref, entry));
-            },
           );
         },
       );
@@ -458,16 +677,37 @@ class _SectionList extends ConsumerWidget {
 
         return Column(
           children: <Widget>[
-            AnimeListCard.anime(
-              anime: entry.snapshot,
-              onTap: () => context.push(
-                '/anime/${entry.animeRef.opaque}',
-                extra: entry.snapshot,
+            SelectableCard(
+              selecting: selecting,
+              selected: selected.contains(entry.animeRef.opaque),
+              child: AnimeListCard.anime(
+                anime: entry.snapshot,
+                onTap: () {
+                  if (selecting) {
+                    onToggle(entry);
+                  } else {
+                    context.push(
+                      '/anime/${entry.animeRef.opaque}',
+                      extra: entry.snapshot,
+                    );
+                  }
+                },
+                onLongPress: () {
+                  unawaited(cardLongPressHaptic());
+                  if (selecting) {
+                    onToggle(entry);
+                  } else {
+                    unawaited(
+                      showLibraryCardActions(
+                        context,
+                        ref,
+                        entry,
+                        onSelect: () => onSelectMode(entry),
+                      ),
+                    );
+                  }
+                },
               ),
-              onLongPress: () {
-                unawaited(cardLongPressHaptic());
-                unawaited(showLibraryCardActions(context, ref, entry));
-              },
             ),
             if (last != null)
               Padding(

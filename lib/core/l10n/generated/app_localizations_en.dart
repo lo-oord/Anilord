@@ -634,6 +634,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectAction => 'Select';
 
   @override
+  String get selectAll => 'Select all';
+
+  @override
+  String stepOf(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String selectionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected',
+      one: 'One selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deleteSelectedTitle => 'Delete the selected episodes?';
+
+  @override
+  String deleteSelectedBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episodes are removed from this device.',
+      one: 'One episode is removed from this device.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryMoved(String section) {
+    return 'Moved to $section';
+  }
+
+  @override
   String get moveToSection => 'Move to another section';
 
   @override

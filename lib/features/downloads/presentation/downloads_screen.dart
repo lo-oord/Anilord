@@ -15,6 +15,7 @@ import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
+import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
@@ -31,6 +32,11 @@ class DownloadsScreen extends ConsumerStatefulWidget {
 
 class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   int _segment = 0;
+
+  /// The finished episodes picked for a bulk delete, by download id.
+  final Set<String> _selected = <String>{};
+
+  bool get _selecting => _selected.isNotEmpty;
 
   /// The cross on a running download stops it and drops its files — it never
   /// queues the episode again, which is what made the button look dead.
@@ -65,9 +71,88 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     );
   }
 
+  void _toggleSelected(DownloadItem item) {
+    setState(() {
+      if (!_selected.remove(item.id)) _selected.add(item.id);
+    });
+  }
+
+  void _startSelection(DownloadItem item) {
+    setState(() => _selected.add(item.id));
+  }
+
+  void _clearSelection() {
+    if (_selected.isEmpty) return;
+    setState(_selected.clear);
+  }
+
+  void _selectSegment(int value) {
+    if (value == _segment) return;
+    _clearSelection();
+    setState(() => _segment = value);
+  }
+
+  Future<void> _deleteSelected() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final bool? confirmed = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.deleteSelectedTitle,
+      message: l10n.deleteSelectedBody(_selected.length),
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+      primaryLabel: l10n.downloadDelete,
+      primaryValue: true,
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    final DownloadService service = await ref.read(
+      downloadServiceProvider.future,
+    );
+    final List<String> ids = <String>[..._selected];
+    for (final String id in ids) {
+      await service.delete(id);
+    }
+    if (!mounted) return;
+    _clearSelection();
+    AppToast.show(context, l10n.downloadDeleted);
+  }
+
+  Widget _selectionHeader(
+    ThemeData theme,
+    ColorScheme scheme,
+    AppLocalizations l10n,
+  ) {
+    return Row(
+      children: <Widget>[
+        IconButton(
+          onPressed: _clearSelection,
+          tooltip: l10n.cancel,
+          icon: const Icon(PhosphorIconsRegular.x, size: 22),
+        ),
+        Expanded(
+          child: Text(
+            l10n.selectionCount(_selected.length),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: _deleteSelected,
+          tooltip: l10n.downloadDelete,
+          icon: const Icon(PhosphorIconsRegular.trash, size: 21),
+          color: scheme.error,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final AsyncValue<List<DownloadItem>> async = ref.watch(
       downloadItemsProvider,
@@ -100,7 +185,13 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
           item.status == DownloadStatus.waitingForWifi,
     );
 
-    return Scaffold(
+    return PopScope(
+      // The back gesture leaves selection mode before it leaves the page.
+      canPop: !_selecting,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop) _clearSelection();
+      },
+      child: Scaffold(
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -113,7 +204,9 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                 AppSpacing.xs,
                 0,
               ),
-              child: Row(
+              child: _selecting
+                  ? _selectionHeader(theme, scheme, l10n)
+                  : Row(
                 children: <Widget>[
                   IconButton(
                     onPressed: () => context.pop(),
@@ -169,7 +262,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               ),
               child: _Segments(
                 selected: _segment,
-                onChanged: (int value) => setState(() => _segment = value),
+                onChanged: _selectSegment,
                 labels: <String>[
                   l10n.downloadsTabActive,
                   l10n.downloadsTabCompleted,
@@ -191,17 +284,23 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                         key: const ValueKey<String>('completed'),
                         items: completed,
                         onDelete: _delete,
+                        selected: _selected,
+                        selecting: _selecting,
+                        onToggle: _toggleSelected,
+                        onSelectMode: _startSelection,
                       ),
               ),
             ),
           ],
         ),
       ),
+      ),
     );
   }
 
   void _message(String text) => AppToast.show(context, text);
 }
+
 
 class _StorageSummary extends ConsumerWidget {
   const _StorageSummary();
@@ -529,11 +628,19 @@ class _CompletedList extends ConsumerWidget {
   const _CompletedList({
     required this.items,
     required this.onDelete,
+    required this.selected,
+    required this.selecting,
+    required this.onToggle,
+    required this.onSelectMode,
     super.key,
   });
 
   final List<DownloadItem> items;
   final Future<void> Function(DownloadItem) onDelete;
+  final Set<String> selected;
+  final bool selecting;
+  final ValueChanged<DownloadItem> onToggle;
+  final ValueChanged<DownloadItem> onSelectMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -574,6 +681,10 @@ class _CompletedList extends ConsumerWidget {
             anime: group.first.anime,
             items: group,
             onDelete: onDelete,
+            selected: selected,
+            selecting: selecting,
+            onToggle: onToggle,
+            onSelectMode: onSelectMode,
           ),
         );
       },
@@ -586,11 +697,19 @@ class _Group extends ConsumerWidget {
     required this.anime,
     required this.items,
     required this.onDelete,
+    required this.selected,
+    required this.selecting,
+    required this.onToggle,
+    required this.onSelectMode,
   });
 
   final AnimeSummary anime;
   final List<DownloadItem> items;
   final Future<void> Function(DownloadItem) onDelete;
+  final Set<String> selected;
+  final bool selecting;
+  final ValueChanged<DownloadItem> onToggle;
+  final ValueChanged<DownloadItem> onSelectMode;
 
   Future<void> _deleteGroup(BuildContext context, WidgetRef ref) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -680,7 +799,14 @@ class _Group extends ConsumerWidget {
               ),
               children: <Widget>[
                 for (final DownloadItem item in items)
-                  _EpisodeRow(item: item, onDelete: onDelete),
+                  _EpisodeRow(
+                    item: item,
+                    onDelete: onDelete,
+                    selected: selected.contains(item.id),
+                    selecting: selecting,
+                    onToggle: onToggle,
+                    onSelectMode: onSelectMode,
+                  ),
               ],
             ),
           ),
@@ -691,10 +817,21 @@ class _Group extends ConsumerWidget {
 }
 
 class _EpisodeRow extends ConsumerWidget {
-  const _EpisodeRow({required this.item, required this.onDelete});
+  const _EpisodeRow({
+    required this.item,
+    required this.onDelete,
+    required this.selected,
+    required this.selecting,
+    required this.onToggle,
+    required this.onSelectMode,
+  });
 
   final DownloadItem item;
   final Future<void> Function(DownloadItem) onDelete;
+  final bool selected;
+  final bool selecting;
+  final ValueChanged<DownloadItem> onToggle;
+  final ValueChanged<DownloadItem> onSelectMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -713,13 +850,26 @@ class _EpisodeRow extends ConsumerWidget {
         child: Icon(PhosphorIconsRegular.trash, color: scheme.error, size: 19),
       ),
       child: InkWell(
-        onTap: () => context.push<void>(
-          '/watch/${item.episodeRef.opaque}',
-          extra: PlayerLaunch(anime: item.anime, episodeRef: item.episodeRef),
-        ),
+        onTap: () {
+          if (selecting) {
+            onToggle(item);
+          } else {
+            context.push<void>(
+              '/watch/${item.episodeRef.opaque}',
+              extra: PlayerLaunch(
+                anime: item.anime,
+                episodeRef: item.episodeRef,
+              ),
+            );
+          }
+        },
         onLongPress: () {
           unawaited(cardLongPressHaptic());
-          unawaited(showDownloadRowActions(context, item, onDelete: onDelete));
+          if (selecting) {
+            onToggle(item);
+          } else {
+            onSelectMode(item);
+          }
         },
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(
@@ -730,11 +880,19 @@ class _EpisodeRow extends ConsumerWidget {
           ),
           child: Row(
             children: <Widget>[
-              Icon(
-                PhosphorIconsFill.checkCircle,
-                size: 17,
-                color: scheme.primary,
-              ),
+              if (selecting)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    end: AppSpacing.sm,
+                  ),
+                  child: SelectionMark(selected: selected),
+                )
+              else
+                Icon(
+                  PhosphorIconsFill.checkCircle,
+                  size: 17,
+                  color: scheme.primary,
+                ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(

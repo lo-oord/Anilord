@@ -124,6 +124,14 @@ class _ProgressiveRegisterScreenState
     }
   }
 
+  /// Google arrives with its account already made, so its flow counts only the
+  /// profile steps it still has to fill.
+  int get _visibleStepCount =>
+      _googleMode && !_accountCreated ? _stepCount - _nameStep : _stepCount;
+
+  int get _visibleStep =>
+      (_googleMode && !_accountCreated ? _step - _nameStep : _step) + 1;
+
   /// The first step the account is missing: the flow resumes there instead
   /// of restarting at the password.
   int _firstMissingStep(AppUser user) {
@@ -472,16 +480,6 @@ class _ProgressiveRegisterScreenState
         )
       else
         const SizedBox(height: AppSpacing.md),
-      ClipRRect(
-        borderRadius: AppRadii.pillShape,
-        child: LinearProgressIndicator(
-          value: _step / _stepCount,
-          minHeight: 3,
-          backgroundColor: scheme.surfaceContainerHighest,
-          valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
-        ),
-      ),
-      const SizedBox(height: AppSpacing.lg),
       Text(
         widget.resumeMode || _accountCreated
             ? l10n.completeProfileTitle
@@ -498,6 +496,31 @@ class _ProgressiveRegisterScreenState
             ),
           ),
         ),
+      Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: ClipRRect(
+                borderRadius: AppRadii.pillShape,
+                child: LinearProgressIndicator(
+                  value: _visibleStep / _visibleStepCount,
+                  minHeight: 3,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              l10n.stepOf(_visibleStep, _visibleStepCount),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
       const SizedBox(height: AppSpacing.lg),
       ..._completedRows(theme, scheme, l10n),
       KeyedSubtree(
@@ -522,13 +545,12 @@ class _ProgressiveRegisterScreenState
           ),
         ),
       ),
-      const SizedBox(height: AppSpacing.xl),
-      AuthPrimaryButton(
-        label: _step == _countryStep ? l10n.registerAction : l10n.authNext,
-        loading: _busy,
-        onPressed: _busy || (offline && !_accountCreated) ? null : _advance,
-      ),
-      const SizedBox(height: AppSpacing.lg),
+      if (!widget.inSheet) ...<Widget>[
+        const SizedBox(height: AppSpacing.xl),
+        _primaryButton(l10n, offline),
+        const SizedBox(height: AppSpacing.lg),
+      ] else
+        const SizedBox(height: AppSpacing.sm),
     ];
 
     final Widget body = Column(
@@ -537,17 +559,46 @@ class _ProgressiveRegisterScreenState
     );
 
     if (widget.inSheet) {
+      // The sheet keeps its action pinned: the steps scroll behind it, so the
+      // next button never leaves the screen while a field is being edited.
       return PopScope(
         canPop: false,
-        child: SingleChildScrollView(
-          controller: _scroll,
-          padding: EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.md,
-            AppSpacing.xs,
-            AppSpacing.md,
-            AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
-          ),
-          child: AutofillGroup(child: body),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Flexible(
+              child: SingleChildScrollView(
+                controller: _scroll,
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: AutofillGroup(child: body),
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppSheets.surfaceColor(theme),
+                border: Border(
+                  top: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.18),
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.md + MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: _primaryButton(l10n, offline),
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -562,6 +613,14 @@ class _ProgressiveRegisterScreenState
         onBack: _back,
         children: <Widget>[AutofillGroup(child: body)],
       ),
+    );
+  }
+
+  Widget _primaryButton(AppLocalizations l10n, bool offline) {
+    return AuthPrimaryButton(
+      label: _step == _countryStep ? l10n.registerAction : l10n.authNext,
+      loading: _busy,
+      onPressed: _busy || (offline && !_accountCreated) ? null : _advance,
     );
   }
 
