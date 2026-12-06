@@ -26,6 +26,7 @@ import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 
 /// A country in the picker, with its flag and its name in both languages.
@@ -795,84 +796,38 @@ class _IdentitySheet extends ConsumerStatefulWidget {
 
 class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name = TextEditingController(
-    text: widget.user.displayName,
-  );
-  late final TextEditingController _username = TextEditingController(
-    text: widget.user.username ?? '',
-  );
+  late final TextEditingController _name =
+      TextEditingController(text: widget.user.displayName);
+  late final TextEditingController _username =
+      TextEditingController(text: widget.user.username ?? '');
   final FocusNode _usernameFocus = FocusNode();
-
-  Timer? _usernameTimer;
-  bool _checkingUsername = false;
-  bool? _usernameAvailable;
-  String? _usernameReason;
+  late bool _usernameOk = (widget.user.username ?? '').isNotEmpty;
 
   @override
   void dispose() {
-    _usernameTimer?.cancel();
     _name.dispose();
     _username.dispose();
     _usernameFocus.dispose();
     super.dispose();
   }
 
-  void _onUsernameChanged(String value) {
-    _usernameTimer?.cancel();
-    final String text = normalizeUsername(value);
-    final String? reason = usernameInvalidReason(text);
-    if (text.isEmpty || text == (widget.user.username ?? '')) {
-      setState(() {
-        _checkingUsername = false;
-        _usernameAvailable = text == (widget.user.username ?? '') ? true : null;
-        _usernameReason = null;
-      });
-      return;
-    }
-    if (reason != null) {
-      setState(() {
-        _checkingUsername = false;
-        _usernameAvailable = false;
-        _usernameReason = reason;
-      });
-      return;
-    }
-    setState(() {
-      _checkingUsername = true;
-      _usernameAvailable = null;
-      _usernameReason = null;
-    });
-    _usernameTimer = Timer(const Duration(milliseconds: 400), () async {
-      if (!mounted) return;
-      try {
-        final bool available = await ref
-            .read(authControllerProvider.notifier)
-            .checkUsernameAvailable(text);
-        if (!mounted) return;
-        setState(() {
-          _checkingUsername = false;
-          _usernameAvailable = available;
-          _usernameReason = available ? null : 'taken';
-        });
-      } catch (_) {
-        if (!mounted) return;
-        setState(() => _checkingUsername = false);
-      }
-    });
-  }
+  bool get _canSave => _usernameOk;
 
   void _save() {
     final FormState? form = _formKey.currentState;
-    if (form == null || !form.validate()) return;
-    if (_usernameAvailable == false) return;
-    Navigator.of(context)
-        .pop(_Identity(_name.text.trim(), _username.text.trim().toLowerCase()));
+    if (form == null || !form.validate() || !_canSave) return;
+    if (normalizeUsername(_username.text).isEmpty) return;
+    Navigator.of(context).pop(
+      _Identity(
+        _name.text.trim(),
+        normalizeUsername(_username.text),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
 
     return Padding(
@@ -892,15 +847,10 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Center(
-                child: Container(
-                  width: 32,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
-                    borderRadius: AppRadii.pillShape,
-                  ),
-                ),
+              Text(
+                l10n.editProfile,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: AppSpacing.lg),
               AuthTextField(
@@ -909,66 +859,28 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
                 icon: PhosphorIconsRegular.user,
                 textInputAction: TextInputAction.next,
                 nextFocus: _usernameFocus,
+                autofillHints: const <String>[AutofillHints.name],
                 validator: (String? value) => validateDisplayName(l10n, value),
+                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: AppSpacing.md),
-              AuthTextField(
+              UsernameField(
                 controller: _username,
                 focusNode: _usernameFocus,
+                initialUsername: widget.user.username,
+                usernameChangedAt: widget.user.usernameChangedAt,
                 label: l10n.usernameLabel,
-                icon: PhosphorIconsRegular.at,
-                prefixText: '@',
                 textInputAction: TextInputAction.done,
-                onChanged: _onUsernameChanged,
-                validator: (String? value) => validateUsername(l10n, value),
+                onFieldSubmitted: (_) => _save(),
+                onStatusChanged: (String available) {
+                  if (available.isNotEmpty != _usernameOk) {
+                    setState(() => _usernameOk = available.isNotEmpty);
+                  }
+                },
               ),
-              if (_checkingUsername ||
-                  _usernameAvailable != null ||
-                  _usernameReason != null)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppSpacing.xs,
-                    bottom: AppSpacing.xs,
-                    top: AppSpacing.xs,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      if (_checkingUsername)
-                        const SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      else if (_usernameAvailable == true)
-                        Icon(PhosphorIconsRegular.check,
-                            size: 14, color: const Color(0xFF3FA45B))
-                      else
-                        Icon(PhosphorIconsRegular.x,
-                            size: 14, color: scheme.error),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          _checkingUsername
-                              ? l10n.usernameChecking
-                              : (_usernameAvailable == true
-                                  ? l10n.usernameAvailable
-                                  : (_usernameReason != null
-                                      ? usernameReasonMessage(l10n, _usernameReason!)
-                                      : l10n.usernameTaken)),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: _usernameAvailable == true
-                                ? const Color(0xFF3FA45B)
-                                : scheme.error,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               const SizedBox(height: AppSpacing.xl),
               FilledButton(
-                onPressed: _save,
+                onPressed: _canSave ? _save : null,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 48),
                   shape: const RoundedRectangleBorder(
