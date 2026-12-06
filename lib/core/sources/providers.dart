@@ -212,10 +212,19 @@ class SearchFeedController extends AsyncNotifier<PagedResult<AnimeSummary>> {
 final animeDetailsProvider = FutureProvider.family<AnimeDetails, AnimeRef>((
   ref,
   animeRef,
-) {
+) async {
   // Read the repository instead of watching it so transient source-config
   // changes (e.g. settings sync) do not refetch and flicker the page.
-  return ref.read(animeRepositoryProvider).details(animeRef);
+  final AnimeRepository repository = ref.read(animeRepositoryProvider);
+  final AnimeDetails details = await repository.details(animeRef);
+  if (details.related.isNotEmpty) return details;
+  // Many catalogues publish no related list at all; the shelf would then be
+  // empty on most pages. Fill it from the featured pool instead.
+  final List<AnimeSummary> similar = await repository.similarTitles(
+    details.summary,
+  );
+  if (similar.isEmpty) return details;
+  return details.copyWith(related: similar);
 });
 
 /// The episodes of one title.

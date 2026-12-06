@@ -253,6 +253,55 @@ class AnimeRepository {
     return allowed;
   }
 
+  /// Titles that belong with [subject] when its own catalogue published no
+  /// related list: same title stem first (another season of the same work),
+  /// then the works that share the most genres.
+  Future<List<AnimeSummary>> similarTitles(
+    AnimeSummary subject, {
+    int limit = 10,
+  }) async {
+    final List<AnimeSummary> pool;
+    try {
+      pool = (await featured()).items;
+    } on Object {
+      return const <AnimeSummary>[];
+    }
+    final String stem = _titleStem(subject.title);
+    final Set<String> genres = subject.genres
+        .map(normalizeContentWord)
+        .where((String genre) => genre.isNotEmpty)
+        .toSet();
+    final List<({AnimeSummary item, int score})> ranked =
+        <({AnimeSummary item, int score})>[];
+    for (final AnimeSummary item in pool) {
+      if (item.ref == subject.ref) continue;
+      if (!gate.allows(genres: item.genres, title: item.title)) continue;
+      var score = 0;
+      if (stem.isNotEmpty && _titleStem(item.title) == stem) score += 4;
+      score += item.genres
+          .map(normalizeContentWord)
+          .where(genres.contains)
+          .length;
+      if (score == 0) continue;
+      ranked.add((item: item, score: score));
+    }
+    ranked.sort((({AnimeSummary item, int score}) a, ({AnimeSummary item, int score}) b) {
+      final int byScore = b.score.compareTo(a.score);
+      if (byScore != 0) return byScore;
+      return (b.item.rating ?? 0).compareTo(a.item.rating ?? 0);
+    });
+    return <AnimeSummary>[
+      for (final ({AnimeSummary item, int score}) row in ranked.take(limit))
+        row.item,
+    ];
+  }
+
+  /// The title without its season or part markers, in the normalized shape,
+  /// so «الجزء الثاني» and «Season 2» of one work meet.
+  static String _titleStem(String title) => normalizeContentWord(title)
+      .replaceAll(RegExp('[0-9]+'), '')
+      .replaceAll(RegExp('(season|part|موسمالثاني|موسمالاول|الجزء|الموسم)'), '');
+
   /// Reads the episodes of [ref] from its own catalogue.
   Future<List<Episode>> episodes(AnimeRef ref) async {
     final source = _sourceOf(ref.sourceId);

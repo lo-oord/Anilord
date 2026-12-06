@@ -83,6 +83,11 @@ class SyncService {
   final ValueNotifier<SyncStatus> status =
       ValueNotifier<SyncStatus>(SyncStatus.off);
 
+  /// How many documents this service has actually committed. A launch that
+  /// finds nothing new must not move this number.
+  @visibleForTesting
+  int documentsWritten = 0;
+
   String? _uid;
   bool _enabled = false;
   bool _applyingRemote = false;
@@ -108,6 +113,15 @@ class SyncService {
 
   /// The ids last written, so a missing id becomes a tombstone.
   final Map<String, AnimeRef> _knownLibrary = <String, AnimeRef>{};
+
+  /// The exact document payload last written or imported, per id.
+  ///
+  /// A local stream fires on every write — including the ones this service
+  /// just made and the ones a remote snapshot applied — so the payload is
+  /// compared before anything is sent. Nothing changed, nothing is written.
+  final Map<String, String> _sentLibrary = <String, String>{};
+  final Map<String, String> _sentProgress = <String, String>{};
+  final Map<String, String> _sentStats = <String, String>{};
 
   /// The settings as they were after the last pull/push, for the per-key
   /// merge.
@@ -221,6 +235,7 @@ class SyncService {
 
     // First attach: merge the whole local store into the account once, so
     // guest data becomes the account's data. Remote newer documents win.
+    await _seedFromRemote(uid);
     await _pushLibraryNow();
     await _pushProgressNow();
     unawaited(_pushStatsNow());
@@ -261,6 +276,9 @@ class SyncService {
     _remoteSettingsSub = null;
     _connectivitySub = null;
     _knownLibrary.clear();
+    _sentLibrary.clear();
+    _sentProgress.clear();
+    _sentStats.clear();
     _settingsBaseline.clear();
     _lastProgressPush = null;
     _lastStatsPush = null;
@@ -272,6 +290,100 @@ class SyncService {
   }
 
   bool get _budgetExceeded => !_budget.canWrite();
+
+  /// A stable encoding: the same values always produce the same string, so a
+  /// document can be compared with what was already sent.
+  static String canonical(Object? value) {
+    if (value is Map) {
+      final List<String> keys = value.keys
+          .map((Object? key) => key.toString())
+          .toList()
+        ..sort();
+      return '{${<String>[
+        for (final String key in keys)
+          '${jsonEncode(key)}:${canonical(value[key])}',
+      ].join(',')}}';
+    }
+    if (value is List) {
+      return '[${value.map<Object?>(canonical).join(',')}]';
+    }
+    return jsonEncode(value);
+  }
+
+  /// Seeds the payloads that already match the account, so a launch does not
+  /// rewrite documents that did not change.
+  Future<void> _seedFromRemote(String uid) async {
+    try {
+      final QuerySnapshot<Map<String, dynamic>> library = await _firestore
+          .collection('users/$uid/library')
+          .get();
+      final Map<String, LibraryEntry> local = <String, LibraryEntry>{
+        for (final LibraryEntry entry in await _library.watchAll().first)
+          entry.animeRef.opaque: entry,
+      };
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in library.docs) {
+        final Map<String, Object?> data = _plain(doc.data());
+        if (isTombstone(data)) {
+          _sentLibrary.remove(doc.id);
+          continue;
+        }
+        final LibraryEntry? entry = local[doc.id];
+        if (entry == null) continue;
+        final String payload = canonical(<String, Object?>{
+          ...entry.toJson(),
+          'schemaVersion': kSyncSchemaVersion,
+        });
+        if (payload == canonical(data)) _sentLibrary[doc.id] = payload;
+      }
+    } catch (_) {
+      // Offline: the first push simply reconciles everything.
+    }
+    try {
+      final QuerySnapshot<Map<String, dynamic>> progress = await _firestore
+          .collection('users/$uid/progress')
+          .get();
+      final Map<String, WatchProgress> local = <String, WatchProgress>{
+        for (final WatchProgress item in await _progress.watchAll().first)
+          item.episodeRef.opaque: item,
+      };
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in progress.docs) {
+        final Map<String, Object?> data = _plain(doc.data());
+        if (isTombstone(data)) continue;
+        final WatchProgress? item = local[doc.id];
+        if (item == null) continue;
+        final String payload = canonical(<String, Object?>{
+          ...item.toJson(),
+          'schemaVersion': kSyncSchemaVersion,
+        });
+        if (payload == canonical(data)) _sentProgress[doc.id] = payload;
+      }
+    } catch (_) {}
+    final WatchStatsRepository? stats = _stats;
+    if (stats == null) return;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> remoteStats = await _firestore
+          .collection('users/$uid/stats')
+          .get();
+      final Map<String, DailyWatchStats> local = <String, DailyWatchStats>{
+        for (final DailyWatchStats day in await stats.watchDaily().first)
+          day.date.toIso8601String().substring(0, 10): day,
+      };
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in remoteStats.docs) {
+        final DailyWatchStats? day = local[doc.id];
+        if (day == null) continue;
+        final String payload = canonical(<String, Object?>{
+          ...day.toJson(),
+          'schemaVersion': kSyncSchemaVersion,
+        });
+        if (payload == canonical(_plain(doc.data()))) {
+          _sentStats[doc.id] = payload;
+        }
+      }
+    } catch (_) {}
+  }
 
   // ------------------------------------------------------------- library
 
@@ -286,10 +398,15 @@ class SyncService {
 
     final List<_DocWrite> writes = <_DocWrite>[
       for (final LibraryEntry entry in entries)
-        _DocWrite(entry.animeRef.opaque, <String, Object?>{
-          ...entry.toJson(),
-          'schemaVersion': kSyncSchemaVersion,
-        }),
+        if (_sentLibrary[entry.animeRef.opaque] !=
+            canonical(<String, Object?>{
+              ...entry.toJson(),
+              'schemaVersion': kSyncSchemaVersion,
+            }))
+          _DocWrite(entry.animeRef.opaque, <String, Object?>{
+            ...entry.toJson(),
+            'schemaVersion': kSyncSchemaVersion,
+          }),
       for (final String id in gone)
         _DocWrite(id, <String, Object?>{
           ...tombstone(now),
@@ -305,7 +422,16 @@ class SyncService {
         ),
       );
     if (writes.isEmpty) return;
-    await _writeAll(uid, 'library', writes);
+    final Set<String> tombstoned = gone.toSet();
+    final bool sent = await _writeAll(uid, 'library', writes);
+    if (!sent) return;
+    for (final _DocWrite write in writes) {
+      if (tombstoned.contains(write.id)) {
+        _sentLibrary.remove(write.id);
+      } else {
+        _sentLibrary[write.id] = canonical(write.data);
+      }
+    }
   }
 
   Future<void> _onRemoteLibrary(QuerySnapshot<Map<String, dynamic>> snap) async {
@@ -326,6 +452,7 @@ class SyncService {
               (remoteAt == null || !remoteAt.isBefore(local.updatedAt))) {
             await _library.remove(ref);
             _knownLibrary.remove(doc.id);
+            _sentLibrary.remove(doc.id);
           }
           continue;
         }
@@ -333,6 +460,9 @@ class SyncService {
         if (local == null || remote.updatedAt.isAfter(local.updatedAt)) {
           await _library.importRemote(remote);
           _knownLibrary[remote.animeRef.opaque] = remote.animeRef;
+          // The local stream will fire for this write; its payload is already
+          // on the server, so it must not be pushed back.
+          _sentLibrary[doc.id] = canonical(data);
         }
       }
     } catch (_) {
@@ -351,14 +481,22 @@ class SyncService {
     final List<WatchProgress> items = await _progress.watchAll().first;
     final List<_DocWrite> writes = <_DocWrite>[
       for (final WatchProgress item in items)
-        _DocWrite(item.episodeRef.opaque, <String, Object?>{
-          ...item.toJson(),
-          'schemaVersion': kSyncSchemaVersion,
-        }),
+        if (_sentProgress[item.episodeRef.opaque] !=
+            canonical(<String, Object?>{
+              ...item.toJson(),
+              'schemaVersion': kSyncSchemaVersion,
+            }))
+          _DocWrite(item.episodeRef.opaque, <String, Object?>{
+            ...item.toJson(),
+            'schemaVersion': kSyncSchemaVersion,
+          }),
     ];
     _lastProgressPush = DateTime.now();
     if (writes.isEmpty) return;
-    await _writeAll(uid, 'progress', writes);
+    if (!await _writeAll(uid, 'progress', writes)) return;
+    for (final _DocWrite write in writes) {
+      _sentProgress[write.id] = canonical(write.data);
+    }
   }
 
   Future<void> _onRemoteProgress(
@@ -395,14 +533,25 @@ class SyncService {
     final List<DailyWatchStats> items = await stats.watchDaily().first;
     final List<_DocWrite> writes = <_DocWrite>[
       for (final DailyWatchStats day in items)
-        _DocWrite(day.date.toIso8601String().substring(0, 10), <String, Object?>{
-          ...day.toJson(),
-          'schemaVersion': kSyncSchemaVersion,
-        }),
+        if (_sentStats[day.date.toIso8601String().substring(0, 10)] !=
+            canonical(<String, Object?>{
+              ...day.toJson(),
+              'schemaVersion': kSyncSchemaVersion,
+            }))
+          _DocWrite(
+            day.date.toIso8601String().substring(0, 10),
+            <String, Object?>{
+              ...day.toJson(),
+              'schemaVersion': kSyncSchemaVersion,
+            },
+          ),
     ];
     _lastStatsPush = DateTime.now();
     if (writes.isEmpty) return;
-    await _writeAll(uid, 'stats', writes);
+    if (!await _writeAll(uid, 'stats', writes)) return;
+    for (final _DocWrite write in writes) {
+      _sentStats[write.id] = canonical(write.data);
+    }
   }
 
   Future<void> _onRemoteStats(QuerySnapshot<Map<String, dynamic>> snap) async {
@@ -412,7 +561,12 @@ class SyncService {
     try {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
         try {
-          await stats.importRemote(DailyWatchStats.fromJson(_plain(doc.data())));
+          final Map<String, Object?> data = _plain(doc.data());
+          // A day this device already has, exactly as the account has it,
+          // needs no write: importing it again only made the UI redraw.
+          if (_sentStats[doc.id] == canonical(data)) continue;
+          await stats.importRemote(DailyWatchStats.fromJson(data));
+          _sentStats[doc.id] = canonical(data);
         } catch (_) {
           // Skip a malformed day.
         }
@@ -475,11 +629,17 @@ class SyncService {
       baseline: _settingsBaseline,
       remote: remote,
     );
+    bool changed = false;
     for (final MapEntry<String, Object?> entry in merged.entries) {
-      await _writePreference(entry.key, entry.value);
       _settingsBaseline[entry.key] = entry.value;
+      final Object? current = _preferences.get(entry.key);
+      if (canonical(current) == canonical(entry.value)) continue;
+      await _writePreference(entry.key, entry.value);
+      changed = true;
     }
-    _onSettingsApplied?.call();
+    // Only a real change may rebuild the settings-backed providers; calling
+    // this on every snapshot was one of the sources of UI flutter.
+    if (changed) _onSettingsApplied?.call();
   }
 
   Future<void> _pushSettingsIfChanged() async {
@@ -529,20 +689,20 @@ class SyncService {
 
   // --------------------------------------------------------------- writes
 
-  Future<void> _writeAll(
+  Future<bool> _writeAll(
     String uid,
     String collection,
     List<_DocWrite> writes, {
     bool fromOutbox = false,
   }) async {
-    if (writes.isEmpty) return;
+    if (writes.isEmpty) return true;
     if (!_budget.canWrite(cost: writes.length)) {
       // Over the day's budget: keep the writes for the pause/exit flush
       // instead of spending the quota on a burst.
       for (final _DocWrite write in writes) {
         _enqueue(collection, write);
       }
-      return;
+      return false;
     }
     bool failed = false;
     for (final List<_DocWrite> chunk in chunked(writes)) {
@@ -557,6 +717,7 @@ class SyncService {
           );
         }
         await batch.commit();
+        documentsWritten += chunk.length;
         _budget.record(cost: chunk.length);
       } catch (_) {
         failed = true;
@@ -569,6 +730,7 @@ class SyncService {
       }
     }
     if (!failed) status.value = SyncStatus.synced;
+    return !failed;
   }
 
   void _enqueue(String collection, _DocWrite write) {
