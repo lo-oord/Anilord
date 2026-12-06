@@ -811,5 +811,24 @@
   "usernameMustStartWithLetter": "must start with a letter",
   "usernameInvalidChars": "invalid characters",
   "usernameReserved": "reserved name",
-  "authErrorGoogleSignIn": "Google sign-in failed. Please try again."
+  "usernameRepeatedSeparators": "no repeated dot or underscore",
+  "usernameTrailingSeparator": "cannot end with a dot or underscore",
+  "usernameBlocked": "that name is not allowed",
+  "authErrorGoogleSignIn": "Google sign-in failed. Please try again.",
+  "authErrorUsernameCooldown": "You can change your username from {date}.",
+  "@authErrorUsernameCooldown": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "authErrorAgeRestricted": "You must be at least 13 years old.",
+  "authErrorDifferentCredential": "That email already signs in another way. Sign in with your password, then link Google.",
+  "authErrorEmailNotVerified": "Verify your email address first.",
+  "authErrorPlayServices": "Google Play services is missing or out of date.",
+  "authErrorTooManyRequests": "Too many attempts. Wait a moment and try again.",
+  "authErrorOperationNotAllowed": "That sign-in method is not enabled right now.",
+  "authErrorUserDisabled": "This account has been disabled. Contact support.",
+  "authErrorRequiresRecentLogin": "Sign in again to finish this step."
 }

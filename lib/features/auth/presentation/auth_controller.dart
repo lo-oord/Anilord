@@ -97,6 +97,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
 
   Future<AppUser> updateDetails({
     int? age,
+    DateTime? birthDate,
     String? countryCode,
     String? preferredLanguage,
     bool? syncEnabled,
@@ -104,6 +105,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
   }) async {
     final AppUser user = await _repository.updateDetails(
       age: age,
+      birthDate: birthDate,
       countryCode: countryCode,
       preferredLanguage: preferredLanguage,
       syncEnabled: syncEnabled,

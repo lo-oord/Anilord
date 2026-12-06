@@ -8,6 +8,7 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
+import 'package:anilord/features/auth/presentation/username_rules.dart';
 
 /// The local stand-in for the real authentication backend.
 ///
@@ -180,19 +181,24 @@ class LocalAuthRepository implements AuthRepository {
   @override
   Future<AppUser> updateDetails({
     int? age,
+    DateTime? birthDate,
     String? countryCode,
     String? preferredLanguage,
     bool? syncEnabled,
     bool? profileComplete,
   }) async {
     await _wait(_profileLatency);
+    final int? resolvedAge = birthDate == null ? age : ageFromBirthDate(birthDate);
+    if (resolvedAge != null && !isOldEnough(resolvedAge)) {
+      throw const AuthAgeRestrictedFailure();
+    }
     final AppUser? session = _readSession();
     if (session == null) throw const AuthInvalidCredentialsFailure();
     final accounts = _readAccounts();
     final index = accounts.indexWhere((account) => account.id == session.id);
     if (index == -1) throw const AuthInvalidCredentialsFailure();
     final account = accounts[index].copyWith(
-      age: age,
+      age: resolvedAge,
       countryCode: countryCode,
       preferredLanguage: preferredLanguage,
       syncEnabled: syncEnabled,

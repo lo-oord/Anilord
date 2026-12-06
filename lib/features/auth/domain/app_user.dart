@@ -14,6 +14,7 @@ class AppUser {
     this.countryCode,
     this.preferredLanguage,
     this.joinedAt,
+    this.usernameChangedAt,
     this.providers = const <String>[],
     this.syncEnabled = true,
     this.emailVerified = true,
@@ -32,6 +33,7 @@ class AppUser {
       countryCode = null,
       preferredLanguage = null,
       joinedAt = null,
+      usernameChangedAt = null,
       providers = const <String>[],
       syncEnabled = false,
       emailVerified = true,
@@ -52,6 +54,9 @@ class AppUser {
   /// The preferred interface language as a language tag («ar», «en»).
   final String? preferredLanguage;
   final DateTime? joinedAt;
+
+  /// When the handle last changed; a change is allowed once every 14 days.
+  final DateTime? usernameChangedAt;
 
   /// The sign-in providers linked to this account: «google», «email».
   final List<String> providers;
@@ -79,6 +84,7 @@ class AppUser {
     String? countryCode,
     String? preferredLanguage,
     DateTime? joinedAt,
+    DateTime? usernameChangedAt,
     List<String>? providers,
     bool? syncEnabled,
     bool? emailVerified,
@@ -95,6 +101,7 @@ class AppUser {
       countryCode: countryCode ?? this.countryCode,
       preferredLanguage: preferredLanguage ?? this.preferredLanguage,
       joinedAt: joinedAt ?? this.joinedAt,
+      usernameChangedAt: usernameChangedAt ?? this.usernameChangedAt,
       providers: providers ?? this.providers,
       syncEnabled: syncEnabled ?? this.syncEnabled,
       emailVerified: emailVerified ?? this.emailVerified,
@@ -113,6 +120,7 @@ class AppUser {
     'countryCode': countryCode,
     'preferredLanguage': preferredLanguage,
     'joinedAt': joinedAt?.toIso8601String(),
+    'usernameChangedAt': usernameChangedAt?.toIso8601String(),
     'providers': providers,
     'syncEnabled': syncEnabled,
     'emailVerified': emailVerified,
@@ -130,6 +138,9 @@ class AppUser {
     countryCode: json['countryCode'] as String?,
     preferredLanguage: json['preferredLanguage'] as String?,
     joinedAt: DateTime.tryParse(json['joinedAt'] as String? ?? ''),
+    usernameChangedAt: DateTime.tryParse(
+      json['usernameChangedAt'] as String? ?? '',
+    ),
     providers: <String>[
       for (final Object? provider in (json['providers'] as List<Object?>?) ??
           const <Object?>[])
@@ -153,6 +164,7 @@ class AppUser {
       other.countryCode == countryCode &&
       other.preferredLanguage == preferredLanguage &&
       other.joinedAt == joinedAt &&
+      other.usernameChangedAt == usernameChangedAt &&
       other.syncEnabled == syncEnabled &&
       other.emailVerified == emailVerified &&
       other.profileComplete == profileComplete &&
@@ -170,6 +182,7 @@ class AppUser {
     countryCode,
     preferredLanguage,
     joinedAt,
+    usernameChangedAt,
     syncEnabled,
     emailVerified,
     profileComplete,

@@ -234,6 +234,10 @@ class _ProgressiveRegisterScreenState
           _showError(l10n.authErrorUnknown);
           return;
         }
+        if (!isOldEnough(_computeAge())) {
+          _showError(l10n.authErrorAgeRestricted);
+          return;
+        }
         break;
       case 6:
         if (_countryCode == null) {
@@ -259,6 +263,7 @@ class _ProgressiveRegisterScreenState
       final int age = _computeAge();
       await ref.read(authControllerProvider.notifier).updateDetails(
         age: age,
+        birthDate: _birthDate(),
         countryCode: _countryCode,
         profileComplete: true,
       );
@@ -280,15 +285,17 @@ class _ProgressiveRegisterScreenState
     }
   }
 
-  int _computeAge() {
-    final DateTime now = DateTime.now();
-    int age = now.year - (_birthYear ?? now.year);
-    if (_birthMonth != null && _birthDay != null) {
-      final DateTime bday =
-          DateTime(now.year, _birthMonth!, _birthDay!);
-      if (now.isBefore(bday)) age--;
+  DateTime? _birthDate() {
+    if (_birthYear == null || _birthMonth == null || _birthDay == null) {
+      return null;
     }
-    return age < 0 ? 0 : age;
+    return DateTime(_birthYear!, _birthMonth!, _birthDay!);
+  }
+
+  int _computeAge() {
+    final DateTime? birthDate = _birthDate();
+    if (birthDate == null) return 0;
+    return ageFromBirthDate(birthDate);
   }
 
   Future<void> _pickPhoto() async {

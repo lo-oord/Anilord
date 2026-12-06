@@ -154,49 +154,77 @@ written so playback never needs the network. Preferences (quality, fallback,
 Wi-Fi only, speed cap, concurrency 1–3, delete after watching) are applied live.
 Files are stored under the app's private storage with opaque names.
 
-## Firebase / Firestore security rules
+## Firestore security rules
 
-The repository ships `firestore.rules`. They are **not** deployed automatically;
-you must paste and publish them yourself:
+The repository ships `firestore.rules` and `firestore.indexes.json`. The rules
+are strict and default-deny: an account can only read and write its own profile,
+a handle is claimed once, and cloud sync data requires a verified email address.
 
-1. Open the Firebase Console → your project → Firestore Database → Rules.
-2. Replace the contents with the full text of `firestore.rules` from this repo.
-3. Click **Publish**. The rules take effect within seconds.
+What they enforce:
 
-Notes:
-- Rules are owner-scoped: `users/{uid}` and all subcollections are readable/
-  writable only by the signed-in owner; `usernames/{username}` allows public
-  `get` (no `list`), create only when the doc is free and owned by the caller,
-  delete only by its owner; `reports/{id}` allows create by signed-in users with
-  validated fields and size limits, no reads.
-- Re-publish after any edit to `firestore.rules`. CI does not deploy them.
-- Keep `google-services.json` at `android/app/google-services.json` (already
-  committed).
+- `users/{uid}` — owner-only read; create/update only by the owner, with a key
+  whitelist, type checks, string length limits (display name ≤ 30, handle 3–20),
+  an immutable `createdAt`, `createdAt`/`updatedAt` equal to `request.time`
+  (server time only), `email` mirrored from the token, a birth date implying an
+  age of at least 13, and one handle change per 14 days (`usernameChangedAt`).
+- `users/{uid}/meta/avatar` — the compressed photo as a base64 string of at most
+  55 000 characters, written only by the owner.
+- `users/{uid}/{library,progress,settings,stats,…}` — owner-only **and** only
+  from a verified account. The client calls `getIdToken(true)` after
+  verification so the claim is fresh.
+- `usernames/{handle}` — public `get` only (never `list`), created only when
+  free, once, and together with `users/{uid}.username == handle` in the same
+  transaction/batch; deleted only by its owner; never updated.
+- `reports/{id}` — signed-in create only, with a strict field whitelist and
+  sizes (`type` 1–40, `note` ≤ 500), no reads, updates or deletes.
+- Everything else is denied.
+
+### Rules tests
+
+The emulator test project lives in `firestore-tests/` and asserts both the
+allowed and the denied side of every rule above (owner vs. other user,
+unauthenticated, unverified sync writes, handle claims, immutable fields,
+oversized avatars, invalid ages, report validation, the 14-day cooldown).
+
+```bash
+cd firestore-tests
+npm ci
+npm test        # firebase emulators:exec --only firestore "node --test"
+```
+
+The first run downloads the Firestore emulator. It needs Java 21 (the GitHub
+runner provides it). The `rules` job in `.github/workflows/build.yml` runs these
+tests on every push, and fails the build when any rule test fails.
+
+### Deploying the rules
+
+Two ways, both manual:
+
+1. **Workflow (recommended)** — Actions → *Deploy Firestore rules* → *Run
+   workflow*. It deploys `firestore.rules` and `firestore.indexes.json` with
+   `firebase-tools` using the `FIREBASE_SERVICE_ACCOUNT` repository secret. The
+   project id is the constant in `.firebaserc` (`anilord-app`; edit it if your
+   project differs).
+2. **Console paste** — copy `firestore.rules` into Firebase Console → Firestore
+   Database → Rules and click **Publish**; paste `firestore.indexes.json` under
+   the Indexes tab if it is non-empty.
+
+One-time secret setup for the workflow:
+
+1. Google Cloud Console → IAM & Admin → Service accounts → create (or pick) a
+   service account with the *Firebase Rules Admin* role.
+2. Keys → Add key → JSON, and download the file.
+3. GitHub → Settings → Secrets and variables → Actions → New repository secret
+   named `FIREBASE_SERVICE_ACCOUNT`, and paste the whole JSON file as its value.
+
+Keep `google-services.json` at `android/app/google-services.json` (committed).
 
 ### Viewing problem reports
 
-Problem reports are written to the `reports` collection (one document per
-report) with these fields:
-
-- `type` — one of `app_crash`, `playback`, `sync`, `content`, `other`.
-- `note` — the user's free-text description (≤ 500 chars).
-- `createdAt` — server timestamp.
-- Context (only when available): `appVersion`, `buildNumber`, `platform`,
-  `uid`, `email`, `username`, `route`.
-
-To read them:
-
-1. Firebase Console → Firestore Database → Data tab.
-2. Open the `reports` collection. Each document is one report.
-3. Click a document to inspect its fields. Sort by `createdAt` descending to
-   see the newest first.
-4. To get notified, create a Cloud Function is **not** available on the Spark
-   plan; instead use the Console's **Export** or set up a scheduled manual
-   review. You can also query from the client/CLI with the Firebase Admin SDK
-   if you later upgrade.
-
-Rules allow only `create` by signed-in users and no reads/deletes from the
-client, so reports must be viewed in the Console (or via Admin SDK).
+Problem reports are written to `reports` (one document per report) with `type`,
+`note`, `uid`, context fields and a server `createdAt`. The rules allow only
+`create`, so read them in the Firebase Console → Firestore Database → Data, or
+with the Admin SDK on a server. Sort by `createdAt` descending for the newest.
 
 ## Swapping the auth layer for Firebase
 

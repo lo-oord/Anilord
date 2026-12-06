@@ -43,8 +43,12 @@ abstract interface class AuthRepository {
   });
 
   /// Saves the optional profile fields edited on the Profile screen.
+  ///
+  /// [birthDate] is stored as a server timestamp and must imply an age of at
+  /// least 13; [age] is kept alongside it for quick reads.
   Future<AppUser> updateDetails({
     int? age,
+    DateTime? birthDate,
     String? countryCode,
     String? preferredLanguage,
     bool? syncEnabled,

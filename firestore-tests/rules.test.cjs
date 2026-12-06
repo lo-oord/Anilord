@@ -1,0 +1,424 @@
+// Anilord — Firestore security rules tests.
+//
+// Runs against the Firestore emulator through
+// `npm test` in this folder (firebase emulators:exec). Every rule below is
+// asserted in both directions: what must be allowed, and what must be denied.
+'use strict';
+
+const { after, before, beforeEach, describe, it } = require('node:test');
+const assert = require('node:assert');
+
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require('@firebase/rules-unit-testing');
+
+const {
+  Timestamp,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} = require('firebase/firestore');
+
+const PROJECT_ID = 'demo-anilord';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const YEAR_MS = 365 * DAY_MS;
+
+let testEnv;
+
+const alice = () =>
+  testEnv.authenticatedContext('alice', {
+    email: 'alice@example.com',
+    email_verified: true,
+  });
+const bob = () =>
+  testEnv.authenticatedContext('bob', {
+    email: 'bob@example.com',
+    email_verified: true,
+  });
+const unverified = () =>
+  testEnv.authenticatedContext('carol', {
+    email: 'carol@example.com',
+    email_verified: false,
+  });
+const anonymous = () => testEnv.unauthenticatedContext();
+
+const aliceDb = () => alice().firestore();
+const bobDb = () => bob().firestore();
+
+/** A complete profile document, with server timestamps. */
+function profile(overrides = {}) {
+  return {
+    displayName: 'Alice',
+    username: '',
+    email: 'alice@example.com',
+    providers: ['email'],
+    syncEnabled: true,
+    profileComplete: false,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+/**
+ * Writes users/<uid> and, when a username is given, usernames/<name> in one
+ * batch: the rules require the two documents to be claimed together.
+ */
+async function createProfile(db, data, uid = 'alice') {
+  const batch = writeBatch(db);
+  batch.set(doc(db, `users/${uid}`), data);
+  if (data.username) {
+    batch.set(doc(db, `usernames/${data.username}`), {
+      uid,
+      createdAt: serverTimestamp(),
+    });
+  }
+  return batch.commit();
+}
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: { host: '127.0.0.1', port: 8080 },
+  });
+  // Load the repository rules exactly as they are deployed.
+  testEnv.clearFirestore();
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+});
+
+after(async () => {
+  await testEnv.cleanup();
+});
+
+describe('users/{uid} profile document', () => {
+  it('lets the owner read and write their own profile', async () => {
+    const db = aliceDb();
+    await assertSucceeds(createProfile(db, profile()));
+    await assertSucceeds(getDoc(doc(db, 'users/alice')));
+    await assertSucceeds(
+      updateDoc(doc(db, 'users/alice'), {
+        displayName: 'Alice A.',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('denies another user and an anonymous reader', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+
+    await assertFails(getDoc(doc(bobDb(), 'users/alice')));
+    await assertFails(
+      updateDoc(doc(bobDb(), 'users/alice'), {
+        displayName: 'Hijacked',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(getDoc(doc(anonymous().firestore(), 'users/alice')));
+    await assertFails(
+      setDoc(doc(anonymous().firestore(), 'users/alice'), profile()),
+    );
+  });
+
+  it('refuses a client clock for createdAt/updatedAt', async () => {
+    const data = profile({
+      createdAt: Timestamp.fromDate(new Date()),
+      updatedAt: Timestamp.fromDate(new Date()),
+    });
+    await assertFails(createProfile(aliceDb(), data));
+  });
+
+  it('keeps createdAt immutable and updatedAt at server time', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        createdAt: Timestamp.fromDate(new Date(0)),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        displayName: 'Client clock',
+        updatedAt: Timestamp.fromDate(new Date()),
+      }),
+    );
+  });
+
+  it('rejects a forged email that does not mirror the token', async () => {
+    await assertFails(
+      createProfile(aliceDb(), profile({ email: 'forged@example.com' })),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        email: 'forged@example.com',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('rejects birth dates implying an age below 13', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        birthDate: Timestamp.fromDate(new Date(Date.now() - 12 * YEAR_MS)),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        birthDate: Timestamp.fromDate(new Date(Date.now() - 20 * YEAR_MS)),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('enforces the one-change-per-14-days username cooldown', async () => {
+    await assertSucceeds(
+      createProfile(aliceDb(), profile({ username: 'alice1' })),
+    );
+
+    // A rename right after a change is refused.
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        username: 'alice2',
+        usernameChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // Seed a change that happened 15 days ago: the next rename is allowed.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'users/alice'), {
+        usernameChangedAt: Timestamp.fromDate(new Date(Date.now() - 15 * DAY_MS)),
+      });
+    });
+    const db = aliceDb();
+    await assertSucceeds(
+      writeBatch(db)
+        .set(doc(db, 'usernames/alice2'), {
+          uid: 'alice',
+          createdAt: serverTimestamp(),
+        })
+        .update(doc(db, 'users/alice'), {
+          username: 'alice2',
+          usernameChangedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+        .commit(),
+    );
+  });
+});
+
+describe('usernames/{username} claims', () => {
+  it('allows claiming a free handle together with the profile', async () => {
+    await assertSucceeds(
+      createProfile(aliceDb(), profile({ username: 'alice' })),
+    );
+  });
+
+  it('treats an existing handle as taken', async () => {
+    await assertSucceeds(
+      createProfile(aliceDb(), profile({ username: 'alice' })),
+    );
+    const db = bobDb();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users/bob'), {
+      displayName: 'Bob',
+      username: 'alice',
+      email: 'bob@example.com',
+      providers: ['email'],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'usernames/alice'), {
+      uid: 'bob',
+      createdAt: serverTimestamp(),
+    });
+    await assertFails(batch.commit());
+  });
+
+  it('rejects a claim that does not match the profile username', async () => {
+    const db = aliceDb();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users/alice'), profile({ username: 'alice' }));
+    batch.set(doc(db, 'usernames/someone-else'), {
+      uid: 'alice',
+      createdAt: serverTimestamp(),
+    });
+    await assertFails(batch.commit());
+  });
+
+  it('rejects a claim on behalf of another user', async () => {
+    await assertSucceeds(
+      createProfile(aliceDb(), profile({ username: 'alice' })),
+    );
+    const db = bobDb();
+    await assertFails(
+      setDoc(doc(db, 'usernames/bobby'), {
+        uid: 'alice',
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('never lists handles', async () => {
+    await assertSucceeds(
+      createProfile(aliceDb(), profile({ username: 'alice' })),
+    );
+    await assertFails(getDocs(collection(aliceDb(), 'usernames')));
+    await assertFails(getDocs(collection(anonymous().firestore(), 'usernames')));
+  });
+
+  it('never updates a handle', async () => {
+    await assertSucceeds(
+      createProfile(aliceDb(), profile({ username: 'alice' })),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'usernames/alice'), {
+        uid: 'alice',
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('only lets its owner delete a handle', async () => {
+    await assertSucceeds(
+      createProfile(aliceDb(), profile({ username: 'alice' })),
+    );
+    await assertFails(deleteDoc(doc(bobDb(), 'usernames/alice')));
+    await assertSucceeds(deleteDoc(doc(aliceDb(), 'usernames/alice')));
+  });
+});
+
+describe('email verification gate', () => {
+  it('lets an unverified account create the profile and handle', async () => {
+    await assertSucceeds(
+      createProfile(
+        unverified().firestore(),
+        {
+          displayName: 'Carol',
+          username: 'carol',
+          email: 'carol@example.com',
+          providers: ['email'],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        'carol',
+      ),
+    );
+  });
+
+  it('denies sync data to an unverified account', async () => {
+    const db = unverified().firestore();
+    await assertFails(
+      setDoc(doc(db, 'users/carol/library/one-piece'), {
+        section: 'watching',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('allows sync data to a verified owner only', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+
+    await assertSucceeds(
+      setDoc(doc(aliceDb(), 'users/alice/library/one-piece'), {
+        section: 'watching',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      getDoc(doc(bobDb(), 'users/alice/library/one-piece')),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/bob/library/one-piece'), {
+        section: 'watching',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+});
+
+describe('avatar document', () => {
+  it('accepts a compressed image and refuses an oversized one', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+
+    await assertSucceeds(
+      setDoc(doc(aliceDb(), 'users/alice/meta/avatar'), {
+        data: 'data:image/jpeg;base64,AAAA',
+        contentType: 'image/jpeg',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), 'users/alice/meta/avatar'), {
+        data: 'x'.repeat(56000),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(bobDb(), 'users/alice/meta/avatar'), {
+        data: 'data:image/jpeg;base64,AAAA',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+});
+
+describe('reports', () => {
+  it('accepts a well-formed report and refuses the rest', async () => {
+    const db = aliceDb();
+    await assertSucceeds(
+      setDoc(doc(db, 'reports/r1'), {
+        type: 'playback',
+        note: 'The episode stopped.',
+        uid: 'alice',
+        createdAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db, 'reports/r2'), { note: 'missing type' }),
+    );
+    await assertFails(
+      setDoc(doc(db, 'reports/r3'), {
+        type: 'playback',
+        note: 'x'.repeat(501),
+        createdAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db, 'reports/r4'), {
+        type: 'playback',
+        uid: 'bob',
+        createdAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(getDoc(doc(db, 'reports/r1')));
+    await assertFails(
+      setDoc(doc(anonymous().firestore(), 'reports/r5'), {
+        type: 'playback',
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+});
+
+describe('everything else stays closed', () => {
+  it('denies any other collection', async () => {
+    const db = aliceDb();
+    await assertFails(setDoc(doc(db, 'catalogue/one-piece'), { title: 'x' }));
+    await assertFails(getDoc(doc(db, 'catalogue/one-piece')));
+  });
+});

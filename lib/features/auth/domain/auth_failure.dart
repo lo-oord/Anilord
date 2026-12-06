@@ -43,3 +43,55 @@ final class AuthUnknownFailure extends AuthFailure {
 final class AuthGoogleSignInFailure extends AuthFailure {
   const AuthGoogleSignInFailure();
 }
+
+/// The handle was already changed within the last 14 days.
+final class AuthUsernameCooldownFailure extends AuthFailure {
+  const AuthUsernameCooldownFailure({required this.nextAllowed});
+
+  /// The first day a new handle can be chosen.
+  final DateTime nextAllowed;
+}
+
+/// The account is younger than the minimum age (13).
+final class AuthAgeRestrictedFailure extends AuthFailure {
+  const AuthAgeRestrictedFailure();
+}
+
+/// Google sign-in found an account with the same email but a password.
+/// The credentials must be linked with that password first.
+final class AuthAccountExistsWithDifferentCredentialFailure
+    extends AuthFailure {
+  const AuthAccountExistsWithDifferentCredentialFailure(this.email);
+
+  final String? email;
+}
+
+/// The account exists but its email address is not verified yet.
+final class AuthEmailNotVerifiedFailure extends AuthFailure {
+  const AuthEmailNotVerifiedFailure();
+}
+
+/// Google Play Services is missing or out of date.
+final class AuthPlayServicesFailure extends AuthFailure {
+  const AuthPlayServicesFailure();
+}
+
+/// Too many attempts; the backend asks to wait before trying again.
+final class AuthTooManyRequestsFailure extends AuthFailure {
+  const AuthTooManyRequestsFailure();
+}
+
+/// The sign-in method is disabled for this project.
+final class AuthOperationNotAllowedFailure extends AuthFailure {
+  const AuthOperationNotAllowedFailure();
+}
+
+/// The account was disabled by an administrator.
+final class AuthUserDisabledFailure extends AuthFailure {
+  const AuthUserDisabledFailure();
+}
+
+/// A sensitive action needs the password (or Google) again.
+final class AuthRequiresRecentLoginFailure extends AuthFailure {
+  const AuthRequiresRecentLoginFailure();
+}

@@ -14,6 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  rules:
+    name: Firestore rules tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install firebase-tools
+        run: npm install --global firebase-tools@14
+
+      - name: Install the test project
+        working-directory: firestore-tests
+        run: npm ci
+
+      - name: Run the rules tests against the emulator
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
+        run: firebase emulators:exec --only firestore --project demo-anilord "node --test firestore-tests/rules.test.cjs"
+
   build:
     name: Build release APKs
     runs-on: ubuntu-latest

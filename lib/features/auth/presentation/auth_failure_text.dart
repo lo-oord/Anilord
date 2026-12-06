@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -15,7 +16,28 @@ String authFailureMessage(AppLocalizations l10n, AuthFailure failure) =>
       AuthUserNotFoundFailure() => l10n.authErrorUserNotFound,
       AuthUnknownFailure() => l10n.authErrorUnknown,
       AuthGoogleSignInFailure() => l10n.authErrorGoogleSignIn,
+      AuthUsernameCooldownFailure(nextAllowed: final DateTime next) =>
+        l10n.authErrorUsernameCooldown(_formatDate(l10n, next)),
+      AuthAgeRestrictedFailure() => l10n.authErrorAgeRestricted,
+      AuthAccountExistsWithDifferentCredentialFailure() =>
+        l10n.authErrorDifferentCredential,
+      AuthEmailNotVerifiedFailure() => l10n.authErrorEmailNotVerified,
+      AuthPlayServicesFailure() => l10n.authErrorPlayServices,
+      AuthTooManyRequestsFailure() => l10n.authErrorTooManyRequests,
+      AuthOperationNotAllowedFailure() =>
+        l10n.authErrorOperationNotAllowed,
+      AuthUserDisabledFailure() => l10n.authErrorUserDisabled,
+      AuthRequiresRecentLoginFailure() =>
+        l10n.authErrorRequiresRecentLogin,
     };
+
+String _formatDate(AppLocalizations l10n, DateTime date) {
+  try {
+    return DateFormat.yMd(l10n.localeName).format(date);
+  } catch (_) {
+    return date.toIso8601String().substring(0, 10);
+  }
+}
 
 /// Shows a small floating message above the form, using the active theme.
 void showAuthMessage(BuildContext context, String message) {

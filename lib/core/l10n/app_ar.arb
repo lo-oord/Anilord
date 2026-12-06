@@ -891,5 +891,24 @@
   "usernameMustStartWithLetter": "يجب أن يبدأ بحرف",
   "usernameInvalidChars": "أحرف غير مسموح بها",
   "usernameReserved": "اسم محجوز",
-  "authErrorGoogleSignIn": "تعذر تسجيل الدخول بجوجل. حاول مجددًا."
+  "usernameRepeatedSeparators": "لا تكرر النقطة أو الشرطة السفلية",
+  "usernameTrailingSeparator": "لا ينتهي بنقطة أو شرطة سفلية",
+  "usernameBlocked": "هذا الاسم غير مناسب",
+  "authErrorGoogleSignIn": "تعذر تسجيل الدخول بجوجل. حاول مجددًا.",
+  "authErrorUsernameCooldown": "يمكنك تغيير اسم المستخدم بدءًا من {date}.",
+  "@authErrorUsernameCooldown": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "authErrorAgeRestricted": "يجب أن يكون عمرك ١٣ سنة على الأقل.",
+  "authErrorDifferentCredential": "هذا البريد مسجّل بطريقة دخول أخرى. سجّل بكلمة المرور ثم اربط جوجل.",
+  "authErrorEmailNotVerified": "تحقّق من بريدك الإلكتروني أولاً.",
+  "authErrorPlayServices": "خدمات جوجل بلاي غير متوفرة أو تحتاج تحديثًا.",
+  "authErrorTooManyRequests": "محاولات كثيرة. انتظر قليلاً ثم حاول مجددًا.",
+  "authErrorOperationNotAllowed": "هذه الطريقة غير مفعّلة حاليًا.",
+  "authErrorUserDisabled": "تم إيقاف هذا الحساب. تواصل مع الدعم.",
+  "authErrorRequiresRecentLogin": "سجّل الدخول مرة أخرى لإتمام هذه الخطوة."
 }

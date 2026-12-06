@@ -3080,11 +3080,83 @@ abstract class AppLocalizations {
   /// **'اسم محجوز'**
   String get usernameReserved;
 
+  /// No description provided for @usernameRepeatedSeparators.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا تكرر النقطة أو الشرطة السفلية'**
+  String get usernameRepeatedSeparators;
+
+  /// No description provided for @usernameTrailingSeparator.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا ينتهي بنقطة أو شرطة سفلية'**
+  String get usernameTrailingSeparator;
+
+  /// No description provided for @usernameBlocked.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الاسم غير مناسب'**
+  String get usernameBlocked;
+
   /// No description provided for @authErrorGoogleSignIn.
   ///
   /// In ar, this message translates to:
   /// **'تعذر تسجيل الدخول بجوجل. حاول مجددًا.'**
   String get authErrorGoogleSignIn;
+
+  /// No description provided for @authErrorUsernameCooldown.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكنك تغيير اسم المستخدم بدءًا من {date}.'**
+  String authErrorUsernameCooldown(String date);
+
+  /// No description provided for @authErrorAgeRestricted.
+  ///
+  /// In ar, this message translates to:
+  /// **'يجب أن يكون عمرك ١٣ سنة على الأقل.'**
+  String get authErrorAgeRestricted;
+
+  /// No description provided for @authErrorDifferentCredential.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا البريد مسجّل بطريقة دخول أخرى. سجّل بكلمة المرور ثم اربط جوجل.'**
+  String get authErrorDifferentCredential;
+
+  /// No description provided for @authErrorEmailNotVerified.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحقّق من بريدك الإلكتروني أولاً.'**
+  String get authErrorEmailNotVerified;
+
+  /// No description provided for @authErrorPlayServices.
+  ///
+  /// In ar, this message translates to:
+  /// **'خدمات جوجل بلاي غير متوفرة أو تحتاج تحديثًا.'**
+  String get authErrorPlayServices;
+
+  /// No description provided for @authErrorTooManyRequests.
+  ///
+  /// In ar, this message translates to:
+  /// **'محاولات كثيرة. انتظر قليلاً ثم حاول مجددًا.'**
+  String get authErrorTooManyRequests;
+
+  /// No description provided for @authErrorOperationNotAllowed.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه الطريقة غير مفعّلة حاليًا.'**
+  String get authErrorOperationNotAllowed;
+
+  /// No description provided for @authErrorUserDisabled.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إيقاف هذا الحساب. تواصل مع الدعم.'**
+  String get authErrorUserDisabled;
+
+  /// No description provided for @authErrorRequiresRecentLogin.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّل الدخول مرة أخرى لإتمام هذه الخطوة.'**
+  String get authErrorRequiresRecentLogin;
 }
 
 class _AppLocalizationsDelegate

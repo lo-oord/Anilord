@@ -1,0 +1,46 @@
+name: Deploy Firestore rules
+
+# Manual only: deploys the rules and indexes with a service account. See the
+# README for the one-time secret setup, or paste the rules in the console.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-rules
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy rules and indexes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install firebase-tools
+        run: npm install --global firebase-tools@14
+
+      - name: Authenticate with the service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "${FIREBASE_SERVICE_ACCOUNT}" ]; then
+            echo "FIREBASE_SERVICE_ACCOUNT is not set; add it under Settings -> Secrets." >&2
+            exit 1
+          fi
+          printf '%s' "${FIREBASE_SERVICE_ACCOUNT}" > "${RUNNER_TEMP}/service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=${RUNNER_TEMP}/service-account.json" >> "${GITHUB_ENV}"
+
+      - name: Deploy rules and indexes
+        env:
+          PROJECT_ID: anilord-app
+        run: firebase deploy --only firestore:rules,firestore:indexes --project "${PROJECT_ID}" --non-interactive

@@ -17,6 +17,12 @@ String usernameReasonMessage(AppLocalizations l10n, String reason) {
       return l10n.usernameInvalidChars;
     case 'reserved':
       return l10n.usernameReserved;
+    case 'repeatedSeparators':
+      return l10n.usernameRepeatedSeparators;
+    case 'trailingSeparator':
+      return l10n.usernameTrailingSeparator;
+    case 'blocked':
+      return l10n.usernameBlocked;
     case 'taken':
     case 'مأخوذ':
       return l10n.usernameTaken;

@@ -1702,6 +1702,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usernameReserved => 'reserved name';
 
   @override
+  String get usernameRepeatedSeparators => 'no repeated dot or underscore';
+
+  @override
+  String get usernameTrailingSeparator => 'cannot end with a dot or underscore';
+
+  @override
+  String get usernameBlocked => 'that name is not allowed';
+
+  @override
   String get authErrorGoogleSignIn =>
       'Google sign-in failed. Please try again.';
+
+  @override
+  String authErrorUsernameCooldown(String date) {
+    return 'You can change your username from $date.';
+  }
+
+  @override
+  String get authErrorAgeRestricted => 'You must be at least 13 years old.';
+
+  @override
+  String get authErrorDifferentCredential =>
+      'That email already signs in another way. Sign in with your password, then link Google.';
+
+  @override
+  String get authErrorEmailNotVerified => 'Verify your email address first.';
+
+  @override
+  String get authErrorPlayServices =>
+      'Google Play services is missing or out of date.';
+
+  @override
+  String get authErrorTooManyRequests =>
+      'Too many attempts. Wait a moment and try again.';
+
+  @override
+  String get authErrorOperationNotAllowed =>
+      'That sign-in method is not enabled right now.';
+
+  @override
+  String get authErrorUserDisabled =>
+      'This account has been disabled. Contact support.';
+
+  @override
+  String get authErrorRequiresRecentLogin =>
+      'Sign in again to finish this step.';
 }

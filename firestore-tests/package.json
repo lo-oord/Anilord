@@ -1,0 +1,14 @@
+{
+  "name": "anilord-firestore-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Security rules tests for Anilord, run against the Firebase emulator.",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-anilord \"node --test rules.test.cjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.0.0",
+    "firebase-tools": "^14.0.0"
+  }
+}

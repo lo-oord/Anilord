@@ -7,6 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
+import 'package:anilord/features/auth/presentation/username_rules.dart';
 
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository();
@@ -41,6 +42,20 @@ class FirebaseAuthRepository implements AuthRepository {
     final DocumentSnapshot<Map<String, dynamic>> snap =
         await _firestore.collection('users').doc(firebaseUser.uid).get();
     final Map<String, dynamic>? data = snap.data();
+    // The stored address mirrors the token exactly: it is the account's real
+    // address, and the rules only accept a write with a matching token.
+    final String? tokenEmail = firebaseUser.email;
+    if (tokenEmail != null && data?['email'] != tokenEmail) {
+      try {
+        await _firestore
+            .collection('users')
+            .doc(firebaseUser.uid)
+            .update(<String, Object?>{
+          'email': tokenEmail,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
+    }
     // Avatar lives in a separate, light document (meta/avatar). Fall back to
     // the legacy avatarUrl field for accounts created before the move.
     String? avatarUrl = data?['avatarUrl'] as String?;
@@ -71,6 +86,7 @@ class FirebaseAuthRepository implements AuthRepository {
       countryCode: data?['country'] as String?,
       preferredLanguage: data?['preferredLanguage'] as String?,
       joinedAt: _asDate(data?['createdAt']),
+      usernameChangedAt: _asDate(data?['usernameChangedAt']),
       providers: providers.isEmpty
           ? (data?['providers'] is List
               ? (data!['providers'] as List).whereType<String>().toList()
@@ -152,11 +168,12 @@ class FirebaseAuthRepository implements AuthRepository {
             'createdAt': FieldValue.serverTimestamp(),
           });
         }
-        transaction.set(_firestore.collection('users').doc(user.uid),
+                  transaction.set(_firestore.collection('users').doc(user.uid),
             <String, Object?>{
           'displayName': displayName.trim(),
           'username': normalizedUsername,
-          'email': email.trim().toLowerCase(),
+          // Mirrored from the token, so the rules can verify it.
+          'email': user.email,
           'providers': <String>['email'],
           'syncEnabled': true,
           'profileComplete': complete,
@@ -220,9 +237,16 @@ class FirebaseAuthRepository implements AuthRepository {
         });
       }
       return await _loadUser(user);
-    } on FirebaseAuthException catch (_) {
-      throw const AuthGoogleSignInFailure();
-    } on GoogleSignInException catch (_) {
+    } on FirebaseAuthException catch (error) {
+      final AuthFailure mapped = _mapAuthError(error);
+      throw mapped is AuthUnknownFailure
+          ? const AuthGoogleSignInFailure()
+          : mapped;
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        // A cancelled Google flow is silent.
+        throw const AuthGoogleSignInFailure();
+      }
       throw const AuthGoogleSignInFailure();
     } on AuthFailure {
       rethrow;
@@ -339,20 +363,41 @@ class FirebaseAuthRepository implements AuthRepository {
     try {
       final String normalizedUsername = username.trim().toLowerCase();
       await firebaseUser.updateDisplayName(displayName.trim());
-      final String? currentUsername = (await _firestore
-              .collection('users')
-              .doc(firebaseUser.uid)
-              .get())
-          .data()?['username'] as String?;
+      final DocumentReference<Map<String, dynamic>> userRef =
+          _firestore.collection('users').doc(firebaseUser.uid);
       await _firestore.runTransaction((Transaction transaction) async {
-        if (currentUsername != null &&
+        // Read inside the transaction so a concurrent rename cannot slip
+        // between the cooldown check and the write.
+        final DocumentSnapshot<Map<String, dynamic>> userSnap =
+            await transaction.get(userRef);
+        final Map<String, dynamic>? userData = userSnap.data();
+        final String? currentUsername = userData?['username'] as String?;
+        final DateTime? changedAt = _asDate(userData?['usernameChangedAt']);
+        final bool renaming = currentUsername != null &&
             currentUsername.isNotEmpty &&
-            currentUsername != normalizedUsername) {
+            currentUsername != normalizedUsername;
+        if (renaming) {
+          final DateTime? next = usernameChangeAllowedAt(changedAt);
+          if (next != null) {
+            throw AuthUsernameCooldownFailure(nextAllowed: next);
+          }
           transaction.delete(
             _firestore.collection('usernames').doc(currentUsername),
           );
-        }
-        if (currentUsername != normalizedUsername) {
+          final DocumentSnapshot<Map<String, dynamic>> existing =
+              await transaction.get(
+            _firestore.collection('usernames').doc(normalizedUsername),
+          );
+          if (existing.exists) throw const AuthUsernameTakenFailure();
+          transaction.set(
+            _firestore.collection('usernames').doc(normalizedUsername),
+            <String, Object?>{
+              'uid': firebaseUser.uid,
+              'createdAt': FieldValue.serverTimestamp(),
+            },
+          );
+        } else if (currentUsername == null || currentUsername.isEmpty) {
+          // A profile that never claimed a handle claims one now.
           final DocumentSnapshot<Map<String, dynamic>> existing =
               await transaction.get(
             _firestore.collection('usernames').doc(normalizedUsername),
@@ -374,10 +419,10 @@ class FirebaseAuthRepository implements AuthRepository {
           // Avatar moved to meta/avatar; drop the legacy field.
           'avatarUrl': FieldValue.delete(),
         };
-        transaction.update(
-          _firestore.collection('users').doc(firebaseUser.uid),
-          updates,
-        );
+        if (renaming) {
+          updates['usernameChangedAt'] = FieldValue.serverTimestamp();
+        }
+        transaction.update(userRef, updates);
         // Avatar doc handled outside the transaction below.
       });
       // Write/remove the avatar in its own document.
@@ -407,6 +452,7 @@ class FirebaseAuthRepository implements AuthRepository {
   @override
   Future<AppUser> updateDetails({
     int? age,
+    DateTime? birthDate,
     String? countryCode,
     String? preferredLanguage,
     bool? syncEnabled,
@@ -415,10 +461,16 @@ class FirebaseAuthRepository implements AuthRepository {
     final User? firebaseUser = _auth.currentUser;
     if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
     try {
+      final int? resolvedAge =
+          birthDate == null ? age : ageFromBirthDate(birthDate);
+      if (resolvedAge != null && !isOldEnough(resolvedAge)) {
+        throw const AuthAgeRestrictedFailure();
+      }
       final Map<String, Object?> updates = <String, Object?>{
         'updatedAt': FieldValue.serverTimestamp(),
       };
-      if (age != null) updates['age'] = age;
+      if (resolvedAge != null) updates['age'] = resolvedAge;
+      if (birthDate != null) updates['birthDate'] = Timestamp.fromDate(birthDate);
       if (countryCode != null) updates['country'] = countryCode;
       if (preferredLanguage != null) {
         updates['preferredLanguage'] = preferredLanguage;
@@ -585,10 +637,19 @@ class FirebaseAuthRepository implements AuthRepository {
       case 'weak-password':
         return const AuthWeakPasswordFailure();
       case 'user-disabled':
+        return const AuthUserDisabledFailure();
       case 'too-many-requests':
-        return const AuthUnknownFailure();
+        return const AuthTooManyRequestsFailure();
       case 'network-request-failed':
         return const AuthNetworkFailure();
+      case 'operation-not-allowed':
+        return const AuthOperationNotAllowedFailure();
+      case 'requires-recent-login':
+        return const AuthRequiresRecentLoginFailure();
+      case 'account-exists-with-different-credential':
+        return AuthAccountExistsWithDifferentCredentialFailure(error.email);
+      case 'email-not-verified':
+        return const AuthEmailNotVerifiedFailure();
       default:
         return const AuthUnknownFailure();
     }

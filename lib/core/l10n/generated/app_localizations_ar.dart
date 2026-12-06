@@ -1722,5 +1722,47 @@ class AppLocalizationsAr extends AppLocalizations {
   String get usernameReserved => 'اسم محجوز';
 
   @override
+  String get usernameRepeatedSeparators => 'لا تكرر النقطة أو الشرطة السفلية';
+
+  @override
+  String get usernameTrailingSeparator => 'لا ينتهي بنقطة أو شرطة سفلية';
+
+  @override
+  String get usernameBlocked => 'هذا الاسم غير مناسب';
+
+  @override
   String get authErrorGoogleSignIn => 'تعذر تسجيل الدخول بجوجل. حاول مجددًا.';
+
+  @override
+  String authErrorUsernameCooldown(String date) {
+    return 'يمكنك تغيير اسم المستخدم بدءًا من $date.';
+  }
+
+  @override
+  String get authErrorAgeRestricted => 'يجب أن يكون عمرك ١٣ سنة على الأقل.';
+
+  @override
+  String get authErrorDifferentCredential =>
+      'هذا البريد مسجّل بطريقة دخول أخرى. سجّل بكلمة المرور ثم اربط جوجل.';
+
+  @override
+  String get authErrorEmailNotVerified => 'تحقّق من بريدك الإلكتروني أولاً.';
+
+  @override
+  String get authErrorPlayServices =>
+      'خدمات جوجل بلاي غير متوفرة أو تحتاج تحديثًا.';
+
+  @override
+  String get authErrorTooManyRequests =>
+      'محاولات كثيرة. انتظر قليلاً ثم حاول مجددًا.';
+
+  @override
+  String get authErrorOperationNotAllowed => 'هذه الطريقة غير مفعّلة حاليًا.';
+
+  @override
+  String get authErrorUserDisabled => 'تم إيقاف هذا الحساب. تواصل مع الدعم.';
+
+  @override
+  String get authErrorRequiresRecentLogin =>
+      'سجّل الدخول مرة أخرى لإتمام هذه الخطوة.';
 }

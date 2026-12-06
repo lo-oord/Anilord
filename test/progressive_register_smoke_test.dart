@@ -52,6 +52,7 @@ class _FakeAuthController extends AuthController {
   @override
   Future<AppUser> updateDetails({
     int? age,
+    DateTime? birthDate,
     String? countryCode,
     String? preferredLanguage,
     bool? syncEnabled,

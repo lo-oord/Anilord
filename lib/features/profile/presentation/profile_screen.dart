@@ -243,6 +243,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await _guard(() async {
       await ref.read(authControllerProvider.notifier).updateDetails(
         age: age,
+        birthDate: birthDateFromAge(age),
         profileComplete: true,
       );
       if (mounted) _message(l10n.profileSaved);
