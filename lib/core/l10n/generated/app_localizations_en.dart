@@ -582,6 +582,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sources you don\'t pick are fully switched off.';
 
   @override
+  String get googleCancelledToast => 'Google sign-in was cancelled';
+
+  @override
+  String get googleSignedIn => 'Signed in';
+
+  @override
   String get contentBlockedTitle => 'This title is hidden';
 
   @override

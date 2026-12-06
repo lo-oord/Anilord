@@ -262,6 +262,8 @@
   "settingsSectionAppearance": "الظهور والعرض",
   "settingsSectionContent": "المحتوى المعروض",
   "contentSheetHint": "المصادر غير المختارة تصبح غير مفعّلة تماماً.",
+  "googleCancelledToast": "تم إلغاء تسجيل الدخول بجوجل",
+  "googleSignedIn": "تم تسجيل الدخول",
   "contentBlockedTitle": "هذا المحتوى محجوب",
   "contentBlockedBody": "هو محجوب بسبب إعداد المحتوى +18.",
   "adultContentTitle": "المحتوى +18",

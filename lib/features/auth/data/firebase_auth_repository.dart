@@ -10,6 +10,7 @@ import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/domain/google_client_id.dart';
+import 'package:anilord/features/auth/domain/google_failure_mapping.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
 
@@ -60,26 +61,15 @@ class FirebaseAuthRepository implements AuthRepository {
   /// 10, DEVELOPER_ERROR), a missing `serverClientId`, or Play Services that is
   /// too old; `clientConfigurationError` is the missing server client id.
   AuthFailure _googleFailure(GoogleSignInException error) {
+    final AuthFailure failure = googleFailureFor(error.code);
     DiagnosticsLog.instance.event(
       'auth',
-      'google failed code=${error.code.name} ${_short(error.description)}',
+      'google failed code=${error.code.name} -> ${failure.runtimeType} '
+      'package=$kAndroidPackageName '
+      'serverClientId=${kGoogleServerClientId.isEmpty ? 'missing' : 'set'} '
+      '${_short(error.description)}',
     );
-    switch (error.code) {
-      case GoogleSignInExceptionCode.canceled:
-        return const AuthGoogleCancelledFailure();
-      case GoogleSignInExceptionCode.clientConfigurationError:
-      case GoogleSignInExceptionCode.providerConfigurationError:
-      case GoogleSignInExceptionCode.userMismatch:
-        return const AuthGoogleConfigurationFailure();
-      case GoogleSignInExceptionCode.interrupted:
-        return const AuthGoogleNetworkFailure();
-      case GoogleSignInExceptionCode.uiUnavailable:
-        return const AuthPlayServicesFailure();
-      case GoogleSignInExceptionCode.unknownError:
-        // A missing credential and a network drop both land here: the message
-        // says so and the log keeps the SDK's own description.
-        return const AuthGoogleSignInFailure();
-    }
+    return failure;
   }
 
   /// A short, log-safe slice of an SDK message (never a token or an address).

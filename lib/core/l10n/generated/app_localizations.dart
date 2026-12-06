@@ -1112,6 +1112,18 @@ abstract class AppLocalizations {
   /// **'المصادر غير المختارة تصبح غير مفعّلة تماماً.'**
   String get contentSheetHint;
 
+  /// No description provided for @googleCancelledToast.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إلغاء تسجيل الدخول بجوجل'**
+  String get googleCancelledToast;
+
+  /// No description provided for @googleSignedIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تسجيل الدخول'**
+  String get googleSignedIn;
+
   /// No description provided for @contentBlockedTitle.
   ///
   /// In ar, this message translates to:

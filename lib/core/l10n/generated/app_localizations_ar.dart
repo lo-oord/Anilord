@@ -589,6 +589,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get contentSheetHint => 'المصادر غير المختارة تصبح غير مفعّلة تماماً.';
 
   @override
+  String get googleCancelledToast => 'تم إلغاء تسجيل الدخول بجوجل';
+
+  @override
+  String get googleSignedIn => 'تم تسجيل الدخول';
+
+  @override
   String get contentBlockedTitle => 'هذا المحتوى محجوب';
 
   @override

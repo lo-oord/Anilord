@@ -12,6 +12,7 @@ import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
@@ -89,6 +90,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     setState(() => _pending = _Action.google);
     try {
       await ref.read(authControllerProvider.notifier).signInWithGoogle();
+      if (mounted) AppToast.success(context, AppLocalizations.of(context).googleSignedIn);
     } on AuthFailure catch (failure) {
       _show(failure);
     } finally {
@@ -111,8 +113,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   void _show(AuthFailure failure) {
     if (!mounted) return;
-    // A cancelled Google flow is not an error.
-    if (failure is AuthGoogleCancelledFailure) return;
+    // A cancelled Google flow is not an error: a short, neutral toast only.
+    if (failure is AuthGoogleCancelledFailure) {
+      AppToast.show(context, AppLocalizations.of(context).googleCancelledToast);
+      return;
+    }
     if (failure is AuthAccountExistsWithDifferentCredentialFailure) {
       final String email = (failure.email ?? _email.text).trim();
       unawaited(_linkGoogle(email));
